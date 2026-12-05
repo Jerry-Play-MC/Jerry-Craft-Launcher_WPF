@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="Jerry_Craft_Launcher.NET_Framework_4._5_WPF.SettingsView"
+<UserControl x:Class="Jerry_Craft_Launcher.NET_Framework_4._5_WPF.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -45,6 +45,12 @@
 
         <!-- 内容区 -->
         <Grid Grid.Column="1" Background="White">
+            <ScrollViewer x:Name="SettingsScroll"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Padding="0,0,6,0"
+                          Focusable="False">
+                <Grid>
 
             <!-- 启动器 -->
             <Grid x:Name="LauncherPanel">
@@ -121,6 +127,38 @@
                         </Grid>
                     </Border>
 
+                    <!-- 版本列表数据源卡片 -->
+                    <Border Background="#F7F7F7"
+                            CornerRadius="8"
+                            Padding="16"
+                            Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0"
+                                        VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Settings.Network.Source}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Settings.Network.SourceDesc}"
+                                           FontSize="11" Foreground="#999999"
+                                           Margin="0,4,0,0"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <ComboBox Grid.Column="1"
+                                      x:Name="VersionSourceBox"
+                                      Style="{StaticResource ModernComboBoxStyle}"
+                                      Width="200"
+                                      VerticalAlignment="Center"
+                                      DisplayMemberPath="Display"
+                                      SelectionChanged="VersionSourceBox_SelectionChanged"/>
+                        </Grid>
+                    </Border>
+
                 </StackPanel>
             </Grid>
 
@@ -176,6 +214,70 @@
                         </Grid>
                     </Border>
 
+                    <!-- 内置 Java 运行时（提前下载） -->
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Settings.Java.RuntimeTitle}"
+                                       FontSize="14" FontWeight="SemiBold"
+                                       Foreground="#333333"/>
+                            <TextBlock Text="{DynamicResource Settings.Java.RuntimeDesc}"
+                                       FontSize="11" Foreground="#999999"
+                                       Margin="0,4,0,0" TextWrapping="Wrap"/>
+
+                            <ItemsControl x:Name="JavaRuntimeList" Margin="0,10,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,6,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0" Margin="0,0,12,0"
+                                                        VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontSize="13" FontWeight="SemiBold"
+                                                           Foreground="#333333"/>
+                                                <TextBlock Text="{Binding StatusText}"
+                                                           FontSize="11" Foreground="#999999"
+                                                           Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                                <ProgressBar Height="4" Margin="0,6,0,0"
+                                                             Minimum="0" Maximum="1"
+                                                             Value="{Binding Progress, Mode=OneWay}"
+                                                             Background="#E4E4E4"
+                                                             Foreground="#4F46E5"
+                                                             BorderThickness="0"
+                                                             Visibility="{Binding ProgressVisibility}"/>
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="1"
+                                                        Orientation="Horizontal"
+                                                        VerticalAlignment="Center">
+                                                <Button Content="{DynamicResource Settings.Java.RuntimeVerify}"
+                                                        Style="{StaticResource SecondaryButtonStyle}"
+                                                        Height="30" Padding="12,0"
+                                                        FontSize="12"
+                                                        Margin="0,0,6,0"
+                                                        Visibility="{Binding VerifyVisibility}"
+                                                        IsEnabled="{Binding CanDownload}"
+                                                        Tag="{Binding}"
+                                                        Click="VerifyJavaRuntime_Click"/>
+                                                <Button Content="{Binding ButtonText}"
+                                                        Style="{StaticResource SecondaryButtonStyle}"
+                                                        Height="30" Padding="12,0"
+                                                        FontSize="12"
+                                                        VerticalAlignment="Center"
+                                                        IsEnabled="{Binding CanDownload}"
+                                                        Tag="{Binding}"
+                                                        Click="DownloadJavaRuntime_Click"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
                     <!-- 列表标题 -->
                     <Grid Margin="0,20,0,8">
                         <Grid.ColumnDefinitions>
@@ -196,9 +298,7 @@
 
                 <!-- 列表 -->
                 <Grid Grid.Row="1" Margin="32,0,32,24">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl x:Name="JavaList">
+                    <ItemsControl x:Name="JavaList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Background="White"
@@ -266,7 +366,6 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </ScrollViewer>
 
                     <!-- 空状态 -->
                     <TextBlock x:Name="JavaEmptyText"
@@ -358,7 +457,10 @@
                        Text="{DynamicResource Settings.About}"
                        FontSize="20" Foreground="#DDDDDD"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Margin="0,200,0,0"
                        Visibility="Collapsed"/>
+                </Grid>
+            </ScrollViewer>
         </Grid>
     </Grid>
 </UserControl>

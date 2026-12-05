@@ -109,6 +109,21 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages
                 foreach (var d in olds)
                     app.Resources.MergedDictionaries.Remove(d);
 
+                // 先挂英文包兜底，再挂当前语言：合并字典按"后添加优先"查找，
+                // 当前语言缺某个 key 时自动回落到英文，而不是把 key 名直接显示出来。
+                if (!string.Equals(code, FallbackLanguage, StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        app.Resources.MergedDictionaries.Add(LoadLanguageDictionary(FallbackLanguage));
+                    }
+                    catch (Exception ex)
+                    {
+                        recordLog(LogLevel.Warn,
+                            "英文兜底语言包加载失败（不影响当前语言）: " + ex.Message);
+                    }
+                }
+
                 app.Resources.MergedDictionaries.Add(dict);
 
                 var flow = IsRtl(code)

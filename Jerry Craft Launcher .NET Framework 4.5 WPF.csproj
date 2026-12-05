@@ -186,6 +186,7 @@
     </Compile>
     <Compile Include="Java\VersionManifestScanner.cs" />
     <Compile Include="Java\VersionScanner.cs" />
+    <Compile Include="Java\VersionSourceHelper.cs" />
     <Compile Include="Java\Mod\WebPHelper.cs" />
     <Compile Include="Java\Mod\WebPWrapper.cs" />
     <Page Include="Java\Forms\ClientInstallWindow.xaml">

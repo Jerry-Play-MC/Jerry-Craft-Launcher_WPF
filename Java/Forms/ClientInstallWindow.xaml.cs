@@ -109,6 +109,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private bool _loadingOptifine;
         private bool _suppressEvents;
 
+        // 上次拉取版本列表时使用的数据源（官方/镜像），用于设置变化后判断是否需要重拉
+        private string _lastVersionSource = VersionSourceHelper.Current;
+
         private readonly Dictionary<string, LoaderVersionResult> _loaderVersionCache =
             new Dictionary<string, LoaderVersionResult>(StringComparer.OrdinalIgnoreCase);
         private bool _loadingLoaderVersions;
@@ -135,6 +138,44 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             _suppressEvents = false;
 
             LoaderVersionBox.IsEnabled = false;
+
+            // 设置里切换「官方源 / 镜像源」后，已加载的版本列表要跟着重新拉取
+            Loaded += ClientInstallView_Loaded;
+            Unloaded += ClientInstallView_Unloaded;
+        }
+
+        private void ClientInstallView_Loaded(object sender, RoutedEventArgs e)
+        {
+            SettingsManager.SettingsChanged -= OnSettingsChanged;   // 防重复订阅
+            SettingsManager.SettingsChanged += OnSettingsChanged;
+
+            // 离开这段时间里可能在设置页改过数据源，回到本页时补一次刷新
+            if (!string.Equals(VersionSourceHelper.Current, _lastVersionSource, StringComparison.Ordinal))
+                OnSettingsChanged();
+        }
+
+        private void ClientInstallView_Unloaded(object sender, RoutedEventArgs e)
+        {
+            SettingsManager.SettingsChanged -= OnSettingsChanged;
+        }
+
+        private void OnSettingsChanged()
+        {
+            string source = VersionSourceHelper.Current;
+            if (string.Equals(source, _lastVersionSource, StringComparison.Ordinal)) return;
+            _lastVersionSource = source;
+
+            Dispatcher.Invoke(() =>
+            {
+                _loaderVersionCache.Clear();
+
+                string loader = LoaderBox.SelectedItem as string;
+                if (string.IsNullOrEmpty(loader) || string.IsNullOrEmpty(_gameVersion)) return;
+                if (LoadersWithoutVersionChoice.Contains(loader)) return;
+                if ("Vanilla".Equals(loader, StringComparison.OrdinalIgnoreCase)) return;
+
+                _ = LoadLoaderVersionsAsync(loader);
+            });
         }
 
         // ===================== 公开 API =====================
@@ -245,7 +286,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if ("Vanilla".Equals(loaderName, StringComparison.OrdinalIgnoreCase)) return;
             if (LoadersWithoutVersionChoice.Contains(loaderName)) return;
 
-            string cacheKey = loaderName + "|" + _gameVersion;
+            // 数据源也进缓存键：切换「官方/镜像」后不会复用旧数据源的缓存
+            string cacheKey = loaderName + "|" + _gameVersion + "|" + VersionSourceHelper.Current;
 
             if (_loaderVersionCache.ContainsKey(cacheKey))
             {
@@ -352,10 +394,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static LoaderVersionResult FetchForgeVersions(string mcVersion)
         {
             var result = new LoaderVersionResult();
-            string[] urls = {
-                BMCL_BASE + "/maven/net/minecraftforge/forge/maven-metadata.xml",
+            string[] urls = VersionSourceHelper.Build(
                 FORGE_MAVEN + "/net/minecraftforge/forge/maven-metadata.xml",
-            };
+                BMCL_BASE + "/maven/net/minecraftforge/forge/maven-metadata.xml");
 
             string xml = null;
             string lastError = null;
@@ -400,10 +441,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static LoaderVersionResult FetchNeoForgeVersions(string mcVersion)
         {
             var result = new LoaderVersionResult();
-            string[] urls = {
-                BMCL_BASE + "/maven/net/neoforged/neoforge/maven-metadata.xml",
+            string[] urls = VersionSourceHelper.Build(
                 NEOFORGE_MAVEN + "/net/neoforged/neoforge/maven-metadata.xml",
-            };
+                BMCL_BASE + "/maven/net/neoforged/neoforge/maven-metadata.xml");
 
             string xml = null;
             string lastError = null;
@@ -453,10 +493,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var result = new LoaderVersionResult();
             try
             {
-                string[] urls = {
+                string[] urls = VersionSourceHelper.Build(
                     "https://meta.fabricmc.net/v2/versions/loader/" + Uri.EscapeDataString(mcVersion),
-                    BMCL_BASE + "/fabric-meta/v2/versions/loader/" + Uri.EscapeDataString(mcVersion),
-                };
+                    BMCL_BASE + "/fabric-meta/v2/versions/loader/" + Uri.EscapeDataString(mcVersion));
                 string json = null;
                 foreach (var url in urls)
                 {
@@ -531,10 +570,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var result = new LoaderVersionResult();
             try
             {
-                string[] urls = {
+                string[] urls = VersionSourceHelper.Build(
                     "https://meta.quiltmc.org/v3/versions/loader/" + Uri.EscapeDataString(mcVersion),
-                    BMCL_BASE + "/quilt-meta/v3/versions/loader/" + Uri.EscapeDataString(mcVersion),
-                };
+                    BMCL_BASE + "/quilt-meta/v3/versions/loader/" + Uri.EscapeDataString(mcVersion));
                 string json = null;
                 foreach (var url in urls)
                 {

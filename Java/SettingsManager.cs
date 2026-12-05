@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -44,6 +44,20 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public static void SetIsolationGameData(bool value)
         {
             WriteBool("Game", "IsolationGameData", value);
+        }
+
+        // ---------- Launcher.VersionListSource ----------
+        // 版本列表数据源："auto"（默认，镜像优先、官方兜底）/ "mirror"（只用国内镜像）/ "official"（只用官方源）
+
+        public static string GetVersionListSource()
+        {
+            return ReadString("Launcher", "VersionListSource", "auto");
+        }
+
+        public static void SetVersionListSource(string value)
+        {
+            if (string.IsNullOrEmpty(value)) value = "auto";
+            WriteString("Launcher", "VersionListSource", value);
         }
 
         // ---------- 通用读写 ----------

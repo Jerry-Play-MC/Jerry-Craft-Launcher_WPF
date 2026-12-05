@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater;
 using System;
 using System.Collections;
@@ -30,6 +30,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             RefreshIsolationCheck();
             RefreshVersionText();
             RefreshLanguageBox();
+            RefreshVersionSourceBox();
+            RefreshJavaRuntimeList();
             // Java 列表延迟到切换到 Java 面板时再扫描，避免启动时无谓的注册表 IO
         }
 
@@ -38,9 +40,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Dispatcher.Invoke(() =>
             {
                 RefreshVersionText();
+                RefreshVersionSourceBox();
                 SetUpdateStatus("", "#4F46E5");
                 if (JavaPanel != null && JavaPanel.Visibility == Visibility.Visible)
+                {
                     RefreshJavaList();
+                    RefreshJavaRuntimeList();
+                }
             });
         }
 
@@ -58,16 +64,21 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             GamePanel.Visibility = Visibility.Collapsed;
             AboutPanel.Visibility = Visibility.Collapsed;
 
+            // 切页时回到顶部，避免停在上一页的滚动位置
+            if (SettingsScroll != null) SettingsScroll.ScrollToTop();
+
             switch (tag)
             {
                 case "Launcher":
                     LauncherPanel.Visibility = Visibility.Visible;
                     RefreshVersionText();
                     RefreshLanguageBox();
+                    RefreshVersionSourceBox();
                     break;
                 case "Java":
                     JavaPanel.Visibility = Visibility.Visible;
                     RefreshJavaList();
+                    RefreshJavaRuntimeList();
                     break;
                 case "Game":
                     GamePanel.Visibility = Visibility.Visible;
@@ -201,6 +212,71 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             RefreshVersionText();
         }
 
+        // ---------- 版本列表数据源 ----------
+
+        // 供 ComboBox 绑定的选项项（Display 给界面看，Value 落盘）
+        public class SourceOption
+        {
+            public string Value { get; set; }
+            public string Display { get; set; }
+            public override string ToString() { return Display; }
+        }
+
+        private void RefreshVersionSourceBox()
+        {
+            if (VersionSourceBox == null) return;
+
+            _suppressEvents = true;
+            try
+            {
+                var options = new List<SourceOption>
+                {
+                    new SourceOption
+                    {
+                        Value = VersionSourceHelper.Auto,
+                        Display = LanguageManager.Get("Settings.Network.Auto")
+                    },
+                    new SourceOption
+                    {
+                        Value = VersionSourceHelper.Mirror,
+                        Display = LanguageManager.Get("Settings.Network.Mirror")
+                    },
+                    new SourceOption
+                    {
+                        Value = VersionSourceHelper.Official,
+                        Display = LanguageManager.Get("Settings.Network.Official")
+                    },
+                };
+
+                VersionSourceBox.ItemsSource = options;
+
+                string current = SettingsManager.GetVersionListSource();
+                SourceOption match = null;
+                foreach (var o in options)
+                {
+                    if (string.Equals(o.Value, current, StringComparison.OrdinalIgnoreCase))
+                    {
+                        match = o;
+                        break;
+                    }
+                }
+
+                VersionSourceBox.SelectedItem = match ?? options[0];
+            }
+            finally { _suppressEvents = false; }
+        }
+
+        private void VersionSourceBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_suppressEvents) return;
+            if (VersionSourceBox == null) return;
+
+            var opt = VersionSourceBox.SelectedItem as SourceOption;
+            if (opt == null) return;
+
+            SettingsManager.SetVersionListSource(opt.Value);
+        }
+
         // ============================================================
         //   Java 管理
         // ============================================================
@@ -214,6 +290,259 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             public int Major { get; set; }
             public bool IsImported { get; set; }   // true = 来自 Settings.json
             public bool IsAuto { get; set; }       // true = "自动选择" 占位项
+        }
+
+        // ============================================================
+        //   内置 Java 运行时（提前下载到 Launcher Setting\Java\{major}）
+        // ============================================================
+
+        public class JavaRuntimeItem : ObservableObject
+        {
+            private string _statusText;
+            private string _buttonText;
+            private double _progress;
+            private bool _canDownload = true;
+            private bool _isBusy;
+            private bool _isInstalled;
+            private Visibility _progressVisibility = Visibility.Collapsed;
+            private Visibility _verifyVisibility = Visibility.Collapsed;
+
+            public int Major { get; set; }
+            public string Title { get; set; }
+
+            public string StatusText
+            {
+                get { return _statusText; }
+                set { Set(ref _statusText, value); }
+            }
+
+            public string ButtonText
+            {
+                get { return _buttonText; }
+                set { Set(ref _buttonText, value); }
+            }
+
+            public double Progress
+            {
+                get { return _progress; }
+                set { Set(ref _progress, value); }
+            }
+
+            public Visibility ProgressVisibility
+            {
+                get { return _progressVisibility; }
+                set { Set(ref _progressVisibility, value); }
+            }
+
+            public Visibility VerifyVisibility
+            {
+                get { return _verifyVisibility; }
+                set { Set(ref _verifyVisibility, value); }
+            }
+
+            public bool CanDownload
+            {
+                get { return _canDownload; }
+                set { Set(ref _canDownload, value); }
+            }
+
+            public bool IsBusy
+            {
+                get { return _isBusy; }
+                set { Set(ref _isBusy, value); }
+            }
+
+            public bool IsInstalled
+            {
+                get { return _isInstalled; }
+                set { Set(ref _isInstalled, value); }
+            }
+        }
+
+        private List<JavaRuntimeItem> _javaRuntimes = new List<JavaRuntimeItem>();
+
+        private void RefreshJavaRuntimeList()
+        {
+            if (JavaRuntimeList == null) return;
+
+            // 列表只建一次：下载过程中刷新时，未在下载的项更新文案，正在下载的项保持进度
+            if (_javaRuntimes.Count == 0)
+            {
+                foreach (int major in JavaDownloader.SupportedMajors)
+                {
+                    string component = JavaDownloader.GetComponentName(major);
+                    _javaRuntimes.Add(new JavaRuntimeItem
+                    {
+                        Major = major,
+                        Title = "Java " + major + (string.IsNullOrEmpty(component)
+                            ? "" : "  (" + component + ")"),
+                    });
+                }
+            }
+
+            foreach (var item in _javaRuntimes)
+            {
+                if (item.IsBusy) continue;
+
+                bool installed = JavaRuntimeHelper.HasBuiltInJava(item.Major);
+                item.IsInstalled = installed;
+                item.CanDownload = true;
+                item.ProgressVisibility = Visibility.Collapsed;
+                item.VerifyVisibility = installed ? Visibility.Visible : Visibility.Collapsed;
+                item.ButtonText = installed
+                    ? LanguageManager.Get("Settings.Java.RuntimeRedownload")
+                    : LanguageManager.Get("Settings.Java.RuntimeDownload");
+
+                if (installed)
+                {
+                    string root = Path.Combine(JavaRuntimeHelper.GetBuiltInJavaRoot(),
+                                               item.Major.ToString());
+                    string version = ReadJavaVersionString(root);
+                    item.StatusText = LanguageManager.Get("Settings.Java.RuntimeInstalled")
+                        + (string.IsNullOrEmpty(version) ? "" : " · " + version);
+                }
+                else
+                {
+                    item.StatusText = LanguageManager.Get("Settings.Java.RuntimeMissing");
+                }
+            }
+
+            JavaRuntimeList.ItemsSource = null;
+            JavaRuntimeList.ItemsSource = _javaRuntimes;
+        }
+
+        private void DownloadJavaRuntime_Click(object sender, RoutedEventArgs e)
+        {
+            StartJavaRuntimeTask(sender, verifyMode: false);
+        }
+
+        private void VerifyJavaRuntime_Click(object sender, RoutedEventArgs e)
+        {
+            StartJavaRuntimeTask(sender, verifyMode: true);
+        }
+
+        /// <summary>
+        /// 下载 / 校验补全走同一套流程：建任务组、报进度、收尾刷新。
+        /// verifyMode = true 时用本地清单缓存逐个文件比对 sha1 / size，只补缺失或损坏的文件。
+        /// </summary>
+        private async void StartJavaRuntimeTask(object sender, bool verifyMode)
+        {
+            var btn = sender as Button;
+            var item = btn != null ? btn.Tag as JavaRuntimeItem : null;
+            if (item == null || item.IsBusy) return;
+
+            item.IsBusy = true;
+            item.CanDownload = false;
+            item.Progress = 0;
+            item.ProgressVisibility = Visibility.Visible;
+            item.StatusText = verifyMode
+                ? string.Format(LanguageManager.Get("Settings.Java.RuntimeVerifying"), item.Major)
+                : string.Format(LanguageManager.Get("Settings.Java.RuntimePreparing"), item.Major);
+
+            var group = TaskCenter.Instance.CreateGroup(
+                "Java " + item.Major + (verifyMode ? " verify" : ""));
+            group.State = TaskState.Running;
+            group.IsIndeterminate = true;
+            group.SummaryText = "Running";
+            group.AppendLogs(new[]
+            {
+                (verifyMode ? "[Java] 校验 Java " : "[Java] 下载 Java ")
+                    + item.Major + " -> " + JavaRuntimeHelper.GetBuiltInJavaRoot()
+            });
+            TaskCenter.Instance.NotifyStateChanged();
+
+            // 回调来自下载线程，切回 UI 线程再动界面
+            Action<int, int> onProgress = (done, total) =>
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (total <= 0) return;
+
+                    double p = (double)done / total;
+                    item.Progress = p;
+                    item.StatusText = verifyMode
+                        ? string.Format(LanguageManager.Get("Settings.Java.RuntimeVerifyProgress"),
+                                        done, total)
+                        : string.Format(LanguageManager.Get("Settings.Java.RuntimeProgress"),
+                                        done, total);
+
+                    group.IsIndeterminate = false;
+                    group.OverallProgress = p;
+                    group.SummaryText = done + "/" + total;
+                    TaskCenter.Instance.NotifyStateChanged();
+                }));
+            };
+
+            JavaInstallResult result;
+            try
+            {
+                if (verifyMode)
+                {
+                    result = await JavaRuntimeHelper.RepairJavaAsync(item.Major, onProgress);
+                }
+                else
+                {
+                    bool ok = await JavaRuntimeHelper.DownloadJavaAsync(item.Major, onProgress);
+                    result = new JavaInstallResult
+                    {
+                        Success = ok,
+                        Error = ok ? null : JavaDownloader.LastError,
+                    };
+                }
+            }
+            catch (Exception ex)
+            {
+                result = new JavaInstallResult { Success = false, Error = ex.Message };
+            }
+
+            item.IsBusy = false;
+            item.Progress = 0;
+            item.ProgressVisibility = Visibility.Collapsed;
+            group.IsIndeterminate = false;
+
+            if (result.Success)
+            {
+                group.OverallProgress = 1;
+                group.State = TaskState.Success;
+                group.SummaryText = "Done";
+                TaskCenter.Instance.NotifyStateChanged();
+
+                RefreshJavaRuntimeList();
+                RefreshJavaList();      // 刚下载/修好的内置 Java 也要出现在下面的列表里
+
+                // 刷新会把状态写回「已安装」，校验结果放在它后面覆盖，用户才看得到
+                if (verifyMode)
+                {
+                    item.StatusText = result.DownloadedFiles > 0
+                        ? string.Format(LanguageManager.Get("Settings.Java.RuntimeRepaired"),
+                                        result.DownloadedFiles)
+                        : LanguageManager.Get("Settings.Java.RuntimeVerified");
+                }
+            }
+            else
+            {
+                group.State = TaskState.Failed;
+                group.SummaryText = "Failed";
+                TaskCenter.Instance.NotifyStateChanged();
+
+                string error = result.Error;
+                if (string.IsNullOrEmpty(error))
+                    error = LanguageManager.Get("Settings.Java.RuntimeUnknownError");
+
+                RefreshJavaRuntimeList();
+
+                item.StatusText = string.Format(
+                    verifyMode
+                        ? LanguageManager.Get("Settings.Java.RuntimeVerifyFailedShort")
+                        : LanguageManager.Get("Settings.Java.RuntimeFailedShort"),
+                    item.Major);
+
+                LanguageManager.ShowError(
+                    verifyMode
+                        ? "Settings.Java.RuntimeVerifyFailed"
+                        : "Settings.Java.RuntimeFailed",
+                    item.Major, error);
+            }
         }
 
         private void RefreshJavaList()
