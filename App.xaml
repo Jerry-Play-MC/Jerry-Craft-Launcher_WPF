@@ -1,4 +1,4 @@
-﻿<Application x:Class="Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App"
+<Application x:Class="Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
@@ -6,7 +6,7 @@
 
             <!-- ★ 默认语言包（中文）。LanguageManager 初始化时会替换成实际语言 -->
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="pack://application:,,,/;component/Languages/Strings.zh-CN.xaml"/>
+                <ResourceDictionary Source="Languages/Strings.zh-CN.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
             <!-- ============================================================ -->

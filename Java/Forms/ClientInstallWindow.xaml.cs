@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -321,15 +321,32 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ===================== 加载器版本拉取（静态方法，跑在后台线程） =====================
         private static LoaderVersionResult FetchLoaderVersions(string loaderName, string mcVersion)
         {
+            LoaderVersionResult result;
             switch (loaderName)
             {
-                case "Forge": return FetchForgeVersions(mcVersion);
-                case "NeoForge": return FetchNeoForgeVersions(mcVersion);
-                case "Fabric": return FetchFabricVersions(mcVersion);
-                case "LegacyFabric": return FetchLegacyFabricVersions(mcVersion);
-                case "Quilt": return FetchQuiltVersions(mcVersion);
+                case "Forge": result = FetchForgeVersions(mcVersion); break;
+                case "NeoForge": result = FetchNeoForgeVersions(mcVersion); break;
+                case "Fabric": result = FetchFabricVersions(mcVersion); break;
+                case "LegacyFabric": result = FetchLegacyFabricVersions(mcVersion); break;
+                case "Quilt": result = FetchQuiltVersions(mcVersion); break;
+                default: return new LoaderVersionResult { Error = "Unknown loader: " + loaderName };
             }
-            return new LoaderVersionResult { Error = "Unknown loader: " + loaderName };
+
+            // ★ 统一排序：数值大的在前，同数值时正式版在前，预发布版按标签/序号倒序
+            SortLoaderVersionsDescending(result.Versions);
+            return result;
+        }
+
+        private static void SortLoaderVersionsDescending(List<string> versions)
+        {
+            if (versions == null || versions.Count < 2) return;
+
+            // OrderBy 是稳定排序：比较结果完全相同的版本保留接口返回的原始顺序，
+            // 不会因为 List.Sort 的不稳定性而在两个次刷新之间乱跳。
+            var sorted = versions.OrderBy(v => v, LoaderVersionComparer.Instance).ToList();
+
+            versions.Clear();
+            versions.AddRange(sorted);
         }
 
         private static LoaderVersionResult FetchForgeVersions(string mcVersion)
@@ -369,7 +386,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                     result.Versions.Add(v.Substring(prefix.Length));
                 }
-                result.Versions.Sort((a, b) => CompareVersionNumbers(b, a));
+                // 排序统一在 FetchLoaderVersions 里做，这里不再单独排序
             }
             catch (Exception ex)
             {
@@ -420,7 +437,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     if (v.IndexOf("-alpha", StringComparison.OrdinalIgnoreCase) >= 0) continue;
                     result.Versions.Add(v);
                 }
-                result.Versions.Sort((a, b) => CompareVersionNumbers(b, a));
+                // 排序统一在 FetchLoaderVersions 里做，这里不再单独排序
             }
             catch (Exception ex)
             {
@@ -566,10 +583,164 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 return reader.ReadToEnd();
         }
 
-        private static int CompareVersionNumbers(string a, string b)
+        // ===================== 加载器版本号比较器 =====================
+        // 排序规则（结果自上而下）：
+        //   1. 数值主干大的在前               0.30.0 > 0.29.0
+        //   2. 主干相同，无字母的正式版在前    0.30.0 > 0.30.0-Beta-2
+        //   3. 都是预发布版，逐段倒序          0.30.0-Beta-2 > 0.30.0-Beta-1
+        //      字母段按字母倒序（RC > Beta > Alpha），数字段按数值倒序（10 在 2 前）
+        private sealed class LoaderVersionComparer : IComparer<string>
         {
-            try { return new Version(a).CompareTo(new Version(b)); }
-            catch { return string.Compare(a, b, StringComparison.Ordinal); }
+            public static readonly LoaderVersionComparer Instance = new LoaderVersionComparer();
+
+            private static readonly char[] RestSeparators = { ' ', '-', '.', '_', '+', '~', ',' };
+
+            private LoaderVersionComparer() { }
+
+            public int Compare(string x, string y)
+            {
+                if (ReferenceEquals(x, y)) return 0;
+
+                bool xEmpty = string.IsNullOrEmpty(x);
+                bool yEmpty = string.IsNullOrEmpty(y);
+                if (xEmpty || yEmpty)
+                {
+                    if (xEmpty && yEmpty) return 0;
+                    return xEmpty ? 1 : -1;          // 空版本排最后
+                }
+
+                x = x.Trim();
+                y = y.Trim();
+
+                int xEnd, yEnd;
+                List<long> xCore = ReadNumberCore(x, out xEnd);
+                List<long> yCore = ReadNumberCore(y, out yEnd);
+
+                // 1) 数值主干
+                int cmp = CompareCoreDescending(xCore, yCore);
+                if (cmp != 0) return cmp;
+
+                // 2) 去掉主干后剩下的部分：空的（正式版）排前面
+                string xRest = x.Substring(xEnd).Trim(RestSeparators);
+                string yRest = y.Substring(yEnd).Trim(RestSeparators);
+
+                if (xRest.Length == 0 || yRest.Length == 0)
+                {
+                    if (xRest.Length == 0 && yRest.Length == 0) return 0;
+                    return xRest.Length == 0 ? -1 : 1;
+                }
+
+                // 3) 都是预发布版
+                return CompareTokensDescending(Tokenize(xRest), Tokenize(yRest));
+            }
+
+            // 读取开头的 "数字.数字.数字..." 主干，返回各段数字与主干结束位置
+            private static List<long> ReadNumberCore(string s, out int end)
+            {
+                var parts = new List<long>();
+                long value = 0;
+                bool hasDigit = false;
+
+                int i = 0;
+                for (; i < s.Length; i++)
+                {
+                    char c = s[i];
+                    if (c >= '0' && c <= '9')
+                    {
+                        value = value > (long.MaxValue - 9) / 10
+                            ? long.MaxValue
+                            : value * 10 + (c - '0');
+                        hasDigit = true;
+                    }
+                    else if (c == '.' && hasDigit)
+                    {
+                        parts.Add(value);
+                        value = 0;
+                        hasDigit = false;
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+
+                if (hasDigit) parts.Add(value);
+                end = i;
+                return parts;
+            }
+
+            // 主干逐段比较，数值大的在前；段数不足按 0 补齐（1.2 与 1.2.0 视为相同）
+            private static int CompareCoreDescending(List<long> x, List<long> y)
+            {
+                int n = Math.Max(x.Count, y.Count);
+                for (int i = 0; i < n; i++)
+                {
+                    long a = i < x.Count ? x[i] : 0;
+                    long b = i < y.Count ? y[i] : 0;
+                    if (a != b) return b.CompareTo(a);
+                }
+                return 0;
+            }
+
+            // 把 "Beta-2" / "beta.1" / "rc1" 切成字母段与数字段
+            private static List<string> Tokenize(string s)
+            {
+                var tokens = new List<string>();
+                int i = 0;
+                while (i < s.Length)
+                {
+                    if (!char.IsLetterOrDigit(s[i])) { i++; continue; }
+
+                    bool digits = s[i] >= '0' && s[i] <= '9';
+                    int start = i++;
+                    while (i < s.Length && char.IsLetterOrDigit(s[i]) &&
+                           (s[i] >= '0' && s[i] <= '9') == digits)
+                        i++;
+
+                    tokens.Add(s.Substring(start, i - start));
+                }
+                return tokens;
+            }
+
+            private static int CompareTokensDescending(List<string> x, List<string> y)
+            {
+                int n = Math.Min(x.Count, y.Count);
+                for (int i = 0; i < n; i++)
+                {
+                    long xv, yv;
+                    bool xIsNum = TryParseNumber(x[i], out xv);
+                    bool yIsNum = TryParseNumber(y[i], out yv);
+
+                    int cmp;
+                    if (xIsNum && yIsNum)
+                        cmp = yv.CompareTo(xv);                                        // 数字大的在前
+                    else if (xIsNum || yIsNum)
+                        cmp = xIsNum ? -1 : 1;                                         // 数字段排在字母段前
+                    else
+                        cmp = string.Compare(y[i], x[i], StringComparison.OrdinalIgnoreCase); // 字母倒序
+
+                    if (cmp != 0) return cmp;
+                }
+
+                // 前缀相同：段数多的更"大"（Beta-2 在 Beta 之前）
+                return y.Count.CompareTo(x.Count);
+            }
+
+            private static bool TryParseNumber(string s, out long value)
+            {
+                value = 0;
+                if (s.Length == 0) return false;
+
+                for (int i = 0; i < s.Length; i++)
+                {
+                    char c = s[i];
+                    if (c < '0' || c > '9') return false;
+                    value = value > (long.MaxValue - 9) / 10
+                        ? long.MaxValue
+                        : value * 10 + (c - '0');
+                }
+                return true;
+            }
         }
 
         // ===================== 复选框联动 =====================

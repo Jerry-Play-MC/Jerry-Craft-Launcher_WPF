@@ -25,15 +25,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             "https://github.com/NeoForged/serverstarterjar/releases/latest/download/server.jar";
 
         // ===================== 下载参数 =====================
-        private const int MAX_CONCURRENCY = 6;
-        private const int PER_HOST_CONCURRENCY = 2;
+        private const int MAX_CONCURRENCY = 16;
+        private const int PER_HOST_CONCURRENCY = 8;
         private const int RETRY_COUNT = 5;
         private const int BUFFER_SIZE = 256 * 1024;
         private const int PROGRESS_REFRESH_MS = 100;
 
-        private const int BMCLAPI_TIMEOUT_MS = 30000;
-        private const int OFFICIAL_TIMEOUT_MS = 15000;
-        private const int READ_WRITE_TIMEOUT_MS = 30000;
+        private const int BMCLAPI_TIMEOUT_MS = 10000;
+        private const int OFFICIAL_TIMEOUT_MS = 10000;
+        private const int READ_WRITE_TIMEOUT_MS = 10000;
         private const int PROCESSOR_TIMEOUT_MS = 15 * 60 * 1000;
         private const int INSTALLER_CHUNKS = 8;
 
@@ -263,14 +263,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 客户端 =====================
-        public static void InstallClient(string version, string minecraftDir, string loaderParam, 
-            TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null)
+        public static void InstallClient(string version, string minecraftDir, string loaderParam,
+    TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null)
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
             if (string.IsNullOrEmpty(minecraftDir))
                 throw new ArgumentException(".minecraft 路径不能为空", "minecraftDir");
 
+            // fallback
+            if (stages == null && group != null)
+            {
+                stages = new InstallStages
+                {
+                    ForgeInstaller = group.AddStage("Download NeoForge installer", 10),
+                    ForgeParse = group.AddStage("Parse NeoForge installer", 2),
+                    ForgeLibraries = group.AddStage("Download NeoForge libraries", 20),
+                    ForgeProcessors = group.AddStage("Run NeoForge processors", 15),
+                };
+            }
+
+            ct.ThrowIfCancellationRequested();
             minecraftDir = Path.GetFullPath(minecraftDir);
             recordLog(LogLevel.Info, $"[NeoForge] 开始安装客户端 NeoForge {version}");
 
@@ -287,7 +300,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Directory.CreateDirectory(versionDir);
             Directory.CreateDirectory(librariesDir);
 
-            string installerPath = DownloadInstaller(neoVersion);
+            // ═══ 阶段 1：下载安装器 ═══
+            string installerPath = DownloadInstaller(neoVersion, group, stages?.ForgeInstaller, ct);
+            group?.CompleteStage(stages?.ForgeInstaller);
 
             string tempDir = Path.Combine(Path.GetTempPath(),
                 $"neoforge_unpack_{neoVersion.Replace('.', '_')}_{Guid.NewGuid():N}");
@@ -295,7 +310,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             try
             {
+                // ═══ 阶段 2：解析安装器 ═══
+                if (stages?.ForgeParse != null)
+                    group?.UpdateStage(stages.ForgeParse, 0, "Parsing");
+
                 ExtractInstaller(installerPath, tempDir);
+                ct.ThrowIfCancellationRequested();
 
                 string profilePath = Path.Combine(tempDir, "install_profile.json");
                 if (!File.Exists(profilePath))
@@ -322,6 +342,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (Directory.Exists(mavenSrc))
                     CopyDirectory(mavenSrc, librariesDir, skipExisting: true);
 
+                group?.CompleteStage(stages?.ForgeParse);
+
+                // ═══ 阶段 3：下载 libraries ═══
                 var tasks = new List<DownloadTask>();
                 CollectLibraryTasks(versionJson, librariesDir, tasks, "client");
                 if (profile.ContainsKey("libraries"))
@@ -330,11 +353,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 recordLog(LogLevel.Info, $"[NeoForge] Libraries 任务: {tasks.Count}");
                 if (tasks.Count > 0)
-                    ParallelDownload(tasks, MAX_CONCURRENCY);
+                    ParallelDownload(tasks, MAX_CONCURRENCY, group, stages?.ForgeLibraries, ct);
+                group?.CompleteStage(stages?.ForgeLibraries);
 
-                // ============================================================
-                // ★ 合并父版本 JSON（展开 inheritsFrom，并锁定 id/jar）
-                // ============================================================
+                // ═══ 合并父版本 JSON ═══
                 if (versionJson.ContainsKey("inheritsFrom"))
                 {
                     string parentId = versionJson["inheritsFrom"].ToString();
@@ -350,20 +372,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         throw new Exception($"[NeoForge] 父版本 JSON 解析失败: {parentJsonPath}");
 
                     versionJson = MergeParentJson(parentJson, versionJson, versionId);
-                    recordLog(LogLevel.Info, $"[NeoForge] 已合并父版本 {parentId}（inheritsFrom 已展开，id/jar={versionId}）");
+                    recordLog(LogLevel.Info, $"[NeoForge] 已合并父版本 {parentId}");
                 }
                 else
                 {
-                    // 无 inheritsFrom 也强制锁定 id/jar，保证目录名 == id
                     versionJson["id"] = versionId;
                     versionJson["jar"] = versionId;
-                    recordLog(LogLevel.Info, $"[NeoForge] 无 inheritsFrom，强制锁定 id/jar={versionId}");
                 }
 
                 string targetJson = Path.Combine(versionDir, versionId + ".json");
                 try
                 {
-                    // 无 BOM 的 UTF-8
                     File.WriteAllText(targetJson,
                         new JavaScriptSerializer().Serialize(versionJson),
                         new UTF8Encoding(false));
@@ -372,26 +391,24 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     throw new Exception($"[NeoForge] 写入版本 JSON 失败: {targetJson}", ex);
                 }
-                recordLog(LogLevel.Info, $"[NeoForge] 版本 JSON 已保存: {targetJson}");
 
-                // ============================================================
-                // ★ 执行 processor（失败一律 throw）
-                // ============================================================
+                // ═══ 阶段 4：运行 processors ═══
                 if (profile.ContainsKey("processors"))
                 {
-                    recordLog(LogLevel.Info, $"[NeoForge] 执行 processor（打补丁）...");
-                    RunProcessors(profile, minecraftDir, tempDir, "client", installerPath);
+                    if (stages?.ForgeProcessors != null)
+                        group?.UpdateStage(stages.ForgeProcessors, 0, "Running processors");
+
+                    RunProcessors(profile, minecraftDir, tempDir, "client", installerPath,
+                                  group, stages?.ForgeProcessors, ct);
+
+                    group?.CompleteStage(stages?.ForgeProcessors);
                 }
                 else
                 {
-                    recordLog(LogLevel.Info, $"[NeoForge] 无 processor，跳过");
+                    group?.CompleteStage(stages?.ForgeProcessors);
                 }
 
-                // ============================================================
-                // ★ 复制原版核心 jar 到 NeoForge 版本目录（jar/id 已指向 versionId）
-                // ============================================================
                 CopyOriginalJarOrThrow(versionsDir, version, versionDir, versionId);
-
                 recordLog(LogLevel.Info, $"[NeoForge] 客户端 NeoForge {version} 安装完成");
             }
             finally
@@ -408,13 +425,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 服务端 =====================
-        public static void InstallServer(string version, string serverDir, string loaderParam)
+        public static void InstallServer(string version, string serverDir, string loaderParam,
+    CancellationToken ct = default(CancellationToken))
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
             if (string.IsNullOrEmpty(serverDir))
                 throw new ArgumentException("服务端路径不能为空", "serverDir");
 
+            ct.ThrowIfCancellationRequested();
             serverDir = Path.GetFullPath(serverDir);
             recordLog(LogLevel.Info, $"[NeoForge] 开始安装服务端 NeoForge {version}");
 
@@ -427,7 +446,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string librariesDir = Path.Combine(serverDir, "libraries");
             Directory.CreateDirectory(librariesDir);
 
-            string installerPath = DownloadInstaller(neoVersion);
+            string installerPath = DownloadInstaller(neoVersion, null, null, ct);
 
             string tempDir = Path.Combine(Path.GetTempPath(),
                 $"neoforge_unpack_{neoVersion.Replace('.', '_')}_{Guid.NewGuid():N}");
@@ -436,6 +455,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             try
             {
                 ExtractInstaller(installerPath, tempDir);
+                ct.ThrowIfCancellationRequested();
 
                 string profilePath = Path.Combine(tempDir, "install_profile.json");
                 if (!File.Exists(profilePath))
@@ -470,22 +490,19 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 recordLog(LogLevel.Info, $"[NeoForge] Libraries 任务: {tasks.Count}");
                 if (tasks.Count > 0)
-                    ParallelDownload(tasks, MAX_CONCURRENCY);
+                    ParallelDownload(tasks, MAX_CONCURRENCY, null, null, ct);
 
                 if (profile.ContainsKey("processors"))
                 {
                     recordLog(LogLevel.Info, $"[NeoForge] 执行 processor（打补丁）...");
-                    RunProcessors(profile, serverDir, tempDir, "server", installerPath);
+                    RunProcessors(profile, serverDir, tempDir, "server", installerPath, null, null, ct);
                 }
 
-                // ============================================================
-                // ★ ServerStarterJar 下载（失败必 throw，这是启动入口）
-                // ============================================================
                 string starterJar = Path.Combine(serverDir, "server.jar");
                 try
                 {
                     recordLog(LogLevel.Info, $"[NeoForge] 下载 ServerStarterJar: {SERVER_STARTER_URL}");
-                    DownloadFile(SERVER_STARTER_URL, starterJar, false);
+                    DownloadFile(SERVER_STARTER_URL, starterJar, false, ct);
                     recordLog(LogLevel.Info, $"[NeoForge] ServerStarterJar 已就绪: {starterJar}");
                 }
                 catch (Exception ex)
@@ -494,9 +511,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         $"[NeoForge] ServerStarterJar 下载失败（这是服务端启动必需项）: {SERVER_STARTER_URL}", ex);
                 }
 
-                // ============================================================
-                // ★ 校验 run.bat / user_jvm_args.txt（run.bat 缺失必 throw）
-                // ============================================================
                 string runBat = Path.Combine(serverDir, "run.bat");
                 string jvmArgs = Path.Combine(serverDir, "user_jvm_args.txt");
 
@@ -513,8 +527,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     recordLog(LogLevel.Warn, $"[NeoForge] 警告: 未找到 user_jvm_args.txt（可能已被 processor 使用默认值）");
 
                 recordLog(LogLevel.Info, $"[NeoForge] 服务端 NeoForge {version} 安装完成");
-                recordLog(LogLevel.Info, $"[NeoForge] 启动方式：双击 {runBat}  （或 java @user_jvm_args.txt -jar server.jar nogui）");
-                recordLog(LogLevel.Info, $"[NeoForge] 首次启动前请修改 eula.txt 接受 EULA");
             }
             finally
             {
@@ -660,8 +672,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 下载安装器（多轮重试） =====================
-        private static string DownloadInstaller(string neoVersion)
+        private static string DownloadInstaller(string neoVersion, TaskGroup group, SubTaskItem stage, CancellationToken ct)
         {
+            ct.ThrowIfCancellationRequested();
+
             string launcherDir = AppDomain.CurrentDomain.BaseDirectory;
             string cacheDir = Path.Combine(launcherDir, "Launcher Setting", "Mode Loader Installer");
             if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
@@ -682,21 +696,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (File.Exists(installerPath))
                 {
                     recordLog(LogLevel.Info, $"[NeoForge] 安装器已存在: {installerPath}");
+                    if (stage != null) group?.UpdateStage(stage, 1, "Cached");
                     return installerPath;
                 }
             }
 
             string[] mirrors =
             {
-                // 1. BMCLAPI 优先（虽然有时 403，但国内部分网络还是快）
-                $"{BMCL_BASE}/maven/net/neoforged/neoforge/{neoVersion}/{fileName}",
-    
-                // 2. ★ ForgeCDN 兜底（官方 CDN，国内可通，速度稳定）
-                $"https://neoforged.forgecdn.net/releases/net/neoforged/neoforge/{neoVersion}/{fileName}",
-    
-                // 3. 官方源（放在最后，因为国内直连经常超时）
-                $"{NEOFORGE_MAVEN}net/neoforged/neoforge/{neoVersion}/{fileName}"
-            };
+        $"{BMCL_BASE}/maven/net/neoforged/neoforge/{neoVersion}/{fileName}",
+        $"https://neoforged.forgecdn.net/releases/net/neoforged/neoforge/{neoVersion}/{fileName}",
+        $"{NEOFORGE_MAVEN}net/neoforged/neoforge/{neoVersion}/{fileName}"
+    };
 
             recordLog(LogLevel.Info, $"[NeoForge] 下载安装器（{INSTALLER_CHUNKS} 段并行，最多 {INSTALLER_ROUNDS} 轮）: {fileName}");
 
@@ -705,16 +715,20 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             for (int round = 1; round <= INSTALLER_ROUNDS; round++)
             {
                 if (round > 1)
+                {
                     recordLog(LogLevel.Info, $"[NeoForge] 第 {round}/{INSTALLER_ROUNDS} 轮尝试...");
+                    if (ct.WaitHandle.WaitOne(round * 3000))
+                        ct.ThrowIfCancellationRequested();
+                }
 
                 foreach (var url in mirrors)
                 {
+                    ct.ThrowIfCancellationRequested();
                     try
                     {
-                        try { if (File.Exists(installerPath)) File.Delete(installerPath); }
-                        catch (Exception delEx) { LogEx($"[NeoForge] 清理旧安装器失败: {installerPath}", delEx, LogLevel.Warn); }
+                        try { if (File.Exists(installerPath)) File.Delete(installerPath); } catch { }
 
-                        DownloadLargeFile(url, installerPath, INSTALLER_CHUNKS);
+                        DownloadLargeFile(url, installerPath, INSTALLER_CHUNKS, group, stage, ct);
                         recordLog(LogLevel.Info, $"[NeoForge] 安装器已下载: {installerPath}");
                         return installerPath;
                     }
@@ -722,45 +736,30 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         lastError = ex.Message;
                         LogEx($"[NeoForge] 第 {round} 轮源失败({url})", ex);
-
-                        try { if (File.Exists(installerPath)) File.Delete(installerPath); }
-                        catch (Exception delEx) { LogEx($"[NeoForge] 清理失败安装器失败: {installerPath}", delEx, LogLevel.Warn); }
-                        try { if (File.Exists(installerPath + ".tmp")) File.Delete(installerPath + ".tmp"); }
-                        catch (Exception delEx) { LogEx($"[NeoForge] 清理失败安装器 .tmp 失败", delEx, LogLevel.Warn); }
-
-                        var dex = ex as DownloadException;
-                        if (dex == null || IsRetryable(dex.Kind))
-                            Thread.Sleep(500);
+                        try { if (File.Exists(installerPath)) File.Delete(installerPath); } catch { }
                     }
-                }
-
-                if (round < INSTALLER_ROUNDS)
-                {
-                    int waitSec = round * 3;
-                    recordLog(LogLevel.Info, $"[NeoForge] 本轮所有源失败，{waitSec} 秒后重试...");
-                    Thread.Sleep(waitSec * 1000);
                 }
             }
 
-            throw new Exception(
-                $"下载 NeoForge 安装器失败（{INSTALLER_ROUNDS} 轮 × {mirrors.Length} 源全部失败）: {lastError}");
+            throw new Exception($"下载 NeoForge 安装器失败（所有源均失败）: {lastError}");
         }
 
         // ===================== 大文件分段下载 =====================
-        private static void DownloadLargeFile(string url, string dest, int chunks)
+        private static void DownloadLargeFile(string url, string dest, int chunks,
+                                      TaskGroup group, SubTaskItem stage, CancellationToken ct)
         {
+            ct.ThrowIfCancellationRequested();
+
             long totalSize = GetContentLength(url);
 
             if (totalSize <= 0)
             {
                 recordLog(LogLevel.Info, $"[NeoForge] 服务器不返回大小，退化为单线程下载");
-                SingleDownloadWithProgress(url, dest, true, GetTimeoutForUrl(url));
+                SingleDownloadWithProgress(url, dest, true, GetTimeoutForUrl(url), ct);
+                if (stage != null) group?.UpdateStage(stage, 1, "Done");
                 return;
             }
 
-            recordLog(LogLevel.Info, $"[NeoForge] 文件大小: {FormatSize(totalSize)}，分 {chunks} 段并行");
-
-            // ★ 预分配文件：失败时明确提示磁盘空间不足
             try
             {
                 using (var fs = File.Create(dest))
@@ -768,10 +767,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
-                try { if (File.Exists(dest)) File.Delete(dest); }
-                catch (Exception delEx) { LogEx($"[NeoForge] 删除预分配失败的文件失败: {dest}", delEx, LogLevel.Warn); }
-                throw new Exception(
-                    $"[NeoForge] 预分配安装器文件失败（可能磁盘空间不足）: {dest} ({FormatSize(totalSize)})", ex);
+                try { if (File.Exists(dest)) File.Delete(dest); } catch { }
+                throw new Exception($"[NeoForge] 预分配安装器文件失败（可能磁盘空间不足）: {dest}", ex);
             }
 
             long chunkSize = totalSize / chunks;
@@ -789,8 +786,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 while (Volatile.Read(ref reporterStop) == 0)
                 {
-                    Thread.Sleep(500);
-                    if (Volatile.Read(ref reporterStop) != 0) break;
+                    if (ct.WaitHandle.WaitOne(500)) break;
 
                     long snapshot;
                     bool complete;
@@ -804,16 +800,21 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     double secs = sw.Elapsed.TotalSeconds;
                     double speed = secs > 0 ? snapshot / secs : 0;
                     int pct = (int)(snapshot * 100 / totalSize);
+
+                    // ★ 进度上报
+                    if (stage != null && totalSize > 0)
+                    {
+                        group?.UpdateStage(stage, (double)snapshot / totalSize,
+                            $"{FormatSize(snapshot)}/{FormatSize(totalSize)}");
+                    }
+
                     lock (_consoleLock)
                     {
                         Console.Write($"\r[下载中] {fileName} - {pct}% " +
                                       $"({FormatSize(snapshot)}/{FormatSize(totalSize)}, " +
                                       $"{FormatSize((long)speed)}/s)   ");
                         try { Console.Out.Flush(); }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Debug.WriteLine("[NeoForge] Console.Flush 失败: " + ex.Message);
-                        }
+                        catch { }
                     }
                 }
             });
@@ -831,12 +832,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     Exception lastEx = null;
                     for (int retry = 0; retry < RETRY_COUNT; retry++)
                     {
+                        if (ct.IsCancellationRequested) return;
                         try
                         {
                             DownloadRangeSegment(url, dest, start, end, segIndex,
-                                progress, progressLock, ref totalReceived, ref displayedReceived);
+                                progress, progressLock, ref totalReceived, ref displayedReceived, ct);
                             return;
                         }
+                        catch (OperationCanceledException) { throw; }
                         catch (Exception ex)
                         {
                             lastEx = ex;
@@ -845,13 +848,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 totalReceived -= progress[segIndex];
                                 progress[segIndex] = 0;
                             }
-                            LogEx($"[NeoForge] 段 {segIndex} 下载失败（第 {retry + 1}/{RETRY_COUNT} 次）", ex, LogLevel.Warn);
                             if (retry < RETRY_COUNT - 1)
-                                Thread.Sleep(800 * (retry + 1));
+                            {
+                                if (ct.WaitHandle.WaitOne(800 * (retry + 1)))
+                                    ct.ThrowIfCancellationRequested();
+                            }
                         }
                     }
-                    if (lastEx != null)
-                        LogEx($"[NeoForge] 段 {segIndex} 最终失败", lastEx);
                     lock (progressLock) errors.Add(lastEx);
                 });
                 th.IsBackground = true;
@@ -864,23 +867,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             Volatile.Write(ref reporterStop, 1);
             reporter.Join(2000);
-
-            lock (_consoleLock)
-            {
-                Console.Write("\r" + new string(' ', 140) + "\r");
-                try { Console.Out.Flush(); }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine("[NeoForge] Console.Flush 失败: " + ex.Message);
-                }
-            }
+            ct.ThrowIfCancellationRequested();
 
             if (errors.Count > 0)
             {
-                recordLog(LogLevel.Warn, $"[NeoForge] 分段失败（{errors.Count} 段），回退单线程重下");
-                try { if (File.Exists(dest)) File.Delete(dest); }
-                catch (Exception delEx) { LogEx($"[NeoForge] 删除分段失败文件失败: {dest}", delEx, LogLevel.Warn); }
-                SingleDownloadWithProgress(url, dest, true, GetTimeoutForUrl(url));
+                try { if (File.Exists(dest)) File.Delete(dest); } catch { }
+                SingleDownloadWithProgress(url, dest, true, GetTimeoutForUrl(url), ct);
                 return;
             }
 
@@ -890,8 +882,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
-                try { if (File.Exists(dest)) File.Delete(dest); }
-                catch (Exception delEx) { LogEx($"[NeoForge] 删除校验失败文件失败: {dest}", delEx, LogLevel.Warn); }
+                try { if (File.Exists(dest)) File.Delete(dest); } catch { }
                 throw new Exception($"安装器文件校验失败: {dest}", ex);
             }
         }
@@ -952,9 +943,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         private static void DownloadRangeSegment(
-            string url, string dest, long start, long end, int segmentIndex,
-            long[] progress, object progressLock,
-            ref long totalReceived, ref long displayedReceived)
+    string url, string dest, long start, long end, int segmentIndex,
+    long[] progress, object progressLock,
+    ref long totalReceived, ref long displayedReceived,
+    CancellationToken ct)
         {
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.UserAgent = UA_STRING;
@@ -976,6 +968,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 while ((read = netStream.Read(buffer, 0, buffer.Length)) > 0)
                 {
+                    ct.ThrowIfCancellationRequested();
                     fs.Write(buffer, 0, read);
                     received += read;
 
@@ -1377,8 +1370,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         // ===================== ★ 运行 processors（失败必须 throw） =====================
         private static void RunProcessors(
-            Dictionary<string, object> profile, string rootDir,
-            string installerDir, string side, string installerPathArg)
+    Dictionary<string, object> profile, string rootDir,
+    string installerDir, string side, string installerPathArg,
+    TaskGroup group = null, SubTaskItem stage = null,
+    CancellationToken ct = default(CancellationToken))
         {
             string binPatchFile = Path.Combine(installerDir, "data",
                 side == "client" ? "client.lzma" : "server.lzma");
@@ -1396,22 +1391,23 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(installerPath) || !File.Exists(installerPath))
             {
                 if (string.IsNullOrEmpty(installerPathArg) || !File.Exists(installerPathArg))
-                    throw new Exception(
-                        "[NeoForge] processors 需要 {INSTALLER}，但既无 installer_path 也无 installerPathArg 且文件不存在");
+                    throw new Exception("[NeoForge] processors 需要 {INSTALLER}，但路径为空或不存在");
                 installerPath = installerPathArg;
             }
-
-            recordLog(LogLevel.Info, $"[NeoForge] processor 使用的 INSTALLER 路径: {installerPath}");
 
             string mcVersion = GetMinecraftVersion(profile);
             string mcJar = side == "client"
                 ? Path.Combine(rootDir, "versions", mcVersion, mcVersion + ".jar")
                 : Path.Combine(rootDir, "server.jar");
 
+            int total = processors.Count;
             int idx = 0;
+
             foreach (var procObj in processors)
             {
+                ct.ThrowIfCancellationRequested();
                 idx++;
+
                 var proc = procObj as Dictionary<string, object>;
                 if (proc == null)
                     throw new Exception($"[NeoForge] processor {idx} 结构错误（不是 JSON 对象）");
@@ -1431,6 +1427,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         if (!matched)
                         {
                             recordLog(LogLevel.Info, $"[NeoForge] 跳过 processor {idx}（不适用 {side}）");
+                            if (stage != null) group?.UpdateStage(stage, (double)idx / total, $"skip {idx}/{total}");
                             continue;
                         }
                     }
@@ -1453,12 +1450,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         if (allExist)
                         {
                             recordLog(LogLevel.Info, $"[NeoForge] processor {idx} 输出已存在，跳过");
+                            if (stage != null) group?.UpdateStage(stage, (double)idx / total, $"skip {idx}/{total}");
                             continue;
                         }
                     }
                 }
 
-                // ---- 以下全部"必须成功"，失败 throw ----
                 string jarCoord = (proc.ContainsKey("jar") && proc["jar"] != null)
                     ? proc["jar"].ToString() : null;
                 if (string.IsNullOrEmpty(jarCoord))
@@ -1470,25 +1467,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 string procJar = Path.Combine(librariesDir, procJarRel);
                 if (!File.Exists(procJar))
-                    throw new Exception(
-                        $"[NeoForge] processor {idx} 的 jar 缺失: {procJar}\n" +
-                        "可能是 libraries 下载不完整或 maven 目录复制失败。");
+                    throw new Exception($"[NeoForge] processor {idx} 的 jar 缺失: {procJar}");
 
                 try { ValidateJarFile(procJar); }
-                catch (Exception ex)
-                {
-                    throw new Exception($"[NeoForge] processor {idx} 的 jar 损坏: {procJar}", ex);
-                }
+                catch (Exception ex) { throw new Exception($"[NeoForge] processor {idx} 的 jar 损坏: {procJar}", ex); }
 
                 string mainClass = (proc.ContainsKey("mainClass") && proc["mainClass"] != null)
                     ? proc["mainClass"].ToString() : null;
                 if (string.IsNullOrEmpty(mainClass))
                     mainClass = GetMainClassFromJar(procJar);
                 if (string.IsNullOrEmpty(mainClass))
-                    throw new Exception(
-                        $"[NeoForge] processor {idx} 无法确定 mainClass（JSON 无 mainClass，jar 无 Main-Class）: {procJar}");
-
-                recordLog(LogLevel.Info, $"[NeoForge] processor {idx} mainClass = {mainClass}");
+                    throw new Exception($"[NeoForge] processor {idx} 无法确定 mainClass: {procJar}");
 
                 var cpList = new List<string> { procJar };
                 if (proc.ContainsKey("classpath"))
@@ -1509,7 +1498,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
 
                 var argList = new List<string>();
-                var rawArgList = new List<string>();
                 if (proc.ContainsKey("args"))
                 {
                     var args = proc["args"] as ArrayList;
@@ -1520,20 +1508,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             string raw = a?.ToString() ?? "";
                             string resolved = ResolveProcessorArg(raw, dataMap, rootDir,
                                 librariesDir, mcJar, installerPath, side, installerDir);
-                            rawArgList.Add(raw);
                             argList.Add(resolved);
                         }
                     }
                 }
 
-                recordLog(LogLevel.Info, $"[NeoForge] processor {idx} 参数 ({argList.Count} 个):");
-                for (int i = 0; i < argList.Count; i++)
-                {
-                    string mark = string.IsNullOrEmpty(argList[i]) ? " ★空!" : "";
-                    recordLog(LogLevel.Info, $"[NeoForge]   [{i}] RAW='{rawArgList[i]}' -> '{argList[i]}'{mark}");
-                }
+                if (stage != null)
+                    group?.UpdateStage(stage, (double)(idx - 1) / total, $"processor {idx}/{total}");
 
-                recordLog(LogLevel.Info, $"[NeoForge] 执行 processor {idx}: {jarCoord}");
                 RunJavaProcess(cpList, mainClass, argList, rootDir);
             }
         }
@@ -1769,24 +1751,29 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 并行下载（多轮重试） =====================
-        private static void ParallelDownload(List<DownloadTask> tasks, int maxConcurrency)
+        private static void ParallelDownload(List<DownloadTask> tasks, int maxConcurrency,
+    TaskGroup group = null, SubTaskItem stage = null, CancellationToken ct = default(CancellationToken))
         {
+            if (tasks.Count == 0)
+            {
+                group?.CompleteStage(stage);
+                return;
+            }
+
+            if (stage != null) stage.State = TaskState.Running;
             var pending = new List<DownloadTask>(tasks);
             int originalTotal = tasks.Count;
 
             for (int round = 1; round <= LIBRARY_ROUNDS; round++)
             {
                 if (pending.Count == 0) break;
+                ct.ThrowIfCancellationRequested();
 
-                if (round == 1)
+                if (round > 1)
                 {
-                    recordLog(LogLevel.Info, $"[NeoForge] 开始并行下载（{maxConcurrency} 线程，共 {pending.Count} 个任务）...");
-                }
-                else
-                {
-                    int waitSec = (round - 1) * 3;
-                    recordLog(LogLevel.Info, $"[NeoForge] 第 {round}/{LIBRARY_ROUNDS} 轮：{pending.Count} 个失败库，等待 {waitSec} 秒后重试...");
-                    Thread.Sleep(waitSec * 1000);
+                    recordLog(LogLevel.Info, $"[NeoForge] 第 {round}/{LIBRARY_ROUNDS} 轮：{pending.Count} 个失败库，重试...");
+                    if (ct.WaitHandle.WaitOne((round - 1) * 3000))
+                        ct.ThrowIfCancellationRequested();
                 }
 
                 int failed = 0, skipped = 0;
@@ -1797,10 +1784,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 object statLock = new object();
                 var roundFailures = new List<DownloadTask>();
 
-                Interlocked.Exchange(ref _lastProgressTick, 0);
-
-                lock (_consoleLock) { PrintProgressLine(skipped, failed, completed, total); }
-
                 var threads = new List<Thread>();
                 for (int i = 0; i < maxConcurrency; i++)
                 {
@@ -1808,6 +1791,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         while (true)
                         {
+                            if (ct.IsCancellationRequested) return;
                             DownloadTask task;
                             lock (queueLock)
                             {
@@ -1817,15 +1801,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                             try
                             {
-                                bool wasSkipped = DownloadFile(task.Url, task.Dest, task.ShowProgress);
+                                bool wasSkipped = DownloadFile(task.Url, task.Dest, task.ShowProgress, ct);
+                                int n;
                                 lock (statLock)
                                 {
                                     if (wasSkipped) skipped++;
-                                    completed++;
+                                    n = ++completed;
+                                }
+
+                                if (stage != null)
+                                {
+                                    // ★ 每次完成一个文件就更新，并在状态里显示"当前多少文件在跑"
+                                    int current = originalTotal - pending.Count + n;
+                                    int running = total - n;  // 本轮剩余（未完成）
+                                    group?.UpdateStage(stage, (double)current / originalTotal,
+                                        $"{current}/{originalTotal}  (running: {running})");
                                 }
                             }
+                            catch (OperationCanceledException) { throw; }
                             catch (Exception ex)
                             {
+                                task.LastError = ex.Message;
                                 lock (statLock)
                                 {
                                     failed++;
@@ -1834,50 +1830,40 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 }
                                 LogEx($"[NeoForge] 第 {round} 轮下载失败: {task.Name}", ex);
                             }
-
-                            int now = Environment.TickCount;
-                            int last = Volatile.Read(ref _lastProgressTick);
-                            bool isLast = false;
-                            lock (statLock) isLast = (completed == total);
-
-                            if (isLast || (now - last) >= PROGRESS_REFRESH_MS)
-                            {
-                                Volatile.Write(ref _lastProgressTick, now);
-                                lock (_consoleLock) { PrintProgressLine(skipped, failed, completed, total); }
-                            }
                         }
                     });
                     worker.IsBackground = true;
                     worker.Name = "NeoForgeDownloader-" + i;
-                    worker.Priority = ThreadPriority.Normal;
                     worker.Start();
                     threads.Add(worker);
                 }
 
                 foreach (var t in threads) t.Join();
-
-                lock (_consoleLock)
-                {
-                    Console.WriteLine();
-                    Console.WriteLine($"[NeoForge] 第 {round} 轮完成: 总计 {total}, 跳过 {skipped}, 失败 {failed}");
-                }
-
                 pending = roundFailures;
             }
+
+            ct.ThrowIfCancellationRequested();
 
             if (pending.Count > 0)
             {
                 var sb = new StringBuilder();
-                sb.Append($"[NeoForge] 有 {pending.Count}/{originalTotal} 个库下载失败");
-                sb.Append($"（已重试 {LIBRARY_ROUNDS} 轮，每轮单文件 {RETRY_COUNT} 次）");
-
-                int n = Math.Min(pending.Count, 20);
-                sb.Append("\n失败清单（前 ").Append(n).Append(" 条）:");
+                sb.AppendLine($"[NeoForge] 有 {pending.Count}/{originalTotal} 个库下载失败：");
+                int n = Math.Min(pending.Count, 30);
                 for (int i = 0; i < n; i++)
-                    sb.Append("\n  - ").Append(pending[i].Name);
+                {
+                    sb.AppendLine($"  - {pending[i].Name}");
+                    sb.AppendLine($"    URL: {pending[i].Url}");
+                    if (!string.IsNullOrEmpty(pending[i].LastError))
+                        sb.AppendLine($"    Err: {pending[i].LastError}");
+                }
+                if (pending.Count > 30)
+                    sb.AppendLine($"  ... 还有 {pending.Count - 30} 个未显示");
 
+                group?.FailStage(stage, $"{pending.Count} failed");
                 throw new Exception(sb.ToString());
             }
+
+            group?.CompleteStage(stage);
         }
 
         private static void PrintProgressLine(int skipped, int failed, int completed, int total)
@@ -1893,45 +1879,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 底层下载 =====================
-        private static bool DownloadFile(string url, string dest, bool showProgress)
+        private static bool DownloadFile(string url, string dest, bool showProgress,
+                                 CancellationToken ct = default(CancellationToken))
         {
             if (File.Exists(dest) && new FileInfo(dest).Length > 0)
             {
                 bool isJar = dest.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||
                              dest.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
-
                 if (isJar)
                 {
                     try { ValidateJarFile(dest); return true; }
-                    catch (Exception ex)
-                    {
-                        LogEx($"[NeoForge] 已有文件校验失败，删除重下: {dest}", ex, LogLevel.Warn);
-                        try { File.Delete(dest); }
-                        catch (Exception delEx) { LogEx($"[NeoForge] 删除损坏文件失败: {dest}", delEx, LogLevel.Warn); }
-                    }
+                    catch { try { File.Delete(dest); } catch { } }
                 }
-                else
-                {
-                    return true;
-                }
+                else return true;
             }
 
             string dir = Path.GetDirectoryName(dest);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-            {
-                try { Directory.CreateDirectory(dir); }
-                catch (Exception ex) { throw new Exception($"[NeoForge] 创建目录失败: {dir}", ex); }
-            }
+                Directory.CreateDirectory(dir);
 
             string tmpPath = dest + ".tmp";
             string[] urls = BuildUrlCandidates(url);
-
             var urlErrors = new Dictionary<string, DownloadErrorKind>(StringComparer.OrdinalIgnoreCase);
             bool isJarFile = dest.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||
                              dest.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
 
             for (int retry = 0; retry < RETRY_COUNT; retry++)
             {
+                ct.ThrowIfCancellationRequested();
                 bool anyRetryable = false;
                 int startOffset = retry % urls.Length;
 
@@ -1946,62 +1921,42 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                     int timeoutMs = GetTimeoutForUrl(u);
                     var sem = GetHostSemaphore(u);
-                    sem.Wait();
+                    sem.Wait(ct);
                     try
                     {
-                        SingleDownloadWithProgress(u, tmpPath, showProgress, timeoutMs);
+                        SingleDownloadWithProgress(u, tmpPath, showProgress, timeoutMs, ct);
 
                         if (isJarFile)
                         {
                             try { ValidateJarFile(tmpPath); }
                             catch (Exception ex)
                             {
-                                try { File.Delete(tmpPath); }
-                                catch (Exception delEx) { LogEx($"[NeoForge] 删除损坏 .tmp 失败: {tmpPath}", delEx, LogLevel.Warn); }
-                                throw new DownloadException(DownloadErrorKind.ContentType,
-                                    "文件校验失败: " + ex.Message, ex);
+                                try { File.Delete(tmpPath); } catch { }
+                                throw new DownloadException(DownloadErrorKind.ContentType, "文件校验失败", ex);
                             }
                         }
 
                         MoveOrReplace(tmpPath, dest);
                         return false;
                     }
+                    catch (OperationCanceledException) { throw; }
                     catch (Exception ex)
                     {
                         var dex = ClassifyException(ex);
-                        LogEx($"[NeoForge] 下载失败({u}) [{dex.Kind}]", ex, LogLevel.Warn);
-
-                        if (!IsRetryable(dex.Kind))
-                        {
-                            try { if (File.Exists(tmpPath)) File.Delete(tmpPath); }
-                            catch (Exception delEx) { LogEx($"[NeoForge] 清理 .tmp 失败: {tmpPath}", delEx, LogLevel.Warn); }
-                        }
-
                         urlErrors[u] = dex.Kind;
                         if (!IsRetryable(dex.Kind)) continue;
-
                         anyRetryable = true;
-
-                        if (dex.Kind == DownloadErrorKind.Timeout ||
-                            dex.Kind == DownloadErrorKind.ConnectionReset)
-                        {
-                            Thread.Sleep(600 + retry * 300);
-                        }
-                        else if (dex.Kind == DownloadErrorKind.RateLimited)
-                        {
-                            Thread.Sleep(2000 + retry * 800);
-                        }
                     }
                     finally { sem.Release(); }
                 }
 
                 if (!anyRetryable) break;
+                if (ct.WaitHandle.WaitOne(600 + retry * 300))
+                    ct.ThrowIfCancellationRequested();
             }
 
             var sb = new StringBuilder();
             sb.Append("下载 ").Append(Path.GetFileName(dest)).Append(" 失败");
-            foreach (var kv in urlErrors)
-                sb.Append("\n    [").Append(kv.Value).Append("] ").Append(kv.Key);
             throw new DownloadException(DownloadErrorKind.Unknown, sb.ToString());
         }
 
@@ -2090,72 +2045,125 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         // ===================== 单流下载 + 断点续传 + 卡顿检测 =====================
         private static void SingleDownloadWithProgress(string url, string dest,
-                                                        bool showProgress, int timeoutMs)
+                                                bool showProgress, int timeoutMs,
+                                                CancellationToken ct = default(CancellationToken))
         {
-            long existingLength = 0;
-            if (File.Exists(dest))
-            {
-                try { existingLength = new FileInfo(dest).Length; }
-                catch (Exception ex) { LogEx($"[NeoForge] 读取 .tmp 长度失败: {dest}", ex, LogLevel.Warn); }
-            }
-
-            if (existingLength > 0)
-            {
-                if (TryResumeDownload(url, dest, existingLength, showProgress, timeoutMs))
-                    return;
-                try { File.Delete(dest); }
-                catch (Exception ex) { LogEx($"[NeoForge] 删除续传失败 .tmp 失败: {dest}", ex, LogLevel.Warn); }
-                existingLength = 0;
-            }
-
-            ProgressTracker tracker = null;
-
+            ct.ThrowIfCancellationRequested();
+            DownloadGate.Global.Wait(ct);
             try
             {
-                using (var resp = SendRequestIPv4First(url, timeoutMs, READ_WRITE_TIMEOUT_MS))
-                using (var netStream = resp.GetResponseStream())
-                using (var fs = new FileStream(dest, FileMode.Create, FileAccess.Write,
-                                               FileShare.None, BUFFER_SIZE))
+                long existingLength = 0;
+                if (File.Exists(dest))
                 {
-                    long total = resp.ContentLength;
-                    long received = 0;
-                    byte[] buffer = new byte[BUFFER_SIZE];
-                    int read;
+                    try { existingLength = new FileInfo(dest).Length; }
+                    catch { }
+                }
 
-                    bool displayProgress = showProgress && total > 1024 * 1024;
-                    if (displayProgress)
+                if (existingLength > 0)
+                {
+                    if (TryResumeDownload(url, dest, existingLength, showProgress, timeoutMs, ct))
+                        return;
+                    try { File.Delete(dest); } catch { }
+                    existingLength = 0;
+                }
+
+                ProgressTracker tracker = null;
+                HttpWebResponse resp = null;
+                try
+                {
+                    resp = SendRequestIPv4First(url, timeoutMs, READ_WRITE_TIMEOUT_MS);
+                    using (var netStream = resp.GetResponseStream())
+                    using (var fs = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None, BUFFER_SIZE))
                     {
-                        tracker = new ProgressTracker("下载中", Path.GetFileName(dest), total);
-                        tracker.Start();
+                        long total = resp.ContentLength;
+                        long received = 0;
+                        byte[] buffer = new byte[BUFFER_SIZE];
+                        int read;
+
+                        bool displayProgress = showProgress && total > 1024 * 1024;
+                        if (displayProgress)
+                        {
+                            tracker = new ProgressTracker("下载中", Path.GetFileName(dest), total);
+                            tracker.Start();
+                        }
+
+                        // ═══════════════════════════════════════════════════
+                        // ★ Watchdog：10 秒没有新数据就 Close 掉连接
+                        //   HttpWebResponse.Close() 会释放底层 socket，
+                        //   让主线程阻塞的 netStream.Read() 立即抛异常
+                        // ═══════════════════════════════════════════════════
+                        var lastActivityTicks = DateTime.UtcNow.Ticks;
+                        var watchdogStop = new CancellationTokenSource();
+                        var watchdog = new Thread(() =>
+                        {
+                            while (!watchdogStop.Token.IsCancellationRequested)
+                            {
+                                try { Thread.Sleep(500); } catch { break; }
+                                if (watchdogStop.Token.IsCancellationRequested) break;
+
+                                long elapsedMs = (DateTime.UtcNow.Ticks - Interlocked.Read(ref lastActivityTicks))
+                                                 / TimeSpan.TicksPerMillisecond;
+                                if (elapsedMs >= 10000)
+                                {
+                                    recordLog(LogLevel.Warn,
+                                        $"[NeoForge] Watchdog: {Path.GetFileName(dest)} 已 {elapsedMs / 1000}s 无数据，强制中止");
+                                    try { resp.Close(); } catch { }
+                                    break;
+                                }
+                            }
+                        });
+                        watchdog.IsBackground = true;
+                        watchdog.Name = "Watchdog-" + Path.GetFileName(dest);
+                        watchdog.Start();
+
+                        try
+                        {
+                            while ((read = netStream.Read(buffer, 0, buffer.Length)) > 0)
+                            {
+                                ct.ThrowIfCancellationRequested();
+                                fs.Write(buffer, 0, read);
+                                received += read;
+
+                                // ★ 每读到数据就重置计时器
+                                Interlocked.Exchange(ref lastActivityTicks, DateTime.UtcNow.Ticks);
+
+                                if (displayProgress && tracker != null)
+                                    tracker.Update(received);
+                            }
+
+                            if (total > 0 && received != total)
+                                throw new DownloadException(DownloadErrorKind.ConnectionReset,
+                                    $"下载不完整: {received}/{total}");
+                        }
+                        finally
+                        {
+                            try { watchdogStop.Cancel(); } catch { }
+                            try { watchdog.Join(1500); } catch { }
+                        }
                     }
-
-                    while ((read = netStream.Read(buffer, 0, buffer.Length)) > 0)
-                    {
-                        fs.Write(buffer, 0, read);
-                        received += read;
-
-                        if (displayProgress && tracker != null)
-                            tracker.Update(received);
-                    }
-
-                    if (total > 0 && received != total)
-                        throw new DownloadException(DownloadErrorKind.ConnectionReset,
-                            $"下载不完整: {received}/{total}");
+                }
+                finally
+                {
+                    if (tracker != null) tracker.Stop();
+                    if (resp != null) { try { resp.Close(); } catch { } }
                 }
             }
             finally
             {
-                if (tracker != null) tracker.Stop();
+                DownloadGate.Global.Release();
             }
         }
 
         private static bool TryResumeDownload(string url, string tmpPath, long existingLength,
-                                               bool showProgress, int timeoutMs)
+                                       bool showProgress, int timeoutMs,
+                                       CancellationToken ct = default(CancellationToken))
         {
             ProgressTracker tracker = null;
 
             try
             {
+                ct.ThrowIfCancellationRequested();
+
                 var req = (HttpWebRequest)WebRequest.Create(url);
                 req.UserAgent = UA_STRING;
                 req.AddRange(existingLength);
@@ -2192,6 +2200,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                         while ((read = netStream.Read(buffer, 0, buffer.Length)) > 0)
                         {
+                            ct.ThrowIfCancellationRequested(); // ★ 加入取消检查
                             fs.Write(buffer, 0, read);
                             received += read;
 
@@ -2205,6 +2214,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                     return true;
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                throw; // 取消异常直接向上抛，不吞掉
             }
             catch (WebException wex)
             {
@@ -2306,7 +2319,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.UserAgent = UA_STRING;
             req.AllowAutoRedirect = true;
-            req.KeepAlive = false;
+            req.KeepAlive = true;
             req.Timeout = timeoutMs;
             req.ReadWriteTimeout = readWriteTimeoutMs;
             req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
@@ -2465,6 +2478,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             public string Name { get; set; }
             public string Type { get; set; }
             public bool ShowProgress { get; set; }
+            public string LastError { get; set; }
         }
     }
 }

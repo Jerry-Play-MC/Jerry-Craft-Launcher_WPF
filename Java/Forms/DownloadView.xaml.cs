@@ -156,20 +156,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             catch { return DateTime.MinValue; }
         }
 
-        // ★ 点击版本条目 -> 显示安装页(不再弹新窗口)
+        // ★ 点击版本条目 -> 显示安装页
         private void ManifestVersionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             var item = ManifestVersionList.SelectedItem as ManifestVersion;
             if (item == null) return;
 
             ManifestVersionList.SelectedItem = null;
-
-            if (TaskCenter.Instance.IsBusy)
-            {
-                MessageBox.Show("已有安装任务在进行中，请从顶部「任务」按钮查看进度。",
-                    "提示", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
 
             ShowInstallView(item.Id);
         }

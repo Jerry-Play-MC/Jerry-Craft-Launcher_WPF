@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -88,11 +88,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages
 
             try
             {
-                var dict = new ResourceDictionary
-                {
-                    Source = new Uri("pack://application:,,,/;component/Languages/Strings." + code + ".xaml", UriKind.Absolute)
-                };
-
                 var app = Application.Current;
                 if (app == null)
                 {
@@ -100,13 +95,19 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages
                     return;
                 }
 
-                var old = app.Resources.MergedDictionaries
-                    .FirstOrDefault(d => d.Source != null &&
-                        d.Source.OriginalString.IndexOf("/Languages/Strings.",
-                            StringComparison.OrdinalIgnoreCase) >= 0);
+                var dict = LoadLanguageDictionary(code);
 
-                if (old != null)
-                    app.Resources.MergedDictionaries.Remove(old);
+                // 语言包的 URI 可能是 "Languages/Strings.xx-XX.xaml"（App.xaml 里）
+                // 也可能是 "pack://.../Languages/Strings.xx-XX.xaml"（这里加载的），
+                // 所以只匹配 "/Strings."，两种写法都能命中；全部移除，避免多次切换后叠加。
+                var olds = app.Resources.MergedDictionaries
+                    .Where(d => d.Source != null &&
+                        d.Source.OriginalString.IndexOf("/Strings.",
+                            StringComparison.OrdinalIgnoreCase) >= 0)
+                    .ToList();
+
+                foreach (var d in olds)
+                    app.Resources.MergedDictionaries.Remove(d);
 
                 app.Resources.MergedDictionaries.Add(dict);
 
@@ -138,6 +139,42 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages
             {
                 recordLog(LogLevel.Error, "加载语言包失败: " + code + "，原因: " + ex.Message);
             }
+        }
+
+        /// <summary>
+        /// 加载语言包资源字典。不写死 pack URI 的写法：先按当前程序集名拼，
+        /// 再退到"应用程序包"与旧的空程序集名形式，避免 AssemblyName 变更、
+        /// 设计器等场景下因为 URI 解析不到而整包语言丢失。
+        /// </summary>
+        private static ResourceDictionary LoadLanguageDictionary(string code)
+        {
+            string path = "Languages/Strings." + code + ".xaml";
+            string assemblyName = typeof(LanguageManager).Assembly.GetName().Name;
+
+            string[] candidates =
+            {
+                "pack://application:,,,/" + assemblyName + ";component/" + path,
+                "pack://application:,,,/" + path,
+                "pack://application:,,,/;component/" + path,
+            };
+
+            Exception last = null;
+            foreach (string uri in candidates)
+            {
+                try
+                {
+                    return new ResourceDictionary { Source = new Uri(uri, UriKind.Absolute) };
+                }
+                catch (Exception ex)
+                {
+                    last = ex;
+                    recordLog(LogLevel.Warn,
+                        "语言包 URI 加载失败，换下一个: " + uri + " → " + ex.Message);
+                }
+            }
+
+            throw new InvalidOperationException(
+                "无法加载语言包 '" + code + "'（" + path + "）", last);
         }
 
         private static string DetectSystemLanguage()

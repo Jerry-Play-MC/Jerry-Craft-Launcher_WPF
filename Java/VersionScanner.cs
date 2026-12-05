@@ -54,6 +54,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             _timer.Stop();
         }
 
+        /// <summary>
+        /// 立即扫描一次。供“刷新”按钮调用，不必重建 scanner。
+        /// </summary>
+        public void Refresh()
+        {
+            Scan();
+        }
+
         private void Scan()
         {
             var list = new List<VersionInfo>();

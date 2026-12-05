@@ -114,6 +114,12 @@
                              Tag="Roles"
                              Checked="SubNav_Checked"
                              Margin="8,2,8,0"/>
+                <RadioButton GroupName="LaunchSubNav"
+                             Content="{DynamicResource Launch.VersionManage}"
+                             Style="{StaticResource SubNavButtonStyle}"
+                             Tag="VersionManage"
+                             Checked="SubNav_Checked"
+                             Margin="8,2,8,0"/>
             </StackPanel>
         </Border>
 
@@ -123,7 +129,7 @@
             <!-- 主页 -->
             <Grid x:Name="HomePanel" Background="White">
 
-                <!-- ★ 新增：实时日志框（占据右侧主区域，位于启动按钮上方） -->
+                <!-- 实时日志框 -->
                 <Border x:Name="LaunchLogPanel"
                         Visibility="Collapsed"
                         Margin="24,24,24,112" 
@@ -174,7 +180,7 @@
                     </Grid>
                 </Border>
 
-                <!-- 原有的启动按钮 -->
+                <!-- 启动按钮 -->
                 <Border HorizontalAlignment="Right"
                         VerticalAlignment="Bottom"
                         Margin="0,0,24,24"
@@ -375,7 +381,7 @@
                                                TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
 
-                                <!-- ★ 刷新令牌按钮：仅微软账号可见 -->
+                                <!-- 刷新令牌按钮：仅微软账号可见 -->
                                 <Button x:Name="RefreshTokenBtn"
                                         Grid.Column="2"
                                         Content="{DynamicResource Launch.RefreshToken}"
@@ -403,6 +409,204 @@
                         HorizontalAlignment="Right"
                         Margin="24,12,24,24"
                         Click="CreateRole_Click"/>
+            </Grid>
+
+            <!-- 版本管理 -->
+            <Grid x:Name="VersionManagePanel" Background="White" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 标题 + 操作 -->
+                <Grid Grid.Row="0" Margin="24,24,24,12">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                HorizontalAlignment="Left">
+                        <TextBlock Text="{DynamicResource Launch.VersionManage}"
+                                   FontSize="22" FontWeight="SemiBold"
+                                   Foreground="#333333"
+                                   VerticalAlignment="Center"/>
+                        <Border Background="#EEF0FF"
+                                CornerRadius="10"
+                                Padding="8,2"
+                                Margin="10,2,0,0"
+                                VerticalAlignment="Center">
+                            <TextBlock x:Name="VersionCountText"
+                                       Text="0"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="#4F46E5"/>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <Button x:Name="RefreshVersionsButton"
+                                Content="{DynamicResource Launch.RefreshVersions}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Height="30"
+                                Padding="14,0"
+                                FontSize="12"
+                                Margin="0,0,8,0"
+                                Click="RefreshVersions_Click"/>
+                        <Button x:Name="ImportVersionButton"
+                                Content="{DynamicResource Launch.ImportVersion}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Height="30"
+                                Padding="14,0"
+                                FontSize="12"
+                                Click="ImportVersion_Click"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 版本列表 -->
+                <ListBox Grid.Row="1"
+                         x:Name="VersionManageListBox"
+                         Margin="24,0,24,0"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         SelectionChanged="VersionManageListBox_SelectionChanged">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="0,2"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="bd"
+                                                Background="#F7F7F7"
+                                                CornerRadius="8"
+                                                Padding="12">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="bd" Property="Background" Value="#F0F0F0"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="bd" Property="Background" Value="#EEF0FF"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- 版本类型标识 -->
+                                <Border Grid.Column="0"
+                                        Width="40" Height="40"
+                                        CornerRadius="10"
+                                        Background="#4F46E5">
+                                    <TextBlock Text="{Binding TypeInitial}"
+                                               FontSize="14" FontWeight="SemiBold"
+                                               Foreground="White"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"/>
+                                </Border>
+
+                                <!-- 名称 / 标签 / 详情 -->
+                                <StackPanel Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            Margin="12,0,12,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="#333333"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"/>
+
+                                        <Border Background="#EEF0FF"
+                                                CornerRadius="4"
+                                                Padding="6,1"
+                                                Margin="8,0,0,0"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Loader}"
+                                                       FontSize="10"
+                                                       Foreground="#4F46E5"/>
+                                        </Border>
+
+                                        <Border x:Name="DefaultBadge"
+                                                Background="#E8F5E9"
+                                                CornerRadius="4"
+                                                Padding="6,1"
+                                                Margin="6,0,0,0"
+                                                VerticalAlignment="Center"
+                                                Visibility="Collapsed">
+                                            <TextBlock Text="{DynamicResource Launch.IsDefault}"
+                                                       FontSize="10"
+                                                       Foreground="#2E7D32"/>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding Detail}"
+                                               FontSize="10"
+                                               Foreground="#999999"
+                                               Margin="0,3,0,0"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+
+                                <!-- 操作按钮 -->
+                                <StackPanel Grid.Column="2"
+                                            Orientation="Horizontal"
+                                            VerticalAlignment="Center">
+                                    <Button x:Name="VersionSettingsBtn"
+                                            Content="{DynamicResource Launch.VersionSettings}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Height="28"
+                                            Padding="10,0"
+                                            FontSize="11"
+                                            Margin="0,0,6,0"
+                                            Click="VersionSettings_Click"/>
+                                    <Button x:Name="SetDefaultBtn"
+                                            Content="{DynamicResource Launch.SetDefault}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Height="28"
+                                            Padding="10,0"
+                                            FontSize="11"
+                                            Margin="0,0,6,0"
+                                            Click="SetDefaultVersion_Click"/>
+                                    <Button Content="{DynamicResource Launch.Delete}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Height="28"
+                                            Padding="10,0"
+                                            FontSize="11"
+                                            Click="DeleteVersion_Click"/>
+                                </StackPanel>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsDefault}" Value="True">
+                                    <Setter TargetName="DefaultBadge"
+                                            Property="Visibility"
+                                            Value="Visible"/>
+                                    <Setter TargetName="SetDefaultBtn"
+                                            Property="Visibility"
+                                            Value="Collapsed"/>
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- 底部提示 -->
+                <TextBlock Grid.Row="2"
+                           Text="{DynamicResource Launch.VersionManageHint}"
+                           FontSize="11"
+                           Foreground="#999999"
+                           Margin="24,12,24,24"
+                           TextTrimming="CharacterEllipsis"/>
             </Grid>
         </Grid>
     </Grid>

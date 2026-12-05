@@ -441,13 +441,31 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 var arr = new JavaScriptSerializer().Deserialize<ArrayList>(json);
                 if (arr == null || arr.Count == 0) return null;
 
-                var first = arr[0] as Dictionary<string, object>;
-                if (first != null && first.ContainsKey("loader"))
+                var list = new List<Tuple<string, QuiltLoaderVersion>>();
+                foreach (var item in arr)
                 {
-                    var loader = first["loader"] as Dictionary<string, object>;
-                    if (loader != null && loader.ContainsKey("version"))
-                        return loader["version"].ToString();
+                    var dict = item as Dictionary<string, object>;
+                    if (dict == null || !dict.ContainsKey("loader")) continue;
+                    var loaderDict = dict["loader"] as Dictionary<string, object>;
+                    if (loaderDict == null || !loaderDict.ContainsKey("version")) continue;
+                    string verStr = loaderDict["version"].ToString();
+                    try
+                    {
+                        var sv = QuiltLoaderVersion.Parse(verStr);
+                        list.Add(Tuple.Create(verStr, sv));
+                    }
+                    catch
+                    {
+                        // 解析失败的异常版本直接跳过
+                    }
                 }
+
+                // 降序：新版本放前面
+                list.Sort((a, b) => b.Item2.CompareTo(a.Item2));
+
+                // 如果你要把这个 list 给 UI 下拉，直接用 list 遍历 Item1 即可
+                if (list.Count > 0)
+                    return list[0].Item1;
             }
             catch (Exception ex)
             {
@@ -455,6 +473,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             return null;
         }
+
 
         private static string GetLatestInstallerVersion()
         {
@@ -1172,5 +1191,61 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             public string Type { get; set; }
             public bool ShowProgress { get; set; }
         }
+
+        public class QuiltLoaderVersion : IComparable<QuiltLoaderVersion>
+        {
+            public int Major { get; set; }
+            public int Minor { get; set; }
+            public int Patch { get; set; }
+            public string Suffix { get; set; } // beta / rc / prerelease 等，空=稳定版
+
+            public static QuiltLoaderVersion Parse(string raw)
+            {
+                // raw 示例： "0.30.0", "0.30.0-beta.1", "0.29.2"
+                var dash = raw.IndexOf('-');
+                string numPart = raw;
+                string suffix = "";
+                if (dash >= 0)
+                {
+                    numPart = raw.Substring(0, dash);
+                    suffix = raw.Substring(dash + 1);
+                }
+
+                var parts = numPart.Split('.');
+                int major = 0, minor = 0, patch = 0;
+                if (parts.Length >= 1) int.TryParse(parts[0], out major);
+                if (parts.Length >= 2) int.TryParse(parts[1], out minor);
+                if (parts.Length >= 3) int.TryParse(parts[2], out patch);
+
+                return new QuiltLoaderVersion
+                {
+                    Major = major,
+                    Minor = minor,
+                    Patch = patch,
+                    Suffix = suffix
+                };
+            }
+
+            public int CompareTo(QuiltLoaderVersion other)
+            {
+                if (other == null) return 1;
+                int cmp = Major.CompareTo(other.Major);
+                if (cmp != 0) return cmp;
+                cmp = Minor.CompareTo(other.Minor);
+                if (cmp != 0) return cmp;
+                cmp = Patch.CompareTo(other.Patch);
+                if (cmp != 0) return cmp;
+
+                // 无后缀稳定版 > 带 beta/rc 后缀
+                bool thisIsStable = string.IsNullOrEmpty(Suffix);
+                bool otherIsStable = string.IsNullOrEmpty(other.Suffix);
+                if (thisIsStable && !otherIsStable) return 1;
+                if (!thisIsStable && otherIsStable) return -1;
+
+                // 同是后缀，简单字符串比较（beta1 < beta2，够用展示）
+                return string.Compare(Suffix, other.Suffix, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
     }
 }

@@ -83,6 +83,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         public static void Save()
         {
+            if (string.IsNullOrEmpty(_path))
+            {
+                recordLog(LogLevel.Warn, "SettingsManager 未初始化，跳过保存");
+                return;
+            }
+
             try
             {
                 var ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
@@ -269,6 +275,24 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public static void SetFont(string value)
         {
             WriteString("Launcher", "Font", value);
+        }
+
+        // ---------- Game.CurrentVersion ----------
+
+        /// <summary>
+        /// 上次选择的默认版本。没设置过返回 null。
+        /// </summary>
+        public static string GetCurrentVersion()
+        {
+            return ReadString("Game", "CurrentVersion", null);
+        }
+
+        /// <summary>
+        /// 持久化默认版本。<paramref name="value"/> 为 null 时表示"无选中版本"。
+        /// </summary>
+        public static void SetCurrentVersion(string value)
+        {
+            WriteString("Game", "CurrentVersion", value);
         }
     }
 }

@@ -10,6 +10,14 @@
 
     <s:String x:Key="Launch.Home">主页</s:String>
     <s:String x:Key="Launch.Roles">角色管理</s:String>
+    <s:String x:Key="Launch.VersionManage">版本管理</s:String>
+    <s:String x:Key="Launch.RefreshVersions">刷新版本</s:String>
+    <s:String x:Key="Launch.ImportVersion">导入版本</s:String>
+    <s:String x:Key="Launch.VersionSettings">设置</s:String>
+    <s:String x:Key="Launch.IsDefault">默认</s:String>
+    <s:String x:Key="Launch.SetDefault">设为默认</s:String>
+    <s:String x:Key="Launch.Delete">删除</s:String>
+    <s:String x:Key="Launch.VersionManageHint">提示：删除版本会同时移除 .minecraft/versions 下对应文件夹，请谨慎操作。</s:String>
     <s:String x:Key="Launch.Start">启动</s:String>
     <s:String x:Key="Launch.NoVersion">无版本</s:String>
     <s:String x:Key="Launch.NotLoggedIn">未登录</s:String>

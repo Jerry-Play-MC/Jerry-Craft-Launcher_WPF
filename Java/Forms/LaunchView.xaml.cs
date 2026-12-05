@@ -1,8 +1,11 @@
 ﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,6 +19,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     {
         private VersionScanner _scanner;
 
+        // ★ 新增：版本管理面板的数据源
+        public ObservableCollection<VersionItem> VersionItems { get; } =
+            new ObservableCollection<VersionItem>();
+
         public LaunchView()
         {
             InitializeComponent();
@@ -23,17 +30,21 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Unloaded += LaunchView_Unloaded;
             RoleManager.CurrentRoleChanged += OnCurrentRoleChanged;
             LanguageManager.LanguageChanged += OnLanguageChanged;
+
+            // ★ 新增：绑定版本管理列表
+            if (VersionManageListBox != null)
+                VersionManageListBox.ItemsSource = VersionItems;
         }
 
         private void LaunchView_Loaded(object sender, RoutedEventArgs e)
         {
+            SyncCurrentVersionFromSettings();   // ★ 先补上持久化的值
             if (_scanner == null)
             {
                 _scanner = new VersionScanner();
                 _scanner.VersionsChanged += OnVersionsChanged;
                 _scanner.Start();
             }
-
             UpdateVersionLabel();
             UpdateAvatar();
             RefreshRoleList();
@@ -57,6 +68,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             });
         }
 
+        // ★ 修改：版本扫描完成后同步刷新“版本管理”面板
         private void OnVersionsChanged(List<VersionInfo> versions)
         {
             VersionList.ItemsSource = versions;
@@ -67,12 +79,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             if (!exists)
             {
-                App.Config.CurrentVersion = versions.Count > 0
-                    ? versions[0].Name
-                    : null;
+                SetCurrentVersion(versions.Count > 0 ? versions[0].Name : null);   // ★
             }
 
             UpdateVersionLabel();
+            RebuildVersionManageItems(versions);   // ★ 新增
         }
 
         private void UpdateVersionLabel()
@@ -83,22 +94,30 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 : v;
         }
 
+        // ★ 修改：加入 VersionManage 分支
         private void SubNav_Checked(object sender, RoutedEventArgs e)
         {
             var rb = sender as RadioButton;
             if (rb == null) return;
-            if (HomePanel == null || RolesPanel == null) return;
+            if (HomePanel == null || RolesPanel == null || VersionManagePanel == null) return;
 
             switch (rb.Tag as string)
             {
                 case "Home":
                     HomePanel.Visibility = Visibility.Visible;
                     RolesPanel.Visibility = Visibility.Collapsed;
+                    VersionManagePanel.Visibility = Visibility.Collapsed;
                     break;
                 case "Roles":
                     HomePanel.Visibility = Visibility.Collapsed;
                     RolesPanel.Visibility = Visibility.Visible;
+                    VersionManagePanel.Visibility = Visibility.Collapsed;
                     RefreshRoleList();
+                    break;
+                case "VersionManage":
+                    HomePanel.Visibility = Visibility.Collapsed;
+                    RolesPanel.Visibility = Visibility.Collapsed;
+                    VersionManagePanel.Visibility = Visibility.Visible;
                     break;
             }
         }
@@ -277,9 +296,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var item = (sender as ListBoxItem)?.DataContext as VersionInfo;
             if (item == null) return;
 
-            App.Config.CurrentVersion = item.Name;
+            SetCurrentVersion(item.Name);
             UpdateVersionLabel();
             VersionPopup.IsOpen = false;
+
+            foreach (var v in VersionItems)
+                v.IsDefault = string.Equals(v.Name, item.Name, StringComparison.OrdinalIgnoreCase);
 
             e.Handled = true;
         }
@@ -310,7 +332,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             LaunchButton.IsEnabled = false;
             VersionPickerButton.IsEnabled = false;
 
-            // ★ 显示日志面板并清空
             LaunchLogPanel.Visibility = Visibility.Visible;
             LaunchLogBox.Clear();
 
@@ -319,9 +340,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 string gameDir = App.Config.GameDir;
                 string javaBaseDir = App.Config.JavaBaseDir;
 
-                // ============================================================
-                // ★ Java 预检：三层查找（内置 / 指定目录 / 注册表）
-                // ============================================================
                 string versionJsonPath = Path.Combine(gameDir,
                                                       "versions", version, version + ".json");
                 int requiredJava = GameLauncher
@@ -360,9 +378,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                     MessageBoxButton.OK, MessageBoxImage.Information);
                 }
 
-                // ============================================================
-                // 正版账号令牌检查
-                // ============================================================
                 if (string.Equals(role.Type, "Microsoft", StringComparison.OrdinalIgnoreCase)
                     && MinecraftTokenHelper.IsExpired(role.AccessToken, 60))
                 {
@@ -426,14 +441,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             if (p == null) return;
 
-            // ★ 专门处理游戏原生日志输出（只有这里才向 LaunchLogBox 写入）
             if (p.Phase == LaunchPhase.LogOutput)
             {
                 if (LaunchLogPanel.Visibility == Visibility.Visible)
                 {
                     LaunchLogBox.AppendText(p.Message + Environment.NewLine);
 
-                    // 防止日志超过 3000 行造成卡顿，自动丢弃最早 500 行
                     if (LaunchLogBox.LineCount > 3000)
                     {
                         int index = LaunchLogBox.GetCharacterIndexFromLineIndex(500);
@@ -446,12 +459,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 return;
             }
 
-            // 更新启动按钮上的状态文本（不写入日志框）
             CurrentVersionText.Text = p.Message;
 
             if (p.Phase == LaunchPhase.Stopped || p.Phase == LaunchPhase.Failed)
             {
-                // 如果日志框可见，在末尾追加一条简短的退出提示（带 [Launcher] 标识），让你明确它退出了
                 if (LaunchLogPanel.Visibility == Visibility.Visible)
                 {
                     LaunchLogBox.AppendText($"[Launcher] {p.Message}{Environment.NewLine}");
@@ -471,10 +482,305 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
         }
 
-        // ★ 关闭日志面板
         private void CloseLogButton_Click(object sender, RoutedEventArgs e)
         {
             LaunchLogPanel.Visibility = Visibility.Collapsed;
+        }
+
+        // ============================================================
+        //   ★ 版本管理面板
+        // ============================================================
+
+        /// <summary>
+        /// 把扫描到的 VersionInfo 列表映射为版本管理面板使用的 VersionItem。
+        /// </summary>
+        private void RebuildVersionManageItems(List<VersionInfo> versions)
+        {
+            string current = App.Config.CurrentVersion;
+            VersionItems.Clear();
+
+            if (versions != null)
+            {
+                foreach (var v in versions)
+                {
+                    string loader = DetectLoader(v);
+                    VersionItems.Add(new VersionItem
+                    {
+                        Name = v.Name,
+                        Loader = loader,
+                        TypeInitial = GuessTypeInitial(loader),
+                        Detail = BuildVersionDetail(v, loader),
+                        IsDefault = string.Equals(v.Name, current, StringComparison.OrdinalIgnoreCase)
+                    });
+                }
+            }
+
+            UpdateVersionCount();
+        }
+
+        private static string DetectLoader(VersionInfo v)
+        {
+            // 1) 优先读 json：判断顺序必须「越具体的加载器越先判断」
+            try
+            {
+                if (!string.IsNullOrEmpty(v.JsonPath) && File.Exists(v.JsonPath))
+                {
+                    string json = File.ReadAllText(v.JsonPath).ToLowerInvariant();
+
+                    if (json.Contains("net.neoforged")) return "NeoForge";
+                    if (json.Contains("org.quiltmc")) return "Quilt";        // 必须排在 fabricmc 之前，Quilt有时候也会包含Fabric的库
+                    if (json.Contains("net.fabricmc")) return "Fabric";
+                    if (json.Contains("net.minecraftforge")) return "Forge";
+                    if (json.Contains("optifine")) return "OptiFine";
+                }
+            }
+            catch { }
+
+            // 2) json 读不到或没有标记时，用版本名兜底
+            string name = v.Name?.ToLowerInvariant() ?? "";
+            if (name.Contains("neoforge")) return "NeoForge";
+            if (name.Contains("quilt")) return "Quilt";    // 同理
+            if (name.Contains("fabric")) return "Fabric";
+            if (name.Contains("forge")) return "Forge";
+            if (name.Contains("optifine")) return "OptiFine";
+
+            return "Vanilla";
+        }
+
+        private void UpdateVersionCount()
+        {
+            if (VersionCountText != null)
+                VersionCountText.Text = VersionItems.Count.ToString();
+        }
+
+        /// <summary>
+        /// 从版本 ID 猜加载器类型（纯启发式，只用于展示标签）。
+        /// </summary>
+        private static string GuessLoader(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "Vanilla";
+            string n = name.ToLowerInvariant();
+            if (n.Contains("neoforge")) return "NeoForge";
+            if (n.Contains("forge")) return "Forge";
+            if (n.Contains("fabric")) return "Fabric";
+            if (n.Contains("quilt")) return "Quilt";
+            if (n.Contains("optifine")) return "OptiFine";
+            return "Vanilla";
+        }
+
+        private static string GuessTypeInitial(string loader)
+        {
+            switch (loader)
+            {
+                case "NeoForge": return "NF";
+                case "Forge": return "F";
+                case "Fabric": return "Fb";
+                case "Quilt": return "Q";
+                case "OptiFine": return "OF";
+                default: return "V";
+            }
+        }
+
+        private static string BuildVersionDetail(VersionInfo v, string loader)
+        {
+            // 从名字里抓 1.x.y
+            string mcVer = "";
+            foreach (var part in v.Name.Split(new[] { '-', '_', '+', ' ' },
+                                              StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (part.StartsWith("1.") && part.Length >= 3 && char.IsDigit(part[2]))
+                {
+                    mcVer = part;
+                    break;
+                }
+            }
+
+            if (string.IsNullOrEmpty(mcVer)) return v.Name;
+            return loader == "Vanilla"
+                ? $"Minecraft {mcVer} • 原版"
+                : $"Minecraft {mcVer} • {loader}";
+        }
+
+        // ★ 刷新版本列表
+        private void RefreshVersions_Click(object sender, RoutedEventArgs e)
+        {
+            _scanner?.Refresh();
+        }
+
+        // ★ 导入版本：选版本目录下的 {version}.json，然后整目录复制
+        private void ImportVersion_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "选择要导入的版本 JSON 文件",
+                Filter = "版本描述文件|*.json|所有文件|*.*",
+                CheckFileExists = true
+            };
+
+            if (dlg.ShowDialog() != true) return;
+
+            string jsonPath = dlg.FileName;
+            string srcDir = Path.GetDirectoryName(jsonPath);
+            if (string.IsNullOrEmpty(srcDir) || !Directory.Exists(srcDir)) return;
+
+            string versionName = Path.GetFileName(srcDir);
+            string expectedJson = Path.Combine(srcDir, versionName + ".json");
+            if (!File.Exists(expectedJson))
+            {
+                MessageBox.Show(
+                    $"所选目录中未找到「{versionName}.json」，可能不是有效的版本目录。",
+                    "导入版本", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            string dst = Path.Combine(App.minecraftPath, "versions", versionName);
+            if (Directory.Exists(dst))
+            {
+                MessageBox.Show(
+                    $"版本「{versionName}」已存在，请先删除后再导入。",
+                    "导入版本", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            try
+            {
+                CopyDirectory(srcDir, dst);
+                MessageBox.Show(
+                    $"版本「{versionName}」导入成功。",
+                    "导入版本", MessageBoxButton.OK, MessageBoxImage.Information);
+                _scanner?.Refresh();      // ★ 交给 scanner 扫描，OnVersionsChanged 会重建列表
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "导入版本失败：\n" + ex.Message,
+                    "导入版本", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private static void CopyDirectory(string src, string dst)
+        {
+            Directory.CreateDirectory(dst);
+            foreach (var file in Directory.GetFiles(src))
+            {
+                File.Copy(file, Path.Combine(dst, Path.GetFileName(file)), true);
+            }
+            foreach (var dir in Directory.GetDirectories(src))
+            {
+                CopyDirectory(dir, Path.Combine(dst, Path.GetFileName(dir)));
+            }
+        }
+
+        // ★ 设为默认
+        private void SetDefaultVersion_Click(object sender, RoutedEventArgs e)
+        {
+            if (!(sender is Button btn) || !(btn.DataContext is VersionItem item))
+                return;
+
+            SetCurrentVersion(item.Name);
+            UpdateVersionLabel();
+
+            foreach (var v in VersionItems)
+                v.IsDefault = string.Equals(v.Name, item.Name, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // ★ 版本设置：暂时留空，你自己补逻辑
+        private void VersionSettings_Click(object sender, RoutedEventArgs e)
+        {
+            if (!(sender is Button btn) || !(btn.DataContext is VersionItem item))
+                return;
+        }
+
+        // ★ 删除版本
+        private void DeleteVersion_Click(object sender, RoutedEventArgs e)
+        {
+            if (!(sender is Button btn) || !(btn.DataContext is VersionItem item))
+                return;
+
+            string confirmText = item.IsDefault
+                ? $"「{item.Name}」是当前默认版本。\n" +
+                  "删除后启动器会自动切换到版本列表中的其他版本；\n" +
+                  "若列表变空，请重新导入版本。\n\n" +
+                  "该操作会删除 .minecraft/versions 下的同名文件夹，不可撤销。\n\n确定要删除吗？"
+                : $"确定要删除版本「{item.Name}」吗？\n" +
+                  "该操作会删除 .minecraft/versions 下的同名文件夹，不可撤销。";
+
+            var result = MessageBox.Show(
+                confirmText,
+                "删除版本", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+            if (result != MessageBoxResult.Yes) return;
+
+            string dir = Path.Combine(App.minecraftPath, "versions", item.Name);
+            try
+            {
+                if (Directory.Exists(dir))
+                    Directory.Delete(dir, true);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "删除版本失败：\n" + ex.Message,
+                    "删除版本", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            _scanner?.Refresh();
+        }
+
+
+        // ★ 预留：版本选中联动
+        private void VersionManageListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // 目前不需要联动，保留占位避免编译报错
+        }
+
+        /// <summary>
+        /// 从 SettingsManager 同步上次选中的版本到 App.Config 快照。
+        /// 只在 LaunchView_Loaded 里调一次。
+        /// </summary>
+        private void SyncCurrentVersionFromSettings()
+        {
+            if (string.IsNullOrEmpty(App.Config.CurrentVersion))
+            {
+                App.Config.CurrentVersion = SettingsManager.GetCurrentVersion();
+            }
+        }
+
+        /// <summary>
+        /// 统一的“设置默认版本”入口：更新运行时快照 + 落盘。
+        /// </summary>
+        private void SetCurrentVersion(string version)
+        {
+            App.Config.CurrentVersion = version;
+            SettingsManager.SetCurrentVersion(version);
+        }
+    }
+
+    // ============================================================
+    //   ★ 版本条目视图模型
+    // ============================================================
+    public class VersionItem : INotifyPropertyChanged
+    {
+        private string _name;
+        private string _loader;
+        private string _typeInitial;
+        private string _detail;
+        private bool _isDefault;
+
+        public string Name { get => _name; set => SetField(ref _name, value); }
+        public string Loader { get => _loader; set => SetField(ref _loader, value); }
+        public string TypeInitial { get => _typeInitial; set => SetField(ref _typeInitial, value); }
+        public string Detail { get => _detail; set => SetField(ref _detail, value); }
+        public bool IsDefault { get => _isDefault; set => SetField(ref _isDefault, value); }
+
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        private void SetField<T>(ref T field, T value, [CallerMemberName] string name = null)
+        {
+            if (Equals(field, value)) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
     }
 }

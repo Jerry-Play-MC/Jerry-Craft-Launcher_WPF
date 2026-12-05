@@ -171,15 +171,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         //  新异步入口 —— 流程同 Run，但每步上报到 TaskGroup
         //  ClientInstallView 调用它（能显示阶段进度 / 支持多任务并发）
         // ═══════════════════════════════════════════════════════
-        public static async Task<int> RunAsync(
-    string type,
-    string loaderType,
-    string mcVersion,
-    string gameDir,
-    string javaPath,
-    Action<string> log = null,
-    TaskGroup group = null,
-    CancellationTokenSource cts = null)
+        public static async Task<int> RunAsync(string type, string loaderType, string mcVersion,
+            string gameDir, string javaPath, Action<string> log = null, TaskGroup group = null, CancellationTokenSource cts = null)
         {
             void L(string s) { log?.Invoke(s); }
             cts = cts ?? new CancellationTokenSource();
@@ -189,6 +182,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
                 ServicePointManager.DefaultConnectionLimit = 64;
+                ServicePointManager.SetTcpKeepAlive(true, 30000, 1000);
                 ServicePointManager.Expect100Continue = false;
                 ServicePointManager.UseNagleAlgorithm = false;
 
@@ -222,10 +216,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     // Forge / NeoForge
                     if (spec.HasForge || spec.HasNeoForge)
                     {
-                        AddStage(ref stages.ForgeInstaller, "Download Forge installer", 10);
-                        AddStage(ref stages.ForgeParse, "Parse Forge installer", 2);
-                        AddStage(ref stages.ForgeLibraries, "Download Forge libraries", 20);
-                        AddStage(ref stages.ForgeProcessors, "Run Forge processors", 15);
+                        string prefix = spec.HasNeoForge ? "NeoForge" : "Forge";
+                        AddStage(ref stages.ForgeInstaller, $"Download {prefix} installer", 10);
+                        AddStage(ref stages.ForgeParse, $"Parse {prefix} installer", 2);
+                        AddStage(ref stages.ForgeLibraries, $"Download {prefix} libraries", 20);
+                        AddStage(ref stages.ForgeProcessors, $"Run {prefix} processors", 15);
                     }
 
                     // Fabric / Quilt / LegacyFabric
