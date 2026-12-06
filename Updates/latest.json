@@ -4,7 +4,7 @@
   "force": false,
   "files": {
     "windows": {
-      "url": "https://github.com/Jerry-Play-MC/Jerry-Craft-Launcher_WPF/releases/latest/download/Jerry_Craft_Launcher.exe",
+      "url": "https://raw.githubusercontent.com/Jerry-Play-MC/Jerry-Craft-Launcher_WPF/main/Updates/Jerry_Craft_Launcher.exe",
       "sha256": "b4a5c045ac765683fbec4c70ac4547f7411f29a16fcc7d2aeae25efc6019b0b2",
       "size": 1467904
     }
