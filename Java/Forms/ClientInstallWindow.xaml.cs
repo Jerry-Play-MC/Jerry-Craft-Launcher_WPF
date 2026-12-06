@@ -1173,15 +1173,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string gameDir = App.Config.GameDir;
 
-            // ★ 建组
-            string groupName = "Install " + gameVersion;
-            if (!"Vanilla".Equals(loaderName, StringComparison.OrdinalIgnoreCase))
-                groupName += " + " + loaderName;
+            // ★ 建组（组名按界面语言）
+            string groupName = "Vanilla".Equals(loaderName, StringComparison.OrdinalIgnoreCase)
+                ? string.Format(TaskText.Get("Task.InstallGroup", "Install Minecraft {0}"), gameVersion)
+                : string.Format(TaskText.Get("Task.InstallGroupWithLoader", "Install Minecraft {0} + {1}"),
+                                gameVersion, loaderName);
 
             var group = TaskCenter.Instance.CreateGroup(groupName);
             group.State = TaskState.Running;
             group.IsIndeterminate = true;
-            group.SummaryText = "Running";
+            group.SummaryText = TaskText.Summary(TaskState.Running);
             TaskCenter.Instance.NotifyStateChanged();
 
             _currentTaskGroup = group;
@@ -1248,7 +1249,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 group.IsIndeterminate = false;
                 group.OverallProgress = success ? 1 : 0;
                 group.State = success ? TaskState.Success : TaskState.Failed;
-                group.SummaryText = success ? "Done" : "Failed";
+                group.SummaryText = TaskText.Summary(success ? TaskState.Success : TaskState.Failed);
                 TaskCenter.Instance.NotifyStateChanged();
 
                 _installing = false;

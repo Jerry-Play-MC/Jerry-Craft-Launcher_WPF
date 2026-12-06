@@ -439,11 +439,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 ? string.Format(LanguageManager.Get("Settings.Java.RuntimeVerifying"), item.Major)
                 : string.Format(LanguageManager.Get("Settings.Java.RuntimePreparing"), item.Major);
 
-            var group = TaskCenter.Instance.CreateGroup(
-                "Java " + item.Major + (verifyMode ? " verify" : ""));
+            var group = TaskCenter.Instance.CreateGroup(string.Format(
+                TaskText.Get(verifyMode ? "Task.Java.Verify" : "Task.Java.Download",
+                             verifyMode ? "Verify Java {0}" : "Install Java {0}"),
+                item.Major));
             group.State = TaskState.Running;
             group.IsIndeterminate = true;
-            group.SummaryText = "Running";
+            group.SummaryText = TaskText.Summary(TaskState.Running);
             group.AppendLogs(new[]
             {
                 (verifyMode ? "[Java] 校验 Java " : "[Java] 下载 Java ")
@@ -504,7 +506,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 group.OverallProgress = 1;
                 group.State = TaskState.Success;
-                group.SummaryText = "Done";
+                group.SummaryText = TaskText.Summary(TaskState.Success);
                 TaskCenter.Instance.NotifyStateChanged();
 
                 RefreshJavaRuntimeList();
@@ -522,7 +524,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             else
             {
                 group.State = TaskState.Failed;
-                group.SummaryText = "Failed";
+                group.SummaryText = TaskText.Summary(TaskState.Failed);
                 TaskCenter.Instance.NotifyStateChanged();
 
                 string error = result.Error;

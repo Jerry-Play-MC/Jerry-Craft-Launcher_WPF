@@ -346,4 +346,60 @@
     <s:String x:Key="ClientInstall.PageTitle">Install Minecraft</s:String>
     <s:String x:Key="ClientInstall.Back">Back</s:String>
 
+    <!-- ================= Tasks ================= -->
+    <s:String x:Key="Task.Title">Tasks</s:String>
+    <s:String x:Key="Task.ClearFinished">Clear finished</s:String>
+    <s:String x:Key="Task.Log">Log</s:String>
+    <s:String x:Key="Task.Status.Running">Running</s:String>
+    <s:String x:Key="Task.Status.Done">Done</s:String>
+    <s:String x:Key="Task.Status.Failed">Failed</s:String>
+    <s:String x:Key="Task.Status.Ok">OK</s:String>
+    <s:String x:Key="Task.Status.Exists">Exists</s:String>
+    <s:String x:Key="Task.InstallGroup">Install Minecraft {0}</s:String>
+    <s:String x:Key="Task.InstallGroupWithLoader">Install Minecraft {0} + {1}</s:String>
+    <s:String x:Key="Task.InstallPack">Install modpack {0}</s:String>
+    <s:String x:Key="Task.Java.Download">Install Java {0}</s:String>
+    <s:String x:Key="Task.Java.Verify">Verify Java {0}</s:String>
+
+    <s:String x:Key="Task.Stage.FetchManifest">Fetch version manifest</s:String>
+    <s:String x:Key="Task.Stage.VersionJson">Download version JSON</s:String>
+    <s:String x:Key="Task.Stage.ClientJar">Download client.jar</s:String>
+    <s:String x:Key="Task.Stage.AssetIndex">Download asset index</s:String>
+    <s:String x:Key="Task.Stage.LogConfig">Download log config</s:String>
+    <s:String x:Key="Task.Stage.Libraries">Download libraries</s:String>
+    <s:String x:Key="Task.Stage.Assets">Download assets</s:String>
+    <s:String x:Key="Task.Stage.VirtualAssets">Build virtual assets</s:String>
+    <s:String x:Key="Task.Stage.DownloadForgeInstaller">Download Forge installer</s:String>
+    <s:String x:Key="Task.Stage.ParseForgeInstaller">Parse Forge installer</s:String>
+    <s:String x:Key="Task.Stage.DownloadForgeLibraries">Download Forge libraries</s:String>
+    <s:String x:Key="Task.Stage.RunForgeProcessors">Run Forge processors</s:String>
+    <s:String x:Key="Task.Stage.DownloadNeoForgeInstaller">Download NeoForge installer</s:String>
+    <s:String x:Key="Task.Stage.ParseNeoForgeInstaller">Parse NeoForge installer</s:String>
+    <s:String x:Key="Task.Stage.DownloadNeoForgeLibraries">Download NeoForge libraries</s:String>
+    <s:String x:Key="Task.Stage.RunNeoForgeProcessors">Run NeoForge processors</s:String>
+    <s:String x:Key="Task.Stage.FetchLoaderProfile">Fetch loader profile</s:String>
+    <s:String x:Key="Task.Stage.DownloadLoaderLibraries">Download loader libraries</s:String>
+    <s:String x:Key="Task.Stage.CopyClientJar">Copy client.jar</s:String>
+    <s:String x:Key="Task.Stage.FetchLegacyFabricProfile">Fetch LegacyFabric profile</s:String>
+    <s:String x:Key="Task.Stage.DownloadLegacyFabricLibraries">Download LegacyFabric libraries</s:String>
+    <s:String x:Key="Task.Stage.FetchQuiltProfile">Fetch Quilt profile</s:String>
+    <s:String x:Key="Task.Stage.DownloadQuiltLibraries">Download Quilt libraries</s:String>
+    <s:String x:Key="Task.Stage.FetchLabyModManifest">Fetch LabyMod manifest</s:String>
+    <s:String x:Key="Task.Stage.DownloadLabyModCore">Download LabyMod core</s:String>
+    <s:String x:Key="Task.Stage.DownloadLabyModLibraries">Download LabyMod libraries</s:String>
+    <s:String x:Key="Task.Stage.DownloadLabyModAssets">Download LabyMod assets</s:String>
+    <s:String x:Key="Task.Stage.DownloadOptifineInstaller">Download OptiFine installer</s:String>
+    <s:String x:Key="Task.Stage.DownloadOptifineLibraries">Download OptiFine libraries</s:String>
+    <s:String x:Key="Task.Stage.RunOptifineInstaller">Run OptiFine installer</s:String>
+    <s:String x:Key="Task.Stage.InstallLiteLoader">Install LiteLoader</s:String>
+    <s:String x:Key="Task.Stage.DownloadPack">Download modpack</s:String>
+    <s:String x:Key="Task.Stage.ParsePack">Parse modpack</s:String>
+    <s:String x:Key="Task.Stage.InstallLoader">Install loader</s:String>
+    <s:String x:Key="Task.Stage.CopyPackFiles">Copy pack files</s:String>
+    <s:String x:Key="Task.Stage.DownloadPackFiles">Download pack files</s:String>
+    <s:String x:Key="Task.Stage.InstallDependencies">Install dependencies</s:String>
+
+    <s:String x:Key="ModVersions.PackQueued">Added to Tasks. Open the Tasks page to follow the progress.</s:String>
+    <s:String x:Key="ModVersions.PackDownloadFailed">Modpack download failed (all mirrors failed).</s:String>
+
 </ResourceDictionary>

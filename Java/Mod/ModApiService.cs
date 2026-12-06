@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -7,6 +7,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
@@ -41,6 +42,66 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 App.AppLog.recordLog(App.AppLog.LogLevel.Error, $"[API请求失败] {url} : {ex.Message}");
                 throw new Exception("请求服务器失败，请检查网络连接。", ex);
             }
+        }
+
+        /// <summary>
+        /// 下载二进制内容（图标等）。单次请求 20 秒超时，失败时自动换镜像再试一次。
+        /// </summary>
+        public static byte[] DownloadBytes(string url, int timeoutSeconds = 20)
+        {
+            if (string.IsNullOrEmpty(url)) return null;
+
+            byte[] data = TryDownloadBytes(url, timeoutSeconds);
+            if (data != null) return data;
+
+            string mirror = GetMirrorUrl(url);
+            if (!string.Equals(mirror, url, StringComparison.OrdinalIgnoreCase))
+                data = TryDownloadBytes(mirror, timeoutSeconds);
+
+            return data;
+        }
+
+        private static byte[] TryDownloadBytes(string url, int timeoutSeconds)
+        {
+            try
+            {
+                using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds)))
+                using (var resp = HttpClient.GetAsync(url, cts.Token).GetAwaiter().GetResult())
+                {
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                            "[下载失败] " + url + " : HTTP " + (int)resp.StatusCode);
+                        return null;
+                    }
+
+                    return resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+                }
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                    "[下载失败] " + url + " : " + ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 取项目图标地址（Modrinth /v2/project/{id} 的 icon_url）。失败返回 null。
+        /// </summary>
+        public static string GetProjectIconUrl(string projectId)
+        {
+            if (string.IsNullOrEmpty(projectId)) return null;
+
+            try
+            {
+                string json = DownloadJson(
+                    "https://api.modrinth.com/v2/project/" + Uri.EscapeDataString(projectId));
+                var root = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }
+                    .Deserialize<Dictionary<string, object>>(json);
+                return JsonHelper.GetString(root, "icon_url");
+            }
+            catch { return null; }
         }
 
         public static string GetMirrorUrl(string url)

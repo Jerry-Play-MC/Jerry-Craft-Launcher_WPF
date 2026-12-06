@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="Jerry_Craft_Launcher.NET_Framework_4._5_WPF.LaunchView"
+<UserControl x:Class="Jerry_Craft_Launcher.NET_Framework_4._5_WPF.LaunchView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -505,16 +505,24 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
 
-                                <!-- 版本类型标识 -->
+                                <!-- 版本图标：优先用版本目录里的图片（HMCL 的 icon.png / PCL 的 PCL\Logo.png），没有就显示类型首字母 -->
                                 <Border Grid.Column="0"
                                         Width="40" Height="40"
                                         CornerRadius="10"
                                         Background="#4F46E5">
-                                    <TextBlock Text="{Binding TypeInitial}"
-                                               FontSize="14" FontWeight="SemiBold"
-                                               Foreground="White"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"/>
+                                    <Grid>
+                                        <TextBlock Text="{Binding TypeInitial}"
+                                                   FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="White"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   Visibility="{Binding BadgeVisibility}"/>
+
+                                        <!-- 用 Border 的圆角背景承载图片，四角才会被裁圆 -->
+                                        <Border CornerRadius="10"
+                                                Background="{Binding IconBrush}"
+                                                Visibility="{Binding IconVisibility}"/>
+                                    </Grid>
                                 </Border>
 
                                 <!-- 名称 / 标签 / 详情 -->

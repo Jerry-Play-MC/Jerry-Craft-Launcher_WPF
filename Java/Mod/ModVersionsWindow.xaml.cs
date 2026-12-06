@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -28,13 +28,19 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private readonly string _currentVersion;
         private readonly bool _isVersionIsolated;
 
+        /// <summary>整合包封面地址（Modrinth 上常是 WEBP），安装时存到 Launcher Setting\version\&lt;版本名&gt;\。</summary>
+        private readonly string _iconUrl;
+
+        /// <summary>窗口标题用的整合包名（任务栏里也用它）。</summary>
+        private readonly string _title;
+
         private List<ModVersion> _allVersions = new List<ModVersion>();
         private List<ModVersion> _filtered = new List<ModVersion>();
 
         private bool _loading;
         private bool _filtering;
 
-        public ModVersionsWindow(string modId, ModProjectType type, string title)
+        public ModVersionsWindow(string modId, ModProjectType type, string title, string iconUrl = null)
         {
             InitializeComponent();
 
@@ -43,6 +49,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             _minecraftDir = MinecraftCore.GetMinecraftDir();
             _currentVersion = App.Config.CurrentVersion;
             _isVersionIsolated = App.Config.Isolated;
+            _iconUrl = iconUrl;
 
             // 优先用本地译名表把 mod 名转成 "中文 (英文)" 展示
             string display = string.IsNullOrEmpty(title) ? modId : title;
@@ -50,6 +57,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (!string.IsNullOrEmpty(zh) && zh != title)
                 display = zh + " (" + title + ")";
 
+            _title = display;
             TitleText.Text = LanguageManager.Get("ModVersions.TitlePrefix") + display;
 
             SortBox.SelectedIndex = 0;
@@ -380,59 +388,124 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 _ = DownloadFileAsync(url, savePath, version.VersionNumber);
         }
 
+        /// <summary>
+        /// 点击整合包的下载按钮：不再弹目录选择框，直接把安装丢进任务栏（Tasks），
+        /// 统一装到 .minecraft\versions，窗口只提示「已加入任务」。
+        /// </summary>
         private void HandleModpackDownload(ModVersion version, string url, string fileName)
         {
-            string cacheDir = Path.Combine(
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Launcher Setting"),
-                "ModPack");
-            if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
-            string cachedFilePath = Path.Combine(cacheDir, fileName);
-
-            var dlg = new System.Windows.Forms.FolderBrowserDialog();
-            dlg.Description = LanguageManager.Get("ModVersions.ModpackDialogDesc");
-            string defaultPath = Path.Combine(_minecraftDir, "versions");
-            dlg.SelectedPath = Directory.Exists(defaultPath) ? defaultPath : _minecraftDir;
-
-            if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
-
-            string extractTarget = dlg.SelectedPath;
-
-            if (File.Exists(cachedFilePath))
+            if (string.IsNullOrEmpty(url))
             {
-                StatusText.Text = LanguageManager.Get("ModVersions.UsingCached") + fileName;
-                _ = ProcessModpackAsync(cachedFilePath, version, extractTarget);
+                LanguageManager.ShowWarning("ModVersions.DownloadFailed");
                 return;
             }
 
-            _ = DownloadModpackAsync(url, cachedFilePath, version, extractTarget);
+            string cacheDir = Path.Combine(App.settingPath, "ModPack");
+            if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
+            string cachedFilePath = Path.Combine(cacheDir, fileName);
+
+            string extractTarget = Path.Combine(_minecraftDir, "versions");
+            Directory.CreateDirectory(extractTarget);
+
+            var group = TaskCenter.Instance.CreateGroup(string.Format(
+                TaskText.Get("Task.InstallPack", "Install modpack {0}"),
+                string.IsNullOrEmpty(_title) ? fileName : _title));
+            group.State = TaskState.Running;
+            group.IsIndeterminate = true;
+            group.SummaryText = TaskText.Summary(TaskState.Running);
+            group.AppendLogs(new[]
+            {
+                "[Modpack] target: " + extractTarget,
+            });
+            TaskCenter.Instance.NotifyStateChanged();
+
+            bool cached = false;
+            try { cached = File.Exists(cachedFilePath) && new FileInfo(cachedFilePath).Length > 0; }
+            catch { }
+
+            if (cached)
+            {
+                group.AppendLogs(new[] { LanguageManager.Get("ModVersions.UsingCached") + fileName });
+                _ = RunModpackTaskAsync(group, version, cachedFilePath, extractTarget, null);
+            }
+            else
+            {
+                _ = RunModpackTaskAsync(group, version, cachedFilePath, extractTarget, url);
+            }
+
+            StatusText.Text = LanguageManager.Get("ModVersions.PackQueued");
         }
 
-        private async Task DownloadModpackAsync(string url, string savePath,
-            ModVersion version, string extractTarget)
+        /// <summary>
+        /// 整合包安装任务：下载 → 解析 → 安装加载器 → 复制文件 → 下载内容 → 补依赖。
+        /// 全程只更新任务组（Tasks 页），不依赖窗口是否还开着。
+        /// </summary>
+        private async Task RunModpackTaskAsync(TaskGroup group, ModVersion version,
+            string savePath, string extractTarget, string downloadUrl)
         {
-            StatusText.Text = LanguageManager.Get("ModVersions.DownloadingPack");
-
             try
             {
-                bool ok = false;
-                string mirrorUrl = ModApiService.GetMirrorUrl(url);
-                ok = await DownloadFileMultithreadedAsync(mirrorUrl, savePath, version.VersionNumber);
-
-                if (!ok)
+                if (!string.IsNullOrEmpty(downloadUrl))
                 {
-                    ok = await DownloadFileMultithreadedAsync(url, savePath, version.VersionNumber);
+                    var stage = group.AddStage(
+                        TaskText.Get("Task.Stage.DownloadPack", "Download modpack"), 30);
+                    group.UpdateStage(stage, 0.01, null);
+
+                    bool ok = false;
+                    Action<double> progress = frac =>
+                        group.UpdateStage(stage, frac, (int)(frac * 100) + "%");
+
+                    string mirror = ModApiService.GetMirrorUrl(downloadUrl);
+                    ok = await DownloadFileMultithreadedAsync(
+                        mirror, savePath, version.VersionNumber, onProgress: progress);
+                    if (!ok && !string.Equals(mirror, downloadUrl, StringComparison.OrdinalIgnoreCase))
+                        ok = await DownloadFileMultithreadedAsync(
+                            downloadUrl, savePath, version.VersionNumber, onProgress: progress);
+
+                    if (!ok)
+                        throw new Exception(LanguageManager.Get("ModVersions.PackDownloadFailed"));
+
+                    group.CompleteStage(stage);
                 }
 
-                if (!ok)
-                    throw new Exception("整合包下载失败（所有节点均重试失败）");
+                await ProcessModpackAsync(group, savePath, version, extractTarget);
 
-                await ProcessModpackAsync(savePath, version, extractTarget);
+                group.IsIndeterminate = false;
+                group.OverallProgress = 1;
+                group.State = TaskState.Success;
+                group.SummaryText = TaskText.Summary(TaskState.Success);
+                TaskCenter.Instance.NotifyStateChanged();
             }
             catch (Exception ex)
             {
-                App.AppLog.recordLog(App.AppLog.LogLevel.Error, "[Modpack] 下载/处理失败: " + ex.Message);
-                LanguageManager.ShowError("ModVersions.ModpackDownloadFailed", ex.Message);
+                App.AppLog.recordLog(App.AppLog.LogLevel.Error,
+                    "[Modpack] 安装任务失败: " + ex.Message);
+
+                group.IsIndeterminate = false;
+                group.State = TaskState.Failed;
+                group.SummaryText = TaskText.Summary(TaskState.Failed);
+                group.AppendLogs(new[] { "[Modpack] failed: " + ex.Message });
+                TaskCenter.Instance.NotifyStateChanged();
+
+                Dispatcher.Invoke(() =>
+                    LanguageManager.ShowError("ModVersions.ModpackDownloadFailed", ex.Message));
             }
+        }
+
+        /// <summary>
+        /// 用 VersionInstaller 安装游戏本体 / 加载器，并把它内部的详细阶段
+        /// （获取版本清单、下载依赖库、下载资源文件、运行 Forge 处理器……）挂到同一个任务组，
+        /// 这样整合包任务里的子任务提示和正常安装 Minecraft 完全一致。
+        /// </summary>
+        private async Task InstallGameAsync(TaskGroup group, string loaderArg, string mcVersion)
+        {
+            int rc = await VersionInstaller.RunAsync(
+                "client", loaderArg, mcVersion, _minecraftDir, "none",
+                log: line => group.AppendLogs(new[] { line }),
+                group: group);
+
+            if (rc != 0)
+                throw new Exception("安装游戏文件失败（返回码 " + rc + "）");
         }
 
         private async Task DownloadFileAsync(string url, string savePath, string versionNumber)
@@ -520,7 +593,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// <summary>
         /// 多线程分块下载大文件（用于整合包本体）
         /// </summary>
-        private async Task<bool> DownloadFileMultithreadedAsync(string url, string savePath, string versionNumber, int threadCount = 4)
+        private async Task<bool> DownloadFileMultithreadedAsync(string url, string savePath, string versionNumber, int threadCount = 4, Action<double> onProgress = null)
         {
             try
             {
@@ -576,6 +649,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                     {
                                         lastLogTime = DateTime.Now;
                                         int pct = (int)(totalReceived * 100 / fileSize);
+
+                                        // 给任务栏用的进度（0~1），有回调才转
+                                        if (onProgress != null)
+                                        {
+                                            double frac = fileSize > 0
+                                                ? (double)totalReceived / fileSize : 0;
+                                            try { onProgress(frac); } catch { }
+                                        }
+
                                         Dispatcher.BeginInvoke(new Action(() =>
                                         {
                                             StatusText.Text = string.Format(
@@ -628,7 +710,52 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ============================================================
         //   整合包处理
         // ============================================================
-        private async Task ProcessModpackAsync(string filePath, ModVersion version, string extractTarget)
+
+        /// <summary>
+        /// 把整合包封面存到启动器数据目录：Launcher Setting\version\&lt;版本名&gt;\icon.*
+        /// Modrinth 返回的图标常是 WEBP，这里按原始字节保存（不转码），
+        /// 显示时由 VersionIconResolver + WebPHelper 解码。
+        /// 图标失败不影响整合包安装，只记日志。
+        /// </summary>
+        private void SaveModpackIcon(string versionName)
+        {
+            try
+            {
+                string iconUrl = _iconUrl;
+                if (string.IsNullOrEmpty(iconUrl))
+                {
+                    // 兜底：窗口没带图标地址时，从 Modrinth 项目接口取一次
+                    iconUrl = ModApiService.GetProjectIconUrl(_modId);
+                }
+
+                if (string.IsNullOrEmpty(iconUrl))
+                {
+                    App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                        "[Modpack] 没有图标地址，跳过封面保存: " + versionName);
+                    return;
+                }
+
+                byte[] data = ModApiService.DownloadBytes(iconUrl);
+                if (data == null || data.Length == 0)
+                {
+                    App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                        "[Modpack] 图标下载为空: " + iconUrl);
+                    return;
+                }
+
+                string path = VersionIconStore.Save(versionName, data);
+                App.AppLog.recordLog(App.AppLog.LogLevel.Info,
+                    "[Modpack] 图标已保存: " + (path ?? "(失败)"));
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                    "[Modpack] 保存图标失败: " + ex.Message);
+            }
+        }
+
+        private async Task ProcessModpackAsync(TaskGroup group, string filePath, ModVersion version,
+            string extractTarget)
         {
             await Task.Run(async () =>
             {
@@ -644,10 +771,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     string indexJsonPath = Path.Combine(extractTemp, "modrinth.index.json");
                     if (File.Exists(indexJsonPath))
                     {
+                        var stageParse = group.AddStage(
+                            TaskText.Get("Task.Stage.ParsePack", "Parse modpack"), 2);
+                        group.UpdateStage(stageParse, 0.2, null);
+
                         string json = File.ReadAllText(indexJsonPath);
                         var ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
                         var index = ser.Deserialize<Dictionary<string, object>>(json);
                         if (index == null) throw new Exception("modrinth.index.json 解析失败");
+
+                        group.CompleteStage(stageParse);
 
                         var deps = JsonHelper.GetObject(index, "dependencies");
                         string mcVersion = JsonHelper.GetString(deps, "minecraft");
@@ -718,6 +851,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         string versionId = null;
                         string originalLoaderType = loaderType;
 
+                        group.AppendLogs(new[]
+                        {
+                            "[Modpack] install game files: " + mcVersion + " + " + loaderType
+                        });
+
                         if (loaderVersion == "latest")
                         {
                             string latest = GetLatestLoaderVersion(loaderType, mcVersion);
@@ -728,8 +866,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             else
                             {
                                 versionId = mcVersion;
-                                VersionInstaller.Run(
-                                    "client", "Vanilla", mcVersion, _minecraftDir, "none");
+                                await InstallGameAsync(group, "Vanilla", mcVersion);
                             }
                         }
 
@@ -756,23 +893,33 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                     break;
                             }
 
-                            VersionInstaller.Run(
-                                "client", loaderArg, mcVersion, _minecraftDir, "none");
-
+                            await InstallGameAsync(group, loaderArg, mcVersion);
                             versionId = GuessVersionId(loaderType, loaderVersion, mcVersion);
                         }
-                        else if (string.IsNullOrEmpty(versionId) && loaderType != "vanilla")
+                        else if (string.IsNullOrEmpty(versionId))
                         {
+                            // 没识别出加载器版本（或本来就是原版整合包）：至少把原版本体装好
                             versionId = mcVersion;
-                            VersionInstaller.Run(
-                                "client", "Vanilla", mcVersion, _minecraftDir, "none");
+                            await InstallGameAsync(group, "Vanilla", mcVersion);
                         }
+
+                        // 游戏文件 / 加载器装完后才挂后续阶段，显示顺序才符合实际流程
+                        group.IsIndeterminate = false;
+                        var stageCopy = group.AddStage(
+                            TaskText.Get("Task.Stage.CopyPackFiles", "Copy pack files"), 5);
+                        var stageFiles = group.AddStage(
+                            TaskText.Get("Task.Stage.DownloadPackFiles", "Download pack files"), 40);
+                        var stageDeps = group.AddStage(
+                            TaskText.Get("Task.Stage.InstallDependencies", "Install dependencies"), 5);
 
                         string packName = JsonHelper.GetString(index, "name") ?? "Modpack";
                         foreach (char c in Path.GetInvalidFileNameChars())
                             packName = packName.Replace(c, '_');
                         if (string.IsNullOrEmpty(packName) || packName.Trim().Length == 0)
                             packName = "Modpack_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+
+                        // 顺手把整合包封面存到 Launcher Setting\version\<版本名>\，版本管理列表直接读
+                        SaveModpackIcon(packName);
 
                         string packDir = Path.Combine(extractTarget, packName);
                         Directory.CreateDirectory(packDir);
@@ -790,7 +937,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 if (jsonObj != null)
                                 {
                                     jsonObj["id"] = packName;
-                                    if (!jsonObj.ContainsKey("inheritsFrom"))
+
+                                    // 只有加载器 profile 才需要 inheritsFrom；原版本体直接复制，避免自己继承自己
+                                    if (!string.Equals(versionId, mcVersion, StringComparison.OrdinalIgnoreCase) &&
+                                        !jsonObj.ContainsKey("inheritsFrom"))
                                         jsonObj["inheritsFrom"] = mcVersion;
                                     File.WriteAllText(Path.Combine(packDir, packName + ".json"),
                                         ser2.Serialize(jsonObj), Encoding.UTF8);
@@ -822,6 +972,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         }
 
                         string modsDir = Path.Combine(packDir, "mods");
+                        group.CompleteStage(stageCopy);
                         CleanCorruptedFiles(modsDir);
 
                         var downloadTasks = new List<DownloadTaskWithSha>();
@@ -869,9 +1020,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                         if (total > 0)
                         {
-                            this.Dispatcher.Invoke(() =>
-                                StatusText.Text = string.Format(
-                                    LanguageManager.Get("ModVersions.DownloadingFile"), 0, total, ""));
+                            group.UpdateStage(stageFiles, 0, null);
+                            group.AppendLogs(new[]
+                            {
+                                string.Format(LanguageManager.Get("ModVersions.DownloadingFile"), 0, total, "")
+                            });
 
                             App.AppLog.recordLog(App.AppLog.LogLevel.Info,
                                 $"[Modpack] 开始异步下载内部文件，共 {total} 个");
@@ -898,9 +1051,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                                 // 降低 UI 更新频率 (每完成 5 个或最后几个才更新)
                                                 if (current % 5 == 0 || current >= total - 5)
                                                 {
-                                                    this.Dispatcher.Invoke(() =>
-                                                        StatusText.Text = string.Format(
-                                                            LanguageManager.Get("ModVersions.DownloadingFile"), current, total, task.FileName));
+                                                    group.UpdateStage(stageFiles,
+                                                        (double)current / total,
+                                                        current + "/" + total);
                                                 }
                                             }
                                             else
@@ -926,9 +1079,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 await Task.WhenAll(asyncTasks);
                             }
 
-                            this.Dispatcher.Invoke(() =>
-                                StatusText.Text = string.Format(
-                                    LanguageManager.Get("ModVersions.Progress"), completed, failedCount));
+                            group.CompleteStage(stageFiles);
+                            group.AppendLogs(new[]
+                            {
+                                string.Format(LanguageManager.Get("ModVersions.Progress"), completed, failedCount)
+                            });
+                        }
+                        else
+                        {
+                            group.SkipStage(stageFiles, "0 files");
                         }
 
                         if (failedFiles.Count > 0)
@@ -954,15 +1113,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         }
 
                         CleanCorruptedFiles(modsDir);
+
+                        group.UpdateStage(stageDeps, 0.01, null);
                         await DownloadMissingDependenciesAsync(packDir, mcVersion, originalLoaderType);
+                        group.CompleteStage(stageDeps);
 
                         try { Directory.Delete(extractTemp, true); } catch { }
 
+                        group.AppendLogs(new[] { "[Modpack] installed: " + packDir });
                         this.Dispatcher.Invoke(() =>
-                        {
-                            StatusText.Text = LanguageManager.Get("ModVersions.InstallComplete") + packDir;
-                            LanguageManager.ShowInfo("ModVersions.Installed", packDir, packName);
-                        });
+                            LanguageManager.ShowInfo("ModVersions.Installed", packDir, packName));
                     }
                     else
                     {
@@ -984,9 +1144,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch (Exception ex)
                 {
-                    App.AppLog.recordLog(App.AppLog.LogLevel.Error, "[Modpack] 处理整合包时崩溃: " + ex.ToString());
-                    this.Dispatcher.Invoke(() =>
-                        LanguageManager.ShowError("ModVersions.ProcessFailed", ex.Message));
+                    // 不在这里弹窗收尾：交给 RunModpackTaskAsync 统一把任务组标记失败
+                    App.AppLog.recordLog(App.AppLog.LogLevel.Error,
+                        "[Modpack] 处理整合包时崩溃: " + ex.ToString());
+                    throw;
                 }
             });
         }

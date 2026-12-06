@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -68,12 +68,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (_currentPage < totalPages) { _currentPage++; _ = SearchAsync(); }
         }
 
-        private void ModList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        /// <summary>
+        /// 单击列表项直接打开版本列表（不用双击）。
+        /// 占位项（加载中/空结果）的 Id 为空，不会误开窗口。
+        /// </summary>
+        private void ModItem_Click(object sender, MouseButtonEventArgs e)
         {
-            var mod = ModList.SelectedItem as ModrinthMod;
-            if (mod == null) return;
+            var fe = sender as FrameworkElement;
+            var mod = fe != null ? fe.DataContext as ModrinthMod : null;
+            if (mod == null || string.IsNullOrEmpty(mod.Id)) return;
 
-            var win = new ModVersionsWindow(mod.Id, _currentType, mod.Title)
+            var win = new ModVersionsWindow(mod.Id, _currentType, mod.Title, mod.IconUrl)
             {
                 Owner = Window.GetWindow(this)
             };

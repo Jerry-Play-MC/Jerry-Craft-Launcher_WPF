@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -504,13 +504,28 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 foreach (var v in versions)
                 {
                     string loader = DetectLoader(v);
+                    var icon = VersionIconResolver.Load(v.FolderPath);
+
+                    ImageBrush iconBrush = null;
+                    if (icon != null)
+                    {
+                        // 用 ImageBrush 当 Border 背景，这样圆角能正确裁掉图片四角
+                        iconBrush = new ImageBrush(icon) { Stretch = Stretch.UniformToFill };
+                        iconBrush.Freeze();
+                    }
+
                     VersionItems.Add(new VersionItem
                     {
                         Name = v.Name,
                         Loader = loader,
                         TypeInitial = GuessTypeInitial(loader),
                         Detail = BuildVersionDetail(v, loader),
-                        IsDefault = string.Equals(v.Name, current, StringComparison.OrdinalIgnoreCase)
+                        IsDefault = string.Equals(v.Name, current, StringComparison.OrdinalIgnoreCase),
+
+                        // 有图就用图（HMCL 的 icon.png / PCL 的 PCL\Logo.png 等），没有才退回首字母色块
+                        IconBrush = iconBrush,
+                        IconVisibility = iconBrush != null ? Visibility.Visible : Visibility.Collapsed,
+                        BadgeVisibility = iconBrush != null ? Visibility.Collapsed : Visibility.Visible,
                     });
                 }
             }
@@ -604,7 +619,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ★ 刷新版本列表
         private void RefreshVersions_Click(object sender, RoutedEventArgs e)
         {
-            _scanner?.Refresh();
+            // 强制重扫：版本名没变也要重建，否则换过图标的版本看不到变化
+            _scanner?.ForceRefresh();
         }
 
         // ★ 导入版本：选版本目录下的 {version}.json，然后整目录复制
@@ -767,12 +783,24 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private string _typeInitial;
         private string _detail;
         private bool _isDefault;
+        private ImageBrush _iconBrush;
+        private Visibility _iconVisibility = Visibility.Collapsed;
+        private Visibility _badgeVisibility = Visibility.Visible;
 
         public string Name { get => _name; set => SetField(ref _name, value); }
         public string Loader { get => _loader; set => SetField(ref _loader, value); }
         public string TypeInitial { get => _typeInitial; set => SetField(ref _typeInitial, value); }
         public string Detail { get => _detail; set => SetField(ref _detail, value); }
         public bool IsDefault { get => _isDefault; set => SetField(ref _isDefault, value); }
+
+        /// <summary>版本图标笔刷（来自版本目录里的图片文件），没有时为 null。</summary>
+        public ImageBrush IconBrush { get => _iconBrush; set => SetField(ref _iconBrush, value); }
+
+        /// <summary>有图标时显示图片。</summary>
+        public Visibility IconVisibility { get => _iconVisibility; set => SetField(ref _iconVisibility, value); }
+
+        /// <summary>没有图标时显示类型首字母色块。</summary>
+        public Visibility BadgeVisibility { get => _badgeVisibility; set => SetField(ref _badgeVisibility, value); }
 
         public event PropertyChangedEventHandler PropertyChanged;
 

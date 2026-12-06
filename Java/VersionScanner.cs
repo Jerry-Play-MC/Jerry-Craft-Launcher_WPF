@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -59,6 +59,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// </summary>
         public void Refresh()
         {
+            Scan();
+        }
+
+        /// <summary>
+        /// 强制重扫并触发事件：即使版本名完全没变也重建列表。
+        /// 「刷新版本」按钮用它，玩家可能只是换了图标文件。
+        /// </summary>
+        public void ForceRefresh()
+        {
+            _current = new List<VersionInfo>();
             Scan();
         }
 

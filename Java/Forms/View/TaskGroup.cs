@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -54,7 +54,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             var item = new SubTaskItem
             {
-                Name = name,
+                Name = TaskText.Stage(name),
                 Weight = weight,
                 State = TaskState.Pending,
                 Progress = 0,
@@ -86,7 +86,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 stage.Progress = 1;
                 stage.State = TaskState.Success;
-                stage.StatusText = "OK";
+                stage.StatusText = TaskText.StatusValue("OK");
                 RecomputeInternal();
             });
         }
@@ -98,7 +98,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 stage.Progress = 1;
                 stage.State = TaskState.Skipped;
-                stage.StatusText = reason;
+                stage.StatusText = TaskText.StatusValue(
+                    string.IsNullOrEmpty(reason) ? "Exists" : reason);
                 RecomputeInternal();
             });
         }
@@ -109,7 +110,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Dispatch(() =>
             {
                 stage.State = TaskState.Failed;
-                stage.StatusText = message;
+                stage.StatusText = TaskText.StatusValue(
+                    string.IsNullOrEmpty(message) ? "Failed" : message);
                 RecomputeInternal();
             });
         }

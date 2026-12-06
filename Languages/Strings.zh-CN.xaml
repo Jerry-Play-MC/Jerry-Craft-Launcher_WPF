@@ -374,4 +374,61 @@
     <s:String x:Key="ClientInstall.PageTitle">安装 Minecraft</s:String>
     <s:String x:Key="ClientInstall.Back">返回</s:String>
 
+    <!-- ================= 任务栏 ================= -->
+    <s:String x:Key="Task.Title">任务</s:String>
+    <s:String x:Key="Task.ClearFinished">清除已完成</s:String>
+    <s:String x:Key="Task.Log">日志</s:String>
+    <s:String x:Key="Task.Status.Running">进行中</s:String>
+    <s:String x:Key="Task.Status.Done">已完成</s:String>
+    <s:String x:Key="Task.Status.Failed">失败</s:String>
+    <s:String x:Key="Task.Status.Ok">完成</s:String>
+    <s:String x:Key="Task.Status.Exists">已存在</s:String>
+    <s:String x:Key="Task.InstallGroup">安装 Minecraft {0}</s:String>
+    <s:String x:Key="Task.InstallGroupWithLoader">安装 Minecraft {0} + {1}</s:String>
+    <s:String x:Key="Task.InstallPack">安装整合包 {0}</s:String>
+    <s:String x:Key="Task.Java.Download">安装 Java {0}</s:String>
+    <s:String x:Key="Task.Java.Verify">校验 Java {0}</s:String>
+
+    <!-- 任务子阶段 -->
+    <s:String x:Key="Task.Stage.FetchManifest">获取版本清单</s:String>
+    <s:String x:Key="Task.Stage.VersionJson">下载版本 JSON</s:String>
+    <s:String x:Key="Task.Stage.ClientJar">下载 client.jar</s:String>
+    <s:String x:Key="Task.Stage.AssetIndex">下载资源索引</s:String>
+    <s:String x:Key="Task.Stage.LogConfig">下载日志配置</s:String>
+    <s:String x:Key="Task.Stage.Libraries">下载依赖库</s:String>
+    <s:String x:Key="Task.Stage.Assets">下载资源文件</s:String>
+    <s:String x:Key="Task.Stage.VirtualAssets">构建虚拟资源</s:String>
+    <s:String x:Key="Task.Stage.DownloadForgeInstaller">下载 Forge 安装器</s:String>
+    <s:String x:Key="Task.Stage.ParseForgeInstaller">解析 Forge 安装器</s:String>
+    <s:String x:Key="Task.Stage.DownloadForgeLibraries">下载 Forge 依赖库</s:String>
+    <s:String x:Key="Task.Stage.RunForgeProcessors">运行 Forge 处理器</s:String>
+    <s:String x:Key="Task.Stage.DownloadNeoForgeInstaller">下载 NeoForge 安装器</s:String>
+    <s:String x:Key="Task.Stage.ParseNeoForgeInstaller">解析 NeoForge 安装器</s:String>
+    <s:String x:Key="Task.Stage.DownloadNeoForgeLibraries">下载 NeoForge 依赖库</s:String>
+    <s:String x:Key="Task.Stage.RunNeoForgeProcessors">运行 NeoForge 处理器</s:String>
+    <s:String x:Key="Task.Stage.FetchLoaderProfile">获取加载器配置</s:String>
+    <s:String x:Key="Task.Stage.DownloadLoaderLibraries">下载加载器依赖库</s:String>
+    <s:String x:Key="Task.Stage.CopyClientJar">复制 client.jar</s:String>
+    <s:String x:Key="Task.Stage.FetchLegacyFabricProfile">获取 LegacyFabric 配置</s:String>
+    <s:String x:Key="Task.Stage.DownloadLegacyFabricLibraries">下载 LegacyFabric 依赖库</s:String>
+    <s:String x:Key="Task.Stage.FetchQuiltProfile">获取 Quilt 配置</s:String>
+    <s:String x:Key="Task.Stage.DownloadQuiltLibraries">下载 Quilt 依赖库</s:String>
+    <s:String x:Key="Task.Stage.FetchLabyModManifest">获取 LabyMod 清单</s:String>
+    <s:String x:Key="Task.Stage.DownloadLabyModCore">下载 LabyMod 核心</s:String>
+    <s:String x:Key="Task.Stage.DownloadLabyModLibraries">下载 LabyMod 依赖库</s:String>
+    <s:String x:Key="Task.Stage.DownloadLabyModAssets">下载 LabyMod 资源</s:String>
+    <s:String x:Key="Task.Stage.DownloadOptifineInstaller">下载 OptiFine 安装器</s:String>
+    <s:String x:Key="Task.Stage.DownloadOptifineLibraries">下载 OptiFine 依赖库</s:String>
+    <s:String x:Key="Task.Stage.RunOptifineInstaller">运行 OptiFine 安装器</s:String>
+    <s:String x:Key="Task.Stage.InstallLiteLoader">安装 LiteLoader</s:String>
+    <s:String x:Key="Task.Stage.DownloadPack">下载整合包</s:String>
+    <s:String x:Key="Task.Stage.ParsePack">解析整合包</s:String>
+    <s:String x:Key="Task.Stage.InstallLoader">安装加载器</s:String>
+    <s:String x:Key="Task.Stage.CopyPackFiles">复制整合包文件</s:String>
+    <s:String x:Key="Task.Stage.DownloadPackFiles">下载整合包内容</s:String>
+    <s:String x:Key="Task.Stage.InstallDependencies">补全依赖</s:String>
+
+    <s:String x:Key="ModVersions.PackQueued">已加入任务列表，可在「任务」页查看进度</s:String>
+    <s:String x:Key="ModVersions.PackDownloadFailed">整合包下载失败（所有节点均重试失败）</s:String>
+
 </ResourceDictionary>

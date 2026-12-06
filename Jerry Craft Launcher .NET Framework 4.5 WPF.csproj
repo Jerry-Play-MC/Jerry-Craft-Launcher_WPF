@@ -100,6 +100,7 @@
     <Compile Include="Java\Forms\View\TaskCenter.cs" />
     <Compile Include="Java\Forms\View\TaskGraph.cs" />
     <Compile Include="Java\Forms\View\TaskGroup.cs" />
+    <Compile Include="Java\Forms\View\TaskText.cs" />
     <Compile Include="Java\Forms\View\TaskProgressView.xaml.cs">
       <DependentUpon>TaskProgressView.xaml</DependentUpon>
     </Compile>
@@ -186,6 +187,7 @@
     </Compile>
     <Compile Include="Java\VersionManifestScanner.cs" />
     <Compile Include="Java\VersionScanner.cs" />
+    <Compile Include="Java\VersionIconResolver.cs" />
     <Compile Include="Java\VersionSourceHelper.cs" />
     <Compile Include="Java\Mod\WebPHelper.cs" />
     <Compile Include="Java\Mod\WebPWrapper.cs" />
