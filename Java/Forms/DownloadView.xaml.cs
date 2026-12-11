@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -209,6 +209,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void ClientInstallView_InstallCompleted(object sender, EventArgs e)
         {
+            SetSubNavEnabled(true);
             BackToVersionList();
         }
     }

@@ -107,17 +107,20 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     HomePanel.Visibility = Visibility.Visible;
                     RolesPanel.Visibility = Visibility.Collapsed;
                     VersionManagePanel.Visibility = Visibility.Collapsed;
+                    HideVersionSettings();
                     break;
                 case "Roles":
                     HomePanel.Visibility = Visibility.Collapsed;
                     RolesPanel.Visibility = Visibility.Visible;
                     VersionManagePanel.Visibility = Visibility.Collapsed;
+                    HideVersionSettings();
                     RefreshRoleList();
                     break;
                 case "VersionManage":
                     HomePanel.Visibility = Visibility.Collapsed;
                     RolesPanel.Visibility = Visibility.Collapsed;
                     VersionManagePanel.Visibility = Visibility.Visible;
+                    HideVersionSettings();
                     break;
             }
         }
@@ -517,6 +520,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     VersionItems.Add(new VersionItem
                     {
                         Name = v.Name,
+                        FolderPath = v.FolderPath,
                         Loader = loader,
                         TypeInitial = GuessTypeInitial(loader),
                         Detail = BuildVersionDetail(v, loader),
@@ -700,11 +704,31 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 v.IsDefault = string.Equals(v.Name, item.Name, StringComparison.OrdinalIgnoreCase);
         }
 
-        // ★ 版本设置：暂时留空，你自己补逻辑
+        // ★ 版本设置：打开内嵌的版本设置页
         private void VersionSettings_Click(object sender, RoutedEventArgs e)
         {
             if (!(sender is Button btn) || !(btn.DataContext is VersionItem item))
                 return;
+
+            if (VersionSettingsPanel == null) return;
+
+            string folder = !string.IsNullOrEmpty(item.FolderPath)
+                ? item.FolderPath
+                : Path.Combine(App.Config.GameDir, "versions", item.Name);
+
+            VersionSettingsPanel.ShowVersion(item.Name, folder);
+            VersionSettingsPanel.Visibility = Visibility.Visible;
+        }
+
+        private void VersionSettingsPanel_BackRequested(object sender, EventArgs e)
+        {
+            HideVersionSettings();
+        }
+
+        private void HideVersionSettings()
+        {
+            if (VersionSettingsPanel != null)
+                VersionSettingsPanel.Visibility = Visibility.Collapsed;
         }
 
         // ★ 删除版本
@@ -788,6 +812,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private Visibility _badgeVisibility = Visibility.Visible;
 
         public string Name { get => _name; set => SetField(ref _name, value); }
+        public string FolderPath { get; set; }
         public string Loader { get => _loader; set => SetField(ref _loader, value); }
         public string TypeInitial { get => _typeInitial; set => SetField(ref _typeInitial, value); }
         public string Detail { get => _detail; set => SetField(ref _detail, value); }

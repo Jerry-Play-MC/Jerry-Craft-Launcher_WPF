@@ -850,6 +850,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                         string versionId = null;
                         string originalLoaderType = loaderType;
+                        string loaderArg = null;
+                        Task installTask = null;
 
                         group.AppendLogs(new[]
                         {
@@ -866,14 +868,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             else
                             {
                                 versionId = mcVersion;
-                                await InstallGameAsync(group, "Vanilla", mcVersion);
+                                loaderArg = "Vanilla";
                             }
                         }
 
                         if (loaderVersion != "latest" && !string.IsNullOrEmpty(loaderVersion) &&
                             loaderType != "vanilla")
                         {
-                            string loaderArg;
                             switch (loaderType)
                             {
                                 case "forge":
@@ -893,17 +894,21 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                     break;
                             }
 
-                            await InstallGameAsync(group, loaderArg, mcVersion);
                             versionId = GuessVersionId(loaderType, loaderVersion, mcVersion);
                         }
                         else if (string.IsNullOrEmpty(versionId))
                         {
                             // 没识别出加载器版本（或本来就是原版整合包）：至少把原版本体装好
                             versionId = mcVersion;
-                            await InstallGameAsync(group, "Vanilla", mcVersion);
+                            if (string.IsNullOrEmpty(loaderArg)) loaderArg = "Vanilla";
                         }
 
-                        // 游戏文件 / 加载器装完后才挂后续阶段，显示顺序才符合实际流程
+                        if (string.IsNullOrEmpty(loaderArg)) loaderArg = "Vanilla";
+
+                        // 先启动「安装游戏 + 加载器」，但先不 await：
+                        // 它的阶段会立刻挂进任务组，同时下面的整合包文件下载与它并行跑。
+                        installTask = InstallGameAsync(group, loaderArg, mcVersion);
+
                         group.IsIndeterminate = false;
                         var stageCopy = group.AddStage(
                             TaskText.Get("Task.Stage.CopyPackFiles", "Copy pack files"), 5);
@@ -923,35 +928,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                         string packDir = Path.Combine(extractTarget, packName);
                         Directory.CreateDirectory(packDir);
-
-                        if (versionId != null)
-                        {
-                            string loaderDir = Path.Combine(
-                                Path.Combine(_minecraftDir, "versions"), versionId);
-                            string loaderJsonPath = Path.Combine(loaderDir, versionId + ".json");
-                            if (File.Exists(loaderJsonPath))
-                            {
-                                string loaderJson = File.ReadAllText(loaderJsonPath);
-                                var ser2 = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-                                var jsonObj = ser2.Deserialize<Dictionary<string, object>>(loaderJson);
-                                if (jsonObj != null)
-                                {
-                                    jsonObj["id"] = packName;
-
-                                    // 只有加载器 profile 才需要 inheritsFrom；原版本体直接复制，避免自己继承自己
-                                    if (!string.Equals(versionId, mcVersion, StringComparison.OrdinalIgnoreCase) &&
-                                        !jsonObj.ContainsKey("inheritsFrom"))
-                                        jsonObj["inheritsFrom"] = mcVersion;
-                                    File.WriteAllText(Path.Combine(packDir, packName + ".json"),
-                                        ser2.Serialize(jsonObj), Encoding.UTF8);
-                                }
-                            }
-
-                            string loaderJar = Path.Combine(loaderDir, versionId + ".jar");
-                            string targetJar = Path.Combine(packDir, packName + ".jar");
-                            if (File.Exists(loaderJar) && !File.Exists(targetJar))
-                                File.Copy(loaderJar, targetJar, true);
-                        }
 
                         if (Directory.Exists(overridesDir))
                             CopyDirectory(overridesDir, packDir, true);
@@ -1012,104 +988,38 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             }
                         }
 
-                        int total = downloadTasks.Count;
-                        int completed = 0;
-                        int failedCount = 0;
-                        var failedFiles = new List<string>();
-                        object lockFailed = new object();
+                        // 整合包文件下载与「安装游戏 + 加载器」并行：两边都先启动，再统一等待
+                        Task downloadTask = DownloadPackFilesAsync(group, stageFiles, downloadTasks);
+                        await Task.WhenAll(installTask, downloadTask);
 
-                        if (total > 0)
+                        // 安装完成后才有加载器 profile：生成整合包版本 json / jar
+                        if (versionId != null)
                         {
-                            group.UpdateStage(stageFiles, 0, null);
-                            group.AppendLogs(new[]
+                            string loaderDir = Path.Combine(
+                                Path.Combine(_minecraftDir, "versions"), versionId);
+                            string loaderJsonPath = Path.Combine(loaderDir, versionId + ".json");
+                            if (File.Exists(loaderJsonPath))
                             {
-                                string.Format(LanguageManager.Get("ModVersions.DownloadingFile"), 0, total, "")
-                            });
-
-                            App.AppLog.recordLog(App.AppLog.LogLevel.Info,
-                                $"[Modpack] 开始异步下载内部文件，共 {total} 个");
-
-                            // 【核心提速】使用 SemaphoreSlim + 异步 HttpClient 进行高并发调度
-                            using (var semaphore = new SemaphoreSlim(32)) // 提高到 32 个并发
-                            {
-                                var asyncTasks = new List<Task>();
-
-                                foreach (var task in downloadTasks)
+                                string loaderJson = File.ReadAllText(loaderJsonPath);
+                                var ser2 = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+                                var jsonObj = ser2.Deserialize<Dictionary<string, object>>(loaderJson);
+                                if (jsonObj != null)
                                 {
-                                    asyncTasks.Add(Task.Run(async () =>
-                                    {
-                                        await semaphore.WaitAsync();
-                                        try
-                                        {
-                                            bool ok = await DownloadFileWithRetryAsync(
-                                                task.Url, task.SavePath, task.ExpectedSha1, 3);
+                                    jsonObj["id"] = packName;
 
-                                            if (ok)
-                                            {
-                                                int current = Interlocked.Increment(ref completed);
-
-                                                // 降低 UI 更新频率 (每完成 5 个或最后几个才更新)
-                                                if (current % 5 == 0 || current >= total - 5)
-                                                {
-                                                    group.UpdateStage(stageFiles,
-                                                        (double)current / total,
-                                                        current + "/" + total);
-                                                }
-                                            }
-                                            else
-                                            {
-                                                lock (lockFailed) failedFiles.Add(task.FileName);
-                                                Interlocked.Increment(ref failedCount);
-                                            }
-                                        }
-                                        catch (Exception ex)
-                                        {
-                                            App.AppLog.recordLog(App.AppLog.LogLevel.Error,
-                                                $"[Modpack] 下载 {task.FileName} 异常: {ex.Message}");
-                                            lock (lockFailed) failedFiles.Add(task.FileName);
-                                            Interlocked.Increment(ref failedCount);
-                                        }
-                                        finally
-                                        {
-                                            semaphore.Release();
-                                        }
-                                    }));
+                                    // 只有加载器 profile 才需要 inheritsFrom；原版本体直接复制，避免自己继承自己
+                                    if (!string.Equals(versionId, mcVersion, StringComparison.OrdinalIgnoreCase) &&
+                                        !jsonObj.ContainsKey("inheritsFrom"))
+                                        jsonObj["inheritsFrom"] = mcVersion;
+                                    File.WriteAllText(Path.Combine(packDir, packName + ".json"),
+                                        ser2.Serialize(jsonObj), Encoding.UTF8);
                                 }
-
-                                await Task.WhenAll(asyncTasks);
                             }
 
-                            group.CompleteStage(stageFiles);
-                            group.AppendLogs(new[]
-                            {
-                                string.Format(LanguageManager.Get("ModVersions.Progress"), completed, failedCount)
-                            });
-                        }
-                        else
-                        {
-                            group.SkipStage(stageFiles, "0 files");
-                        }
-
-                        if (failedFiles.Count > 0)
-                        {
-                            var finalFailed = new List<string>();
-                            var retryTasks = downloadTasks.Where(t => failedFiles.Contains(t.FileName)).ToList();
-
-                            foreach (var t in retryTasks)
-                            {
-                                // 失败重试改用同步或直接跑异步
-                                bool ok = await DownloadFileWithRetryAsync(t.Url, t.SavePath, t.ExpectedSha1, 2);
-                                if (!ok) finalFailed.Add(t.FileName);
-                            }
-
-                            if (finalFailed.Count > 0)
-                            {
-                                App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
-                                    $"[Modpack] 部分文件最终下载失败: {string.Join(", ", finalFailed.ToArray())}");
-                                this.Dispatcher.Invoke(() =>
-                                    LanguageManager.ShowWarning("ModVersions.Incomplete",
-                                        string.Join("\n", finalFailed.ToArray())));
-                            }
+                            string loaderJar = Path.Combine(loaderDir, versionId + ".jar");
+                            string targetJar = Path.Combine(packDir, packName + ".jar");
+                            if (File.Exists(loaderJar) && !File.Exists(targetJar))
+                                File.Copy(loaderJar, targetJar, true);
                         }
 
                         CleanCorruptedFiles(modsDir);
@@ -1150,6 +1060,113 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     throw;
                 }
             });
+        }
+
+        /// <summary>
+        /// 下载整合包内部文件（32 并发 + 失败重试），进度更新到任务组的 stage 上。
+        /// 与「安装游戏 + 加载器」并行执行时互不影响。
+        /// </summary>
+        private async Task DownloadPackFilesAsync(TaskGroup group, SubTaskItem stage,
+            List<DownloadTaskWithSha> downloadTasks)
+        {
+            int total = downloadTasks.Count;
+            if (total == 0)
+            {
+                group.SkipStage(stage, "0 files");
+                return;
+            }
+
+            group.UpdateStage(stage, 0, null);
+            group.AppendLogs(new[]
+            {
+                string.Format(LanguageManager.Get("ModVersions.DownloadingFile"), 0, total, "")
+            });
+
+            App.AppLog.recordLog(App.AppLog.LogLevel.Info,
+                $"[Modpack] 开始异步下载内部文件，共 {total} 个");
+
+            int completed = 0;
+            int failedCount = 0;
+            var failedFiles = new List<string>();
+            object lockFailed = new object();
+
+            // 【核心提速】使用 SemaphoreSlim + 异步 HttpClient 进行高并发调度
+            using (var semaphore = new SemaphoreSlim(32))
+            {
+                var asyncTasks = new List<Task>();
+
+                foreach (var task in downloadTasks)
+                {
+                    asyncTasks.Add(Task.Run(async () =>
+                    {
+                        await semaphore.WaitAsync();
+                        try
+                        {
+                            bool ok = await DownloadFileWithRetryAsync(
+                                task.Url, task.SavePath, task.ExpectedSha1, 3);
+
+                            if (ok)
+                            {
+                                int current = Interlocked.Increment(ref completed);
+
+                                // 降低 UI 更新频率 (每完成 5 个或最后几个才更新)
+                                if (current % 5 == 0 || current >= total - 5)
+                                {
+                                    group.UpdateStage(stage,
+                                        (double)current / total,
+                                        current + "/" + total);
+                                }
+                            }
+                            else
+                            {
+                                lock (lockFailed) failedFiles.Add(task.FileName);
+                                Interlocked.Increment(ref failedCount);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            App.AppLog.recordLog(App.AppLog.LogLevel.Error,
+                                $"[Modpack] 下载 {task.FileName} 异常: {ex.Message}");
+                            lock (lockFailed) failedFiles.Add(task.FileName);
+                            Interlocked.Increment(ref failedCount);
+                        }
+                        finally
+                        {
+                            semaphore.Release();
+                        }
+                    }));
+                }
+
+                await Task.WhenAll(asyncTasks);
+            }
+
+            group.CompleteStage(stage);
+            group.AppendLogs(new[]
+            {
+                string.Format(LanguageManager.Get("ModVersions.Progress"), completed, failedCount)
+            });
+
+            if (failedFiles.Count > 0)
+            {
+                var finalFailed = new List<string>();
+                var retryTasks = downloadTasks.Where(t => failedFiles.Contains(t.FileName)).ToList();
+
+                foreach (var t in retryTasks)
+                {
+                    // 失败重试改用同步或直接跑异步
+                    bool ok = await DownloadFileWithRetryAsync(t.Url, t.SavePath, t.ExpectedSha1, 2);
+                    if (!ok) finalFailed.Add(t.FileName);
+                }
+
+                if (finalFailed.Count > 0)
+                {
+                    App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                        $"[Modpack] 部分文件最终下载失败: {string.Join(", ", finalFailed.ToArray())}");
+                    Dispatcher.Invoke(() =>
+                        LanguageManager.ShowWarning("ModVersions.Incomplete",
+                            string.Join("\n", finalFailed.ToArray())));
+                }
+            }
         }
 
         /// <summary>

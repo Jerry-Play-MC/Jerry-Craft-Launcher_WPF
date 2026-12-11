@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -574,7 +574,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private static string GetLatestNeoForgeVersion(string mcVersion)
         {
-            // 1. 优先使用 BMCLAPI 的专用 JSON 接口
+            string mode = VersionSourceHelper.Current;
+
+            // 1. 优先使用 BMCLAPI 的专用 JSON 接口（用户强制官方源时跳过）
+            if (mode != VersionSourceHelper.Official)
             try
             {
                 recordLog(LogLevel.Info, $"[NeoForge] 尝试从 BMCLAPI 获取版本列表...");
@@ -620,7 +623,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 LogEx($"[NeoForge] BMCLAPI 获取版本失败，将回退官方源", ex, LogLevel.Warn);
             }
 
-            // 2. 回退：从官方 Maven 获取 XML
+            // 2. 回退：从官方 Maven 获取 XML（用户强制镜像源时跳过）
+            if (mode != VersionSourceHelper.Mirror)
             try
             {
                 recordLog(LogLevel.Info, $"[NeoForge] 从官方 Maven 获取版本列表...");
@@ -663,6 +667,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 LogEx($"[NeoForge] 官方源获取版本列表失败: {mcVersion}", ex);
                 return null;
             }
+
+            // 镜像模式：BMCL 失败后不会再走官方回退，这里显式兜底
+            return null;
         }
 
         private static int CompareVersions(string a, string b)
@@ -701,12 +708,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
             }
 
-            string[] mirrors =
-            {
-        $"{BMCL_BASE}/maven/net/neoforged/neoforge/{neoVersion}/{fileName}",
-        $"https://neoforged.forgecdn.net/releases/net/neoforged/neoforge/{neoVersion}/{fileName}",
-        $"{NEOFORGE_MAVEN}net/neoforged/neoforge/{neoVersion}/{fileName}"
-    };
+            string[] mirrors = VersionSourceHelper.Build(
+                new[]
+                {
+                    $"{NEOFORGE_MAVEN}net/neoforged/neoforge/{neoVersion}/{fileName}",
+                    $"https://neoforged.forgecdn.net/releases/net/neoforged/neoforge/{neoVersion}/{fileName}",
+                },
+                new[]
+                {
+                    $"{BMCL_BASE}/maven/net/neoforged/neoforge/{neoVersion}/{fileName}",
+                });
 
             recordLog(LogLevel.Info, $"[NeoForge] 下载安装器（{INSTALLER_CHUNKS} 段并行，最多 {INSTALLER_ROUNDS} 轮）: {fileName}");
 
@@ -727,6 +738,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     try
                     {
                         try { if (File.Exists(installerPath)) File.Delete(installerPath); } catch { }
+
+                        // 在任务栏里显示当前尝试的源，避免"没文字"
+                        string source = url.IndexOf("bmclapi", StringComparison.OrdinalIgnoreCase) >= 0
+                            ? "BMCL 镜像"
+                            : (url.IndexOf("forgecdn", StringComparison.OrdinalIgnoreCase) >= 0
+                                ? "ForgeCDN" : "官方源");
+                        group?.UpdateStage(stage, 0, source);
 
                         DownloadLargeFile(url, installerPath, INSTALLER_CHUNKS, group, stage, ct);
                         recordLog(LogLevel.Info, $"[NeoForge] 安装器已下载: {installerPath}");
@@ -2010,37 +2028,25 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private static string[] BuildUrlCandidates(string url)
         {
-            var list = new List<string>();
+            if (string.IsNullOrEmpty(url)) return new string[0];
 
-            if (!string.IsNullOrEmpty(url))
+            // NeoForge Maven 的库：按「版本列表数据源」设置决定官方/镜像顺序
+            if (url.StartsWith(NEOFORGE_MAVEN, StringComparison.OrdinalIgnoreCase))
             {
-                // 如果是官方 Maven 的库，生成 BMCLAPI 和 ForgeCDN 的替代地址
-                if (url.StartsWith(NEOFORGE_MAVEN, StringComparison.OrdinalIgnoreCase))
-                {
-                    string rest = url.Substring(NEOFORGE_MAVEN.Length);
-
-                    // BMCLAPI
-                    list.Add(BMCL_BASE + "/maven/" + rest);
-
-                    // ForgeCDN
-                    list.Add("https://neoforged.forgecdn.net/releases/" + rest);
-
-                    // 官方原地址
-                    list.Add(url);
-                }
-                else
-                {
-                    list.Add(url);
-                }
+                string rest = url.Substring(NEOFORGE_MAVEN.Length);
+                return VersionSourceHelper.Build(
+                    new[]
+                    {
+                        url,
+                        "https://neoforged.forgecdn.net/releases/" + rest,
+                    },
+                    new[]
+                    {
+                        BMCL_BASE + "/maven/" + rest,
+                    });
             }
 
-            // 去重并返回
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var result = new List<string>();
-            foreach (var u in list)
-                if (!string.IsNullOrEmpty(u) && seen.Add(u)) result.Add(u);
-
-            return result.ToArray();
+            return new[] { url };
         }
 
         // ===================== 单流下载 + 断点续传 + 卡顿检测 =====================

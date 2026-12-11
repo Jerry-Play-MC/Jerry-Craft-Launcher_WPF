@@ -123,5 +123,12 @@
                         Margin="0"
                         HorizontalContentAlignment="Stretch"
                         VerticalContentAlignment="Stretch"/>
+
+        <!-- 内嵌对话框遮罩层：EmbeddedDialogHost 把对话框挂在这里 -->
+        <Grid x:Name="DialogLayer"
+              Grid.RowSpan="2"
+              Panel.ZIndex="1000"
+              Background="#66000000"
+              Visibility="Collapsed"/>
     </Grid>
 </Window>

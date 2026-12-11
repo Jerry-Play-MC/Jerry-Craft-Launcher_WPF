@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -26,6 +26,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             InitializeComponent();
 
             MainContent.Content = _launchView;
+
+            // 内嵌 MessageBox 的宿主：全窗口遮罩层
+            EmbeddedDialogHost.Initialize(DialogLayer);
 
             ContentRendered += MainWindow_ContentRendered;
         }

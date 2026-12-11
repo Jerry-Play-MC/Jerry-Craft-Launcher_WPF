@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -377,11 +377,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 recordLog(LogLevel.Info, $"[Forge] 获取版本列表...");
 
-                // ★ 加入 BMCLAPI 镜像
-                string[] urls = {
-            BMCL_BASE + "/maven/net/minecraftforge/forge/maven-metadata.xml",
-            FORGE_METADATA
-        };
+                // ★ 按「版本列表数据源」设置决定官方/镜像顺序
+                string[] urls = VersionSourceHelper.Build(
+                    new[] { FORGE_METADATA },
+                    new[] { BMCL_BASE + "/maven/net/minecraftforge/forge/maven-metadata.xml" });
 
                 string xml = null;
                 Exception lastEx = null;
@@ -476,11 +475,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
             }
 
-            string[] mirrors =
-            {
-        $"{FORGE_MAVEN}net/minecraftforge/forge/{forgeVersion}/{fileName}",
-        $"{BMCL_BASE}/maven/net/minecraftforge/forge/{forgeVersion}/{fileName}",
-    };
+            string[] mirrors = VersionSourceHelper.Build(
+                new[] { $"{FORGE_MAVEN}net/minecraftforge/forge/{forgeVersion}/{fileName}" },
+                new[] { $"{BMCL_BASE}/maven/net/minecraftforge/forge/{forgeVersion}/{fileName}" });
 
             recordLog(LogLevel.Info, $"[Forge] 下载安装器（{INSTALLER_CHUNKS} 段并行）: {fileName}");
 
@@ -490,6 +487,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 ct.ThrowIfCancellationRequested();
                 try
                 {
+                    // 在任务栏里显示当前尝试的源，避免"没文字"
+                    string source = url.IndexOf("bmclapi", StringComparison.OrdinalIgnoreCase) >= 0
+                        ? "BMCL 镜像" : "官方源";
+                    group?.UpdateStage(stage, 0, source);
+
                     DownloadLargeFile(url, installerPath, INSTALLER_CHUNKS, group, stage, ct);
                     recordLog(LogLevel.Info, $"[Forge] 安装器已下载: {installerPath}");
                     return installerPath;
@@ -1806,24 +1808,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private static string[] BuildUrlCandidates(string url)
         {
-            var list = new List<string>();
+            if (string.IsNullOrEmpty(url)) return new string[0];
 
-            if (!string.IsNullOrEmpty(url))
+            // Forge Maven 的库：按「版本列表数据源」设置决定官方/镜像顺序
+            if (url.StartsWith(FORGE_MAVEN, StringComparison.OrdinalIgnoreCase))
             {
-                list.Add(url);
-
-                if (url.StartsWith(FORGE_MAVEN, StringComparison.OrdinalIgnoreCase))
-                {
-                    string rest = url.Substring(FORGE_MAVEN.Length);
-                    list.Add(BMCL_BASE + "/maven/" + rest);
-                }
+                string rest = url.Substring(FORGE_MAVEN.Length);
+                return VersionSourceHelper.Build(
+                    new[] { url },
+                    new[] { BMCL_BASE + "/maven/" + rest });
             }
 
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var result = new List<string>();
-            foreach (var u in list)
-                if (!string.IsNullOrEmpty(u) && seen.Add(u)) result.Add(u);
-            return result.ToArray();
+            return new[] { url };
         }
 
         private static void SingleDownloadWithProgress(string url, string dest, bool showProgress,

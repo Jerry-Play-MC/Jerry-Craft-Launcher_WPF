@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:Jerry_Craft_Launcher.NET_Framework_4._5_WPF"
              mc:Ignorable="d"
              d:DesignHeight="600" d:DesignWidth="900">
 
@@ -615,6 +616,12 @@
                            Foreground="#999999"
                            Margin="24,12,24,24"
                            TextTrimming="CharacterEllipsis"/>
+
+                <!-- 版本设置内嵌页：点「设置」后覆盖在版本管理之上 -->
+                <local:VersionSettingsView x:Name="VersionSettingsPanel"
+                                           Grid.RowSpan="3"
+                                           Visibility="Collapsed"
+                                           BackRequested="VersionSettingsPanel_BackRequested"/>
             </Grid>
         </Grid>
     </Grid>

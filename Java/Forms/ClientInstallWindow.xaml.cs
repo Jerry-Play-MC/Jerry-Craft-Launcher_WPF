@@ -125,6 +125,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ★ 当前正在执行的 TaskGroup（供日志写入）
         private TaskGroup _currentTaskGroup;
 
+        // 安装页状态栏刷新定时器
+        private DispatcherTimer _installStatusTimer;
+
         public bool IsInstalling { get { return _installing; } }
 
         // ===================== 构造函数 =====================
@@ -1186,6 +1189,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             TaskCenter.Instance.NotifyStateChanged();
 
             _currentTaskGroup = group;
+            StartInstallStatusTimer(group);
 
             _installing = true;
             InstallButton.IsEnabled = false;
@@ -1201,13 +1205,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     "[ClientInstallView] InstallStarted 事件处理失败: " + ex);
             }
 
-            // ★ 立即通知 DownloadView 切回列表
-            try { InstallCompleted?.Invoke(this, EventArgs.Empty); }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine(
-                    "[ClientInstallView] InstallCompleted 事件处理失败: " + ex);
-            }
+            // ★ InstallCompleted 改到安装结束后再发（见 RunInstallAsync 的 finally）：
+            //   这样安装页会留在前台显示实时状态，而不是一点安装就切回版本列表。
 
             // ★ 后台跑（不阻塞 UI）
             RunInstallAsync(group, loaderType, gameVersion, gameDir);
@@ -1234,7 +1233,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 int rc = await VersionInstaller.RunAsync(
                     "client", loaderType, gameVersion, gameDir, "none",
-                    log: line => group.AppendLogs(new[] { line }),
+                    log: line =>
+                    {
+                        group.AppendLogs(new[] { line });
+                        UpdateInstallStatus(line);
+                    },
                     group: group,
                     cts: cts);
 
@@ -1257,7 +1260,63 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 CancelButton.IsEnabled = true;
                 BackButton.IsEnabled = true;
                 SetFormEnabled(true);
+                StopInstallStatusTimer();
+
+                // 安装结束：通知 DownloadView 切回版本列表，并恢复子导航
+                try { InstallCompleted?.Invoke(this, EventArgs.Empty); }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        "[ClientInstallView] InstallCompleted 事件处理失败: " + ex);
+                }
             }
+        }
+
+        /// <summary>
+        /// 把安装器输出的最后一行显示到安装页状态栏，避免"原版下完了、加载器在装却一个字都没有"。
+        /// </summary>
+        private void UpdateInstallStatus(string line)
+        {
+            if (InstallStatusText == null || string.IsNullOrEmpty(line)) return;
+
+            // 进度行里带 \r，先拍平再显示
+            string text = line.Replace('\r', ' ').Trim();
+            if (text.Length == 0) return;
+
+            if (Dispatcher.CheckAccess())
+                InstallStatusText.Text = text;
+            else
+                Dispatcher.BeginInvoke(new Action(() => InstallStatusText.Text = text));
+        }
+
+        /// <summary>安装期间每 0.5 秒把任务组的"当前动作"（阶段名 + 进度）刷到状态栏。</summary>
+        private void StartInstallStatusTimer(TaskGroup group)
+        {
+            StopInstallStatusTimer();
+
+            _installStatusTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(500)
+            };
+
+            _installStatusTimer.Tick += (s, e) =>
+            {
+                if (group == null || InstallStatusText == null) return;
+
+                string text = group.CurrentAction;
+                if (!string.IsNullOrEmpty(text))
+                    InstallStatusText.Text = text;
+            };
+
+            _installStatusTimer.Start();
+        }
+
+        private void StopInstallStatusTimer()
+        {
+            if (_installStatusTimer == null) return;
+
+            _installStatusTimer.Stop();
+            _installStatusTimer = null;
         }
 
         private void SetFormEnabled(bool enabled)

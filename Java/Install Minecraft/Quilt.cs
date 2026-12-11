@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -702,21 +702,25 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private static string[] BuildUrlCandidates(string url)
         {
-            var list = new List<string>();
-            if (!string.IsNullOrEmpty(url)) list.Add(url);
+            if (string.IsNullOrEmpty(url)) return new string[0];
 
+            // Quilt / Fabric 官方源与 BMCL 镜像：按「版本列表数据源」设置排序
             if (url.StartsWith(QUILT_META, StringComparison.OrdinalIgnoreCase))
-                list.Add(BMCL_BASE + "/quilt-meta" + url.Substring(QUILT_META.Length));
-            else if (url.StartsWith(QUILT_MAVEN, StringComparison.OrdinalIgnoreCase))
-                list.Add(BMCL_BASE + "/maven" + url.Substring(QUILT_MAVEN.Length));
-            else if (url.StartsWith(FABRIC_MAVEN, StringComparison.OrdinalIgnoreCase))
-                list.Add(BMCL_BASE + "/maven" + url.Substring(FABRIC_MAVEN.Length));
+                return VersionSourceHelper.Build(
+                    new[] { url },
+                    new[] { BMCL_BASE + "/quilt-meta" + url.Substring(QUILT_META.Length) });
 
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var result = new List<string>();
-            foreach (var u in list)
-                if (!string.IsNullOrEmpty(u) && seen.Add(u)) result.Add(u);
-            return result.ToArray();
+            if (url.StartsWith(QUILT_MAVEN, StringComparison.OrdinalIgnoreCase))
+                return VersionSourceHelper.Build(
+                    new[] { url },
+                    new[] { BMCL_BASE + "/maven" + url.Substring(QUILT_MAVEN.Length) });
+
+            if (url.StartsWith(FABRIC_MAVEN, StringComparison.OrdinalIgnoreCase))
+                return VersionSourceHelper.Build(
+                    new[] { url },
+                    new[] { BMCL_BASE + "/maven" + url.Substring(FABRIC_MAVEN.Length) });
+
+            return new[] { url };
         }
 
         private static HttpWebResponse SendRequestIPv4First(string url, int timeoutMs, int readWriteTimeoutMs)

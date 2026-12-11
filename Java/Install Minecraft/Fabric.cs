@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -653,19 +653,20 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ===================== URL 候选 =====================
         private static string[] BuildUrlCandidates(string url)
         {
-            var list = new List<string>();
-            if (!string.IsNullOrEmpty(url)) list.Add(url);
+            if (string.IsNullOrEmpty(url)) return new string[0];
 
+            // Fabric 官方源 / BMCL 镜像：按「版本列表数据源」设置排序
             if (url.StartsWith(FABRIC_META, StringComparison.OrdinalIgnoreCase))
-                list.Add(BMCL_BASE + "/fabric-meta" + url.Substring(FABRIC_META.Length));
-            else if (url.StartsWith(FABRIC_MAVEN, StringComparison.OrdinalIgnoreCase))
-                list.Add(BMCL_BASE + "/maven" + url.Substring(FABRIC_MAVEN.Length));
+                return VersionSourceHelper.Build(
+                    new[] { url },
+                    new[] { BMCL_BASE + "/fabric-meta" + url.Substring(FABRIC_META.Length) });
 
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var result = new List<string>();
-            foreach (var u in list)
-                if (!string.IsNullOrEmpty(u) && seen.Add(u)) result.Add(u);
-            return result.ToArray();
+            if (url.StartsWith(FABRIC_MAVEN, StringComparison.OrdinalIgnoreCase))
+                return VersionSourceHelper.Build(
+                    new[] { url },
+                    new[] { BMCL_BASE + "/maven" + url.Substring(FABRIC_MAVEN.Length) });
+
+            return new[] { url };
         }
 
         // ===================== 请求构造 =====================

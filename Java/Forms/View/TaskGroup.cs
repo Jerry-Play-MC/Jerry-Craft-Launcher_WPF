@@ -75,6 +75,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (stage.State == TaskState.Pending) stage.State = TaskState.Running;
                 stage.Progress = Math.Max(0, Math.Min(1, progress));
                 if (status != null) stage.StatusText = status;
+
+                // 让任务组头部/安装页也能看到"当前正在做什么"
+                CurrentAction = string.IsNullOrEmpty(stage.StatusText)
+                    ? stage.Name
+                    : stage.Name + " · " + stage.StatusText;
+
                 RecomputeInternal();
             });
         }

@@ -135,6 +135,8 @@
     <s:String x:Key="Dialog.Error">Error</s:String>
     <s:String x:Key="Dialog.Success">Success</s:String>
     <s:String x:Key="Dialog.Warning">Warning</s:String>
+    <s:String x:Key="Dialog.Ok">OK</s:String>
+    <s:String x:Key="Dialog.Cancel">Cancel</s:String>
     <s:String x:Key="Dialog.Confirm">Confirm</s:String>
     <s:String x:Key="Dialog.Yes">Yes</s:String>
     <s:String x:Key="Dialog.No">No</s:String>
@@ -401,5 +403,35 @@
 
     <s:String x:Key="ModVersions.PackQueued">Added to Tasks. Open the Tasks page to follow the progress.</s:String>
     <s:String x:Key="ModVersions.PackDownloadFailed">Modpack download failed (all mirrors failed).</s:String>
+
+    <!-- ================= Version settings ================= -->
+    <s:String x:Key="VersionSettings.Back">Back</s:String>
+    <s:String x:Key="VersionSettings.OpenFolder">Open folder</s:String>
+    <s:String x:Key="VersionSettings.Refresh">Refresh</s:String>
+    <s:String x:Key="VersionSettings.Empty">Nothing in this category yet</s:String>
+    <s:String x:Key="VersionSettings.Name">Name</s:String>
+    <s:String x:Key="VersionSettings.Size">Size</s:String>
+    <s:String x:Key="VersionSettings.Modified">Modified</s:String>
+    <s:String x:Key="VersionSettings.Shaders">Shaders</s:String>
+    <s:String x:Key="VersionSettings.ResourcePacks">Resource packs</s:String>
+    <s:String x:Key="VersionSettings.Mods">Mods</s:String>
+    <s:String x:Key="VersionSettings.Saves">Saves</s:String>
+    <s:String x:Key="VersionSettings.Logs">Logs</s:String>
+    <s:String x:Key="VersionSettings.CrashReports">Crash reports</s:String>
+    <s:String x:Key="VersionSettings.Backups">Backups</s:String>
+    <s:String x:Key="VersionSettings.OpenFailed">Failed to open folder: {0}</s:String>
+
+    <s:String x:Key="VersionSettings.Servers">Servers</s:String>
+    <s:String x:Key="VersionSettings.ServerName">Server name</s:String>
+    <s:String x:Key="VersionSettings.ServerAddress">Server address</s:String>
+    <s:String x:Key="VersionSettings.Edit">Edit</s:String>
+    <s:String x:Key="VersionSettings.Delete">Delete</s:String>
+    <s:String x:Key="VersionSettings.NoServers">No saved servers yet (they are written to servers.dat when added in-game)</s:String>
+    <s:String x:Key="VersionSettings.EditServer">Edit server</s:String>
+    <s:String x:Key="VersionSettings.DeleteServerTitle">Delete server</s:String>
+    <s:String x:Key="VersionSettings.DeleteServerConfirm">Remove "{0}" from the list?</s:String>
+    <s:String x:Key="VersionSettings.ServerFieldsRequired">Server name and address cannot be empty.</s:String>
+    <s:String x:Key="VersionSettings.ServerSaveFailed">Failed to save servers.dat: {0}</s:String>
+    <s:String x:Key="VersionSettings.ServerDeleteFailed">Failed to delete server: {0}</s:String>
 
 </ResourceDictionary>

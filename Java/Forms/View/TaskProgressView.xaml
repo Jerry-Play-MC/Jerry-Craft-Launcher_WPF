@@ -79,6 +79,7 @@
                                         <TextBlock Text="{Binding CurrentAction}"
                                                    FontSize="10" Foreground="#999"
                                                    TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding CurrentAction}"
                                                    Margin="0,2,0,0"/>
                                     </StackPanel>
 
@@ -104,16 +105,22 @@
                                             <Grid Margin="0,2">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="70"/>
+                                                    <!-- 状态文字用 Auto：内容长了就占地方，不再被 70px 截断 -->
+                                                    <ColumnDefinition Width="Auto"/>
                                                     <ColumnDefinition Width="60"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding Name}"
                                                            FontSize="12" Foreground="#333"
                                                            TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Name}"
                                                            VerticalAlignment="Center"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding StatusText}"
                                                            FontSize="11" Foreground="#888"
-                                                           HorizontalAlignment="Right" Margin="0,0,8,0"
+                                                           HorizontalAlignment="Right"
+                                                           Margin="8,0,8,0"
+                                                           MaxWidth="160"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding StatusText}"
                                                            VerticalAlignment="Center"/>
                                                 <ProgressBar Grid.Column="2"
                                                              Style="{StaticResource SubProgressBar}"

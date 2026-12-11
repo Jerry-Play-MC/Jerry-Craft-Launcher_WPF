@@ -135,6 +135,8 @@
     <s:String x:Key="Dialog.Error">錯誤</s:String>
     <s:String x:Key="Dialog.Success">成功</s:String>
     <s:String x:Key="Dialog.Warning">警告</s:String>
+    <s:String x:Key="Dialog.Ok">確定</s:String>
+    <s:String x:Key="Dialog.Cancel">取消</s:String>
     <s:String x:Key="Dialog.Confirm">確認</s:String>
     <s:String x:Key="Dialog.Yes">是</s:String>
     <s:String x:Key="Dialog.No">否</s:String>
@@ -398,5 +400,35 @@
 
     <s:String x:Key="ModVersions.PackQueued">已加入任務列表，可在「任務」頁查看進度</s:String>
     <s:String x:Key="ModVersions.PackDownloadFailed">整合包下載失敗（所有節點均重試失敗）</s:String>
+
+    <!-- ================= 版本設定 ================= -->
+    <s:String x:Key="VersionSettings.Back">返回</s:String>
+    <s:String x:Key="VersionSettings.OpenFolder">開啟資料夾</s:String>
+    <s:String x:Key="VersionSettings.Refresh">重新整理</s:String>
+    <s:String x:Key="VersionSettings.Empty">此分類下還沒有內容</s:String>
+    <s:String x:Key="VersionSettings.Name">名稱</s:String>
+    <s:String x:Key="VersionSettings.Size">大小</s:String>
+    <s:String x:Key="VersionSettings.Modified">修改時間</s:String>
+    <s:String x:Key="VersionSettings.Shaders">光影</s:String>
+    <s:String x:Key="VersionSettings.ResourcePacks">資源包</s:String>
+    <s:String x:Key="VersionSettings.Mods">模組</s:String>
+    <s:String x:Key="VersionSettings.Saves">存檔</s:String>
+    <s:String x:Key="VersionSettings.Logs">日誌</s:String>
+    <s:String x:Key="VersionSettings.CrashReports">崩潰報告</s:String>
+    <s:String x:Key="VersionSettings.Backups">備份</s:String>
+    <s:String x:Key="VersionSettings.OpenFailed">開啟資料夾失敗：{0}</s:String>
+
+    <s:String x:Key="VersionSettings.Servers">伺服器</s:String>
+    <s:String x:Key="VersionSettings.ServerName">伺服器名稱</s:String>
+    <s:String x:Key="VersionSettings.ServerAddress">伺服器位址</s:String>
+    <s:String x:Key="VersionSettings.Edit">編輯</s:String>
+    <s:String x:Key="VersionSettings.Delete">刪除</s:String>
+    <s:String x:Key="VersionSettings.NoServers">還沒有儲存的伺服器（在遊戲裡新增後會寫進 servers.dat）</s:String>
+    <s:String x:Key="VersionSettings.EditServer">編輯伺服器</s:String>
+    <s:String x:Key="VersionSettings.DeleteServerTitle">刪除伺服器</s:String>
+    <s:String x:Key="VersionSettings.DeleteServerConfirm">確定要從列表中刪除「{0}」嗎？</s:String>
+    <s:String x:Key="VersionSettings.ServerFieldsRequired">伺服器名稱和位址都不能為空。</s:String>
+    <s:String x:Key="VersionSettings.ServerSaveFailed">儲存 servers.dat 失敗：{0}</s:String>
+    <s:String x:Key="VersionSettings.ServerDeleteFailed">刪除伺服器失敗：{0}</s:String>
 
 </ResourceDictionary>

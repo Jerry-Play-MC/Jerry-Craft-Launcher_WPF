@@ -64,6 +64,9 @@
     <Reference Include="Costura, Version=4.1.0.0, Culture=neutral, PublicKeyToken=9919ef960d84173d, processorArchitecture=MSIL">
       <HintPath>packages\Costura.Fody.4.1.0\lib\net40\Costura.dll</HintPath>
     </Reference>
+    <Reference Include="fNbt, Version=0.6.4.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>packages\fNbt.0.6.4\lib\net35-client\fNbt.dll</HintPath>
+    </Reference>
     <Reference Include="System" />
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
@@ -166,6 +169,7 @@
       <DependentUpon>SelectLoginTypeWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Java\Server\ServerInfo.cs" />
+    <Compile Include="Java\Server\ServerListStore.cs" />
     <Compile Include="Java\Server\ServerInstallWindow.xaml.cs">
       <DependentUpon>ServerInstallWindow.xaml</DependentUpon>
     </Compile>
@@ -263,6 +267,14 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Java\Forms\VersionSettingsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Java\Forms\Dialogs\EmbeddedDialog.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="MainWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -277,6 +289,13 @@
     <Compile Include="Java\Forms\LaunchView.xaml.cs">
       <DependentUpon>LaunchView.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Java\Forms\VersionSettingsView.xaml.cs">
+      <DependentUpon>VersionSettingsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Forms\Dialogs\EmbeddedDialog.xaml.cs">
+      <DependentUpon>EmbeddedDialog.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Forms\Dialogs\EmbeddedDialogHost.cs" />
     <Compile Include="MainWindow.xaml.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
