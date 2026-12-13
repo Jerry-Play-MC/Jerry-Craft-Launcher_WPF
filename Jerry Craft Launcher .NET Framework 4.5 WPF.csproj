@@ -190,6 +190,7 @@
       <DependentUpon>SettingsView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Updates\UpdateService.cs" />
+    <Compile Include="Updates\UpdateFlow.cs" />
     <Compile Include="Updates\UpdateWindow.xaml.cs">
       <DependentUpon>UpdateWindow.xaml</DependentUpon>
     </Compile>

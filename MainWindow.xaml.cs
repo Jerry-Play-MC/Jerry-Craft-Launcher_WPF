@@ -13,6 +13,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     {
         private bool _wasMinimized = false;
         private bool _firstShown = false;
+        private bool _navLocked;
+
+        /// <summary>当前主窗口（更新任务需要锁导航时用）。</summary>
+        public static MainWindow Current { get; private set; }
 
         private const double CornerRadiusValue = 10;
 
@@ -26,12 +30,55 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             InitializeComponent();
 
+            Current = this;
             MainContent.Content = _launchView;
 
             // 内嵌 MessageBox 的宿主：全窗口遮罩层
             EmbeddedDialogHost.Initialize(DialogLayer);
 
             ContentRendered += MainWindow_ContentRendered;
+        }
+
+        /// <summary>
+        /// 锁定到任务页：只能看任务页，顶部导航全部禁用。
+        /// 用于“下载更新包并应用更新”这类不允许中途切走的流程。
+        /// </summary>
+        public void LockToTasks()
+        {
+            _navLocked = true;
+
+            if (TasksNavButton != null)
+                TasksNavButton.IsChecked = true;
+
+            if (TopNavPanel != null)
+            {
+                foreach (var child in TopNavPanel.Children)
+                {
+                    var rb = child as RadioButton;
+                    if (rb != null && !ReferenceEquals(rb, TasksNavButton))
+                        rb.IsEnabled = false;
+                }
+            }
+
+            if (TaskButton != null) TaskButton.IsEnabled = false;
+        }
+
+        /// <summary>解除任务页锁定（更新失败/取消时调用）。</summary>
+        public void UnlockNavigation()
+        {
+            _navLocked = false;
+
+            if (TopNavPanel != null)
+            {
+                foreach (var child in TopNavPanel.Children)
+                {
+                    var rb = child as RadioButton;
+                    if (rb != null)
+                        rb.IsEnabled = true;
+                }
+            }
+
+            if (TaskButton != null) TaskButton.IsEnabled = true;
         }
 
         private void RootGrid_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -89,6 +136,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             var rb = sender as RadioButton;
             if (rb == null || MainContent == null) return;
+
+            // 导航被锁定时，只允许停在任务页
+            if (_navLocked && TasksNavButton != null &&
+                !ReferenceEquals(rb, TasksNavButton))
+            {
+                TasksNavButton.IsChecked = true;
+                return;
+            }
 
             switch (rb.Tag as string)
             {

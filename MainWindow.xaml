@@ -41,7 +41,7 @@
                                VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                <StackPanel x:Name="TopNavPanel" Grid.Column="1" Orientation="Horizontal"
                             VerticalAlignment="Center"
                             HorizontalAlignment="Left" Margin="32,0,0,0">
                     <RadioButton GroupName="TopNav"

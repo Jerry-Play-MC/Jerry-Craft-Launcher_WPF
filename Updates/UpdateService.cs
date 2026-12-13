@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -226,8 +226,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
 
                 try
                 {
-                    await DownloadFileAsync(url, destPath, progress, ct)
-                        .ConfigureAwait(false);
+                    // raw.githubusercontent 实测支持 Range（206 / Accept-Ranges: bytes），
+                    // 更新包也走 SmartDownloader 的分段下载；失败再回退单流。
+                    bool smartOk = await SmartDownloader.DownloadAsync(
+                        url, destPath,
+                        p => { if (progress != null) progress.Report(p); },
+                        ct).ConfigureAwait(false);
+
+                    if (!smartOk)
+                    {
+                        await DownloadFileAsync(url, destPath, progress, ct)
+                            .ConfigureAwait(false);
+                    }
 
                     if (!string.IsNullOrEmpty(file.sha256))
                     {

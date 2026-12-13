@@ -141,8 +141,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 SetUpdateStatus(LanguageManager.Get("Settings.NewVersionFound") + " "
                     + result.LatestVersion, "#4F46E5");
 
-                var win = new UpdateWindow(result.Info) { Owner = Window.GetWindow(this) };
-                win.ShowDialog();
+                if (UpdateFlow.AskForUpdate(result.Info))
+                    _ = UpdateFlow.RunAsync(result.Info);
+
                 SetUpdateStatus("", "#4F46E5");
             }
             catch (Exception ex)

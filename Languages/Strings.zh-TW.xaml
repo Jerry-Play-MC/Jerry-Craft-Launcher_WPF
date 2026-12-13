@@ -124,6 +124,12 @@
     <s:String x:Key="Update.Notes">更新內容</s:String>
     <s:String x:Key="Update.Later">稍後</s:String>
     <s:String x:Key="Update.Now">立即更新</s:String>
+    <s:String x:Key="Update.CurrentVersionLine">目前版本：{0}</s:String>
+    <s:String x:Key="Update.LatestVersionLine">最新版本：{0}</s:String>
+    <s:String x:Key="Update.NowWithVersion">下載更新包 {0} 並套用更新</s:String>
+    <s:String x:Key="Update.TaskName">下載更新包 {0} 並套用更新</s:String>
+    <s:String x:Key="Update.StageDownload">下載更新包</s:String>
+    <s:String x:Key="Update.StageApply">套用更新</s:String>
     <s:String x:Key="Update.Downloading">正在下載更新包...</s:String>
 
     <s:String x:Key="Common.Cancel">取消</s:String>

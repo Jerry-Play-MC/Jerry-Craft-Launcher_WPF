@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater;
 using System;
 using System.Collections.Generic;
@@ -184,11 +184,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 await Dispatcher.InvokeAsync(() =>
                 {
-                    var win = new UpdateWindow(result.Info)
-                    {
-                        Owner = owner
-                    };
-                    win.ShowDialog();
+                    if (UpdateFlow.AskForUpdate(result.Info))
+                        _ = UpdateFlow.RunAsync(result.Info);
                 });
             }
             catch (Exception ex)
