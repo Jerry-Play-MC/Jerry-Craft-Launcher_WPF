@@ -267,6 +267,16 @@
                            VerticalAlignment="Center"
                            Visibility="Collapsed"/>
 
+                <Button x:Name="AddServerButton"
+                        Grid.Row="2"
+                        Content="{DynamicResource VersionSettings.Add}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Height="28" Padding="14,0" FontSize="11"
+                        HorizontalAlignment="Left"
+                        Margin="0,8,0,0"
+                        Visibility="Collapsed"
+                        Click="AddServer_Click"/>
+
                 <Button Grid.Row="2"
                         Content="{DynamicResource VersionSettings.Refresh}"
                         Style="{StaticResource SecondaryButtonStyle}"

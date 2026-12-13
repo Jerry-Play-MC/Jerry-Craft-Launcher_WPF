@@ -1,4 +1,4 @@
-﻿namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
+namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 {
     public enum TaskState
     {
@@ -6,6 +6,7 @@
         Running,
         Success,
         Failed,
-        Skipped
+        Skipped,
+        Canceled
     }
 }

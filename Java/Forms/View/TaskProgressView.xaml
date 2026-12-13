@@ -36,6 +36,9 @@
                 <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Pending}">
                     <Setter Property="Foreground" Value="#BDBDBD"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Canceled}">
+                    <Setter Property="Foreground" Value="#BDBDBD"/>
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 
@@ -50,6 +53,9 @@
                 <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Skipped}">
                     <Setter Property="Foreground" Value="#BDBDBD"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Canceled}">
+                    <Setter Property="Foreground" Value="#BDBDBD"/>
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 
@@ -62,6 +68,18 @@
                     <Border Margin="0,6" Padding="10,8"
                             Background="#FAFAFA" BorderBrush="#E0E0E0" BorderThickness="1"
                             CornerRadius="6">
+                        <!-- 右键菜单：以后要加自定义项，在下面加 MenuItem + Click 处理即可 -->
+                        <Border.ContextMenu>
+                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                                         Opened="TaskMenu_Opened">
+                                <MenuItem Tag="cancel"
+                                          Header="{DynamicResource Task.Menu.Cancel}"
+                                          Click="TaskMenu_CancelClick"/>
+                                <MenuItem Tag="remove"
+                                          Header="{DynamicResource Task.Menu.Remove}"
+                                          Click="TaskMenu_RemoveClick"/>
+                            </ContextMenu>
+                        </Border.ContextMenu>
                         <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
                                   BorderThickness="0" Background="Transparent"
                                   HorizontalContentAlignment="Stretch">
@@ -131,30 +149,6 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-
-                                <!-- 日志折叠区 -->
-                                <Expander FontSize="11" Margin="0,8,0,0" Foreground="#888">
-                                    <Expander.Header>
-                                        <TextBlock Text="{DynamicResource Task.Log}" FontSize="11" Foreground="#888"/>
-                                    </Expander.Header>
-                                    <Border Background="#F8F8F8" CornerRadius="4" Margin="0,4,0,0">
-                                        <ScrollViewer MaxHeight="160"
-                                                      VerticalScrollBarVisibility="Auto"
-                                                      HorizontalScrollBarVisibility="Auto">
-                                            <ItemsControl ItemsSource="{Binding LogLines}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding}"
-                                                                   FontFamily="Consolas" FontSize="10"
-                                                                   Foreground="#555"
-                                                                   TextWrapping="NoWrap"
-                                                                   Margin="6,1"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </ScrollViewer>
-                                    </Border>
-                                </Expander>
                             </StackPanel>
                         </Expander>
                     </Border>

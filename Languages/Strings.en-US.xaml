@@ -92,7 +92,9 @@
     <s:String x:Key="ServerInstall.Refresh">Refresh</s:String>
     <s:String x:Key="ServerInstall.Loader">Loader</s:String>
     <s:String x:Key="ServerInstall.LoaderVersion">Loader Version</s:String>
-    <s:String x:Key="ServerInstall.LoaderVersionHint">Leave empty for latest. e.g. Forge 47.2.0, NeoForge 21.1.0, Fabric/Quilt loader version</s:String>
+    <s:String x:Key="ServerInstall.LoaderVersionHint">Choose "Latest" to use the newest one; the list follows the selected Minecraft version.</s:String>
+    <s:String x:Key="ServerInstall.LatestVersion">Latest</s:String>
+    <s:String x:Key="ServerInstall.LoadingLoaderVersions">Loading loader versions…</s:String>
     <s:String x:Key="ServerInstall.LogPlaceholder">Installation log will appear here...</s:String>
     <s:String x:Key="ServerInstall.Cancel">Cancel</s:String>
     <s:String x:Key="ServerInstall.Install">Install</s:String>
@@ -152,6 +154,37 @@
     <s:String x:Key="ModSearch.PageInfo">Page {0} / {1}  ({2} total)</s:String>
 
     <s:String x:Key="ModVersions.Title">Mod Versions</s:String>
+    <s:String x:Key="ModVersions.Back">Back</s:String>
+    <s:String x:Key="ModVersions.Install">Install</s:String>
+    <s:String x:Key="ModVersions.Queued">Added to Tasks. Open the Tasks page to follow the progress.</s:String>
+    <s:String x:Key="ModVersions.RequiredDeps">Required</s:String>
+    <s:String x:Key="ModVersions.OptionalDeps">Optional</s:String>
+    <s:String x:Key="ModVersions.RequiredDepsDesc">The game will crash if a required dependency is missing.</s:String>
+    <s:String x:Key="ModVersions.OptionalDepsDesc">The game still runs without optional dependencies, but some mod content may be lost.</s:String>
+    <s:String x:Key="ModVersions.OpenWebsite">Open website</s:String>
+    <s:String x:Key="ModVersions.LoadingDeps">Resolving dependencies…</s:String>
+    <s:String x:Key="ModVersions.NoDependencies">No dependencies</s:String>
+    <s:String x:Key="ModVersions.SaveAs">Save as</s:String>
+    <s:String x:Key="ModVersions.SaveAllAs">Save all as</s:String>
+    <s:String x:Key="ModVersions.SaveAllAsTitle">Choose a folder (all files are placed directly inside)</s:String>
+    <s:String x:Key="ModVersions.SelectInstancesTitle">Choose instances</s:String>
+    <s:String x:Key="ModVersions.SelectInstances">Install for which instances (multi-select, downloaded only once):</s:String>
+    <s:String x:Key="ModVersions.GlobalMods">Global mods (.minecraft/mods)</s:String>
+    <s:String x:Key="ModVersions.NoInstanceSelected">Select at least one instance</s:String>
+    <s:String x:Key="ModVersions.InstallDoneTo">Done ({0} files copied)</s:String>
+    <s:String x:Key="Task.Stage.CopyToInstances">Copy to instances</s:String>
+    <s:String x:Key="ModVersions.CompleteDeps">Complete download</s:String>
+    <s:String x:Key="ModVersions.NoDeps">This version has no dependencies to complete</s:String>
+    <s:String x:Key="ModVersions.AllDepsExist">All dependencies already exist ({0} skipped), nothing to download</s:String>
+    <s:String x:Key="ModVersions.DepsDone">Completed {0} dependencies</s:String>
+    <s:String x:Key="ModVersions.DepsFailed">Failed to download dependencies: {0}</s:String>
+    <s:String x:Key="ModVersions.VersionCount">{0} versions</s:String>
+    <s:String x:Key="ModVersions.ChooseSavePath">Choose save location</s:String>
+    <s:String x:Key="Task.CompleteDeps">Complete dependencies: {0}</s:String>
+    <s:String x:Key="Task.InstallFile">Install {0}</s:String>
+    <s:String x:Key="Task.Stage.DownloadFile">Download file</s:String>
+    <s:String x:Key="ModVersions.GlobalTarget">Global folder (.minecraft/mods)</s:String>
+    <s:String x:Key="ModVersions.AllVersions">All versions</s:String>
     <s:String x:Key="ModVersions.TitlePrefix">Versions:</s:String>
     <s:String x:Key="ModVersions.Loading">Loading versions...</s:String>
     <s:String x:Key="ModVersions.NoResult">No versions found</s:String>
@@ -351,10 +384,13 @@
     <!-- ================= Tasks ================= -->
     <s:String x:Key="Task.Title">Tasks</s:String>
     <s:String x:Key="Task.ClearFinished">Clear finished</s:String>
+    <s:String x:Key="Task.Menu.Cancel">Cancel task</s:String>
+    <s:String x:Key="Task.Menu.Remove">Remove task</s:String>
     <s:String x:Key="Task.Log">Log</s:String>
     <s:String x:Key="Task.Status.Running">Running</s:String>
     <s:String x:Key="Task.Status.Done">Done</s:String>
     <s:String x:Key="Task.Status.Failed">Failed</s:String>
+    <s:String x:Key="Task.Status.Canceled">Canceled</s:String>
     <s:String x:Key="Task.Status.Ok">OK</s:String>
     <s:String x:Key="Task.Status.Exists">Exists</s:String>
     <s:String x:Key="Task.InstallGroup">Install Minecraft {0}</s:String>
@@ -422,6 +458,8 @@
     <s:String x:Key="VersionSettings.OpenFailed">Failed to open folder: {0}</s:String>
 
     <s:String x:Key="VersionSettings.Servers">Servers</s:String>
+    <s:String x:Key="VersionSettings.Add">Add</s:String>
+    <s:String x:Key="VersionSettings.AddServer">Add server</s:String>
     <s:String x:Key="VersionSettings.ServerName">Server name</s:String>
     <s:String x:Key="VersionSettings.ServerAddress">Server address</s:String>
     <s:String x:Key="VersionSettings.Edit">Edit</s:String>
@@ -433,5 +471,14 @@
     <s:String x:Key="VersionSettings.ServerFieldsRequired">Server name and address cannot be empty.</s:String>
     <s:String x:Key="VersionSettings.ServerSaveFailed">Failed to save servers.dat: {0}</s:String>
     <s:String x:Key="VersionSettings.ServerDeleteFailed">Failed to delete server: {0}</s:String>
+
+    <!-- ================= Server install (embedded view / task) ================= -->
+    <s:String x:Key="ServerInstall.Back">Back</s:String>
+    <s:String x:Key="ServerInstall.Queued">Added to Tasks. Open the Tasks page to follow the progress.</s:String>
+    <s:String x:Key="Task.InstallServer">Install server {0}</s:String>
+    <s:String x:Key="Task.Stage.ServerVanilla">Install vanilla server</s:String>
+    <s:String x:Key="Task.Stage.ServerLoader">Install server loader</s:String>
+
+    <s:String x:Key="ClientInstall.AlreadyInstalling">"{0}" is already being installed. Wait for that task to finish.</s:String>
 
 </ResourceDictionary>

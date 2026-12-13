@@ -78,6 +78,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 case TaskState.Running: return Get("Task.Status.Running", "Running");
                 case TaskState.Success: return Get("Task.Status.Done", "Done");
                 case TaskState.Failed: return Get("Task.Status.Failed", "Failed");
+                case TaskState.Canceled: return Get("Task.Status.Canceled", "Canceled");
                 default: return "";
             }
         }
@@ -99,6 +100,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 case "OK": return Get("Task.Status.Ok", "OK");
                 case "Exists": return Get("Task.Status.Exists", "Exists");
                 case "Failed": return Get("Task.Status.Failed", "Failed");
+                case "Canceled": return Get("Task.Status.Canceled", "Canceled");
                 default: return raw;
             }
         }

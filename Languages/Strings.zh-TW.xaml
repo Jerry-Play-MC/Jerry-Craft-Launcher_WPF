@@ -92,7 +92,9 @@
     <s:String x:Key="ServerInstall.Refresh">重新整理</s:String>
     <s:String x:Key="ServerInstall.Loader">載入器</s:String>
     <s:String x:Key="ServerInstall.LoaderVersion">載入器版本</s:String>
-    <s:String x:Key="ServerInstall.LoaderVersionHint">留空使用最新版。例如 Forge 填 47.2.0、NeoForge 填 21.1.0、Fabric/Quilt 填 Loader 版本號</s:String>
+    <s:String x:Key="ServerInstall.LoaderVersionHint">選擇「最新版本」自動使用最新；列表會依所選 Minecraft 版本自動取得</s:String>
+    <s:String x:Key="ServerInstall.LatestVersion">最新版本</s:String>
+    <s:String x:Key="ServerInstall.LoadingLoaderVersions">正在取得載入器版本…</s:String>
     <s:String x:Key="ServerInstall.LogPlaceholder">安裝日誌將顯示在這裡...</s:String>
     <s:String x:Key="ServerInstall.Cancel">取消</s:String>
     <s:String x:Key="ServerInstall.Install">安裝</s:String>
@@ -152,6 +154,37 @@
     <s:String x:Key="ModSearch.PageInfo">第 {0} / {1} 頁（共 {2} 項）</s:String>
 
     <s:String x:Key="ModVersions.Title">Mod 版本列表</s:String>
+    <s:String x:Key="ModVersions.Back">返回</s:String>
+    <s:String x:Key="ModVersions.Install">安裝</s:String>
+    <s:String x:Key="ModVersions.Queued">已加入任務列表，可在「任務」頁查看進度</s:String>
+    <s:String x:Key="ModVersions.RequiredDeps">必須前置</s:String>
+    <s:String x:Key="ModVersions.OptionalDeps">可選前置</s:String>
+    <s:String x:Key="ModVersions.RequiredDepsDesc">缺少必要前置遊戲將會報錯</s:String>
+    <s:String x:Key="ModVersions.OptionalDepsDesc">缺少可選前置遊戲仍可以正常執行，但可能會失去部分Mod內容</s:String>
+    <s:String x:Key="ModVersions.OpenWebsite">開啟官網</s:String>
+    <s:String x:Key="ModVersions.LoadingDeps">正在解析依賴…</s:String>
+    <s:String x:Key="ModVersions.NoDependencies">無依賴項</s:String>
+    <s:String x:Key="ModVersions.SaveAs">另存為</s:String>
+    <s:String x:Key="ModVersions.SaveAllAs">全部另存為</s:String>
+    <s:String x:Key="ModVersions.SaveAllAsTitle">選擇儲存資料夾（所有檔案直接放進去）</s:String>
+    <s:String x:Key="ModVersions.SelectInstancesTitle">選擇安裝實例</s:String>
+    <s:String x:Key="ModVersions.SelectInstances">要為哪些實例安裝（可多選，只會下載一次）：</s:String>
+    <s:String x:Key="ModVersions.GlobalMods">全域 mods（.minecraft/mods）</s:String>
+    <s:String x:Key="ModVersions.NoInstanceSelected">請至少選擇一個實例</s:String>
+    <s:String x:Key="ModVersions.InstallDoneTo">已安裝/複製完成（{0} 個檔案）</s:String>
+    <s:String x:Key="Task.Stage.CopyToInstances">複製到實例</s:String>
+    <s:String x:Key="ModVersions.CompleteDeps">補全下載</s:String>
+    <s:String x:Key="ModVersions.NoDeps">這個版本沒有可補全的前置</s:String>
+    <s:String x:Key="ModVersions.AllDepsExist">前置都已存在（跳過 {0} 個），無需下載</s:String>
+    <s:String x:Key="ModVersions.DepsDone">已補齊 {0} 個前置</s:String>
+    <s:String x:Key="ModVersions.DepsFailed">前置下載失敗：{0}</s:String>
+    <s:String x:Key="ModVersions.VersionCount">共 {0} 個版本</s:String>
+    <s:String x:Key="ModVersions.ChooseSavePath">選擇儲存位置</s:String>
+    <s:String x:Key="Task.CompleteDeps">補齊前置：{0}</s:String>
+    <s:String x:Key="Task.InstallFile">安裝 {0}</s:String>
+    <s:String x:Key="Task.Stage.DownloadFile">下載檔案</s:String>
+    <s:String x:Key="ModVersions.GlobalTarget">全域遊戲目錄（.minecraft/mods）</s:String>
+    <s:String x:Key="ModVersions.AllVersions">全部版本</s:String>
     <s:String x:Key="ModVersions.TitlePrefix">版本列表：</s:String>
     <s:String x:Key="ModVersions.Loading">正在載入版本...</s:String>
     <s:String x:Key="ModVersions.NoResult">沒有找到版本</s:String>
@@ -348,10 +381,13 @@
     <!-- ================= 任務欄 ================= -->
     <s:String x:Key="Task.Title">任務</s:String>
     <s:String x:Key="Task.ClearFinished">清除已完成</s:String>
+    <s:String x:Key="Task.Menu.Cancel">取消任務</s:String>
+    <s:String x:Key="Task.Menu.Remove">刪除任務</s:String>
     <s:String x:Key="Task.Log">日誌</s:String>
     <s:String x:Key="Task.Status.Running">進行中</s:String>
     <s:String x:Key="Task.Status.Done">已完成</s:String>
     <s:String x:Key="Task.Status.Failed">失敗</s:String>
+    <s:String x:Key="Task.Status.Canceled">已取消</s:String>
     <s:String x:Key="Task.Status.Ok">完成</s:String>
     <s:String x:Key="Task.Status.Exists">已存在</s:String>
     <s:String x:Key="Task.InstallGroup">安裝 Minecraft {0}</s:String>
@@ -419,6 +455,8 @@
     <s:String x:Key="VersionSettings.OpenFailed">開啟資料夾失敗：{0}</s:String>
 
     <s:String x:Key="VersionSettings.Servers">伺服器</s:String>
+    <s:String x:Key="VersionSettings.Add">新增</s:String>
+    <s:String x:Key="VersionSettings.AddServer">新增伺服器</s:String>
     <s:String x:Key="VersionSettings.ServerName">伺服器名稱</s:String>
     <s:String x:Key="VersionSettings.ServerAddress">伺服器位址</s:String>
     <s:String x:Key="VersionSettings.Edit">編輯</s:String>
@@ -430,5 +468,14 @@
     <s:String x:Key="VersionSettings.ServerFieldsRequired">伺服器名稱和位址都不能為空。</s:String>
     <s:String x:Key="VersionSettings.ServerSaveFailed">儲存 servers.dat 失敗：{0}</s:String>
     <s:String x:Key="VersionSettings.ServerDeleteFailed">刪除伺服器失敗：{0}</s:String>
+
+    <!-- ================= 伺服端安裝（內嵌頁 / 任務） ================= -->
+    <s:String x:Key="ServerInstall.Back">返回</s:String>
+    <s:String x:Key="ServerInstall.Queued">已加入任務列表，可在「任務」頁查看進度</s:String>
+    <s:String x:Key="Task.InstallServer">安裝伺服器 {0}</s:String>
+    <s:String x:Key="Task.Stage.ServerVanilla">安裝原版伺服端</s:String>
+    <s:String x:Key="Task.Stage.ServerLoader">安裝伺服端載入器</s:String>
+
+    <s:String x:Key="ClientInstall.AlreadyInstalling">「{0}」正在安裝中，請等目前任務完成後再試</s:String>
 
 </ResourceDictionary>

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -1073,6 +1073,38 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 try { Directory.CreateDirectory(dir); }
                 catch (Exception ex) { throw new Exception($"[Vanilla] 创建下载目录失败: {dir}", ex); }
+            }
+
+            // 大文件（client.jar / server.jar 等）走多线程分段引擎，小文件仍用下面的单流逻辑
+            if (showProgress)
+            {
+                try
+                {
+                    int lastPct = -1;
+                    bool smartOk = SmartDownloader.DownloadSync(url, dest, frac =>
+                    {
+                        int pct = (int)(frac * 100);
+                        if (pct == lastPct) return;
+                        lastPct = pct;
+                        lock (_consoleLock)
+                        {
+                            Console.Write($"\r[下载中] {System.IO.Path.GetFileName(dest)} - {pct}%   ");
+                            try { Console.Out.Flush(); } catch { }
+                        }
+                    }, ct);
+
+                    if (smartOk)
+                    {
+                        lock (_consoleLock)
+                        {
+                            Console.Write("\r" + new string(' ', 120) + "\r");
+                            try { Console.Out.Flush(); } catch { }
+                        }
+                        return;
+                    }
+                }
+                catch (OperationCanceledException) { throw; }
+                catch { }
             }
 
             long existingLength = 0;

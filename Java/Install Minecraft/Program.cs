@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Threading;
@@ -349,6 +349,86 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (OperationCanceledException) { L("[Installer] 已取消"); return -1; }
             catch (Exception ex) { L("[Installer] 失败: " + ex.Message); return -1; }
+        }
+
+        // ═══════════════════════════════════════════════════════
+        //  服务端安装（任务栏版）：把步骤挂到 TaskGroup 上
+        // ═══════════════════════════════════════════════════════
+        public static async Task<int> RunServerAsync(string loaderType, string mcVersion,
+            string serverDir, Action<string> log = null, TaskGroup group = null,
+            CancellationTokenSource cts = null)
+        {
+            void L(string s) { log?.Invoke(s); }
+
+            cts = cts ?? new CancellationTokenSource();
+            var ct = cts.Token;
+
+            // 右键「取消」用：把同一个 cts 挂到任务组
+            if (group != null) group.Cancellation = cts;
+
+            try
+            {
+                ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+                ServicePointManager.DefaultConnectionLimit = 64;
+                ServicePointManager.Expect100Continue = false;
+                ServicePointManager.UseNagleAlgorithm = false;
+
+                var spec = ParseLoaderSpec(loaderType);
+                if (spec.IsEmpty())
+                    throw new ArgumentException("无法识别任何加载器：" + loaderType);
+
+                L($"[Installer] 目标: {mcVersion} + {loaderType}");
+
+                var stageVanilla = group?.AddStage(
+                    TaskText.Get("Task.Stage.ServerVanilla", "安装原版服务端"), 50);
+
+                var stageLoader = (spec.HasForge || spec.HasNeoForge ||
+                                   spec.HasFabric || spec.HasQuilt)
+                    ? group?.AddStage(TaskText.Get("Task.Stage.ServerLoader", "安装服务端加载器"), 50)
+                    : null;
+
+                await Task.Run(() => InstallVanilla.InstallServer(mcVersion, serverDir, "none", ct), ct);
+                group?.CompleteStage(stageVanilla);
+
+                if (stageLoader != null)
+                {
+                    group?.UpdateStage(stageLoader, 0.01, null);
+
+                    await Task.Run(() =>
+                    {
+                        if (spec.HasForge)
+                            InstallForge.InstallServer(mcVersion, serverDir, spec.ForgeVersion ?? "none", ct);
+                        else if (spec.HasNeoForge)
+                            InstallNeoForge.InstallServer(mcVersion, serverDir, spec.NeoForgeVersion ?? "none", ct);
+                        else if (spec.HasFabric)
+                            InstallFabric.InstallServer(mcVersion, serverDir, spec.FabricVersion ?? "none", ct);
+                        else if (spec.HasQuilt)
+                            InstallQuilt.InstallServer(mcVersion, serverDir, spec.QuiltVersion ?? "none", ct);
+                    }, ct);
+
+                    group?.CompleteStage(stageLoader);
+                }
+
+                if (spec.HasOptiFine)
+                {
+                    await Task.Run(() =>
+                        InstallOptiFine.InstallServer(mcVersion, serverDir, spec.OptiFineVersion), ct);
+                }
+
+                L("[Installer] 服务端安装完成");
+                return 0;
+            }
+            catch (OperationCanceledException)
+            {
+                L("[Installer] 已取消");
+                return 1;
+            }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Error, "[服务端] 安装失败: " + ex);
+                L("[Installer] 失败: " + ex.Message);
+                return 1;
+            }
         }
 
         // 把 InstallXXX 内部的 Console.WriteLine 转发给 group 日志

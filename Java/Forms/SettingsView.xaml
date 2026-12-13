@@ -154,8 +154,16 @@
                                       Style="{StaticResource ModernComboBoxStyle}"
                                       Width="200"
                                       VerticalAlignment="Center"
-                                      DisplayMemberPath="Display"
-                                      SelectionChanged="VersionSourceBox_SelectionChanged"/>
+                                      SelectionChanged="VersionSourceBox_SelectionChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Display}"
+                                                   FontSize="13"
+                                                   Foreground="#333333"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </Grid>
                     </Border>
 
@@ -199,8 +207,16 @@
                                       Style="{StaticResource ModernComboBoxStyle}"
                                       Width="240"
                                       VerticalAlignment="Center"
-                                      DisplayMemberPath="Title"
-                                      SelectionChanged="StartJavaBox_SelectionChanged"/>
+                                      SelectionChanged="StartJavaBox_SelectionChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Title}"
+                                                   FontSize="13"
+                                                   Foreground="#333333"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
 
                             <Button Grid.Column="2"
                                     x:Name="ImportJavaButton"

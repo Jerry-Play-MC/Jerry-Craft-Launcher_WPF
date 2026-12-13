@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Media;
@@ -86,6 +86,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public List<string> GameVersions { get; set; }
         public List<string> Loaders { get; set; }
         public List<ModFile> Files { get; set; }
+        public List<ModDependency> Dependencies { get; set; }
         public string Status { get; set; }
         public string RequestedStatus { get; set; }
 
@@ -107,9 +108,23 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
     }
 
-    public class ModFile
+    /// <summary>Modrinth 版本的前置依赖。</summary>
+    public class ModDependency
     {
-        public string Url { get; set; }
+        public string VersionId { get; set; }
+        public string ProjectId { get; set; }
+        public string FileName { get; set; }
+        public string DependencyType { get; set; }   // required / optional / incompatible / embedded
+
+        public bool IsRequired =>
+            string.Equals(DependencyType, "required", StringComparison.OrdinalIgnoreCase);
+
+        public bool IsOptional =>
+            string.Equals(DependencyType, "optional", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public class ModFile
+    {        public string Url { get; set; }
         public string Filename { get; set; }
         public bool Primary { get; set; }
         public long Size { get; set; }

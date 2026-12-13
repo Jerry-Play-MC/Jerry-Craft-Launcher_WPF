@@ -1,8 +1,9 @@
-﻿<UserControl x:Class="Jerry_Craft_Launcher.NET_Framework_4._5_WPF.ServerView"
+<UserControl x:Class="Jerry_Craft_Launcher.NET_Framework_4._5_WPF.ServerView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:Jerry_Craft_Launcher.NET_Framework_4._5_WPF"
              mc:Ignorable="d"
              d:DesignHeight="600" d:DesignWidth="900">
 
@@ -140,5 +141,12 @@
                    TextAlignment="Center"
                    MaxWidth="600"
                    Visibility="Collapsed"/>
+
+        <!-- 内嵌的安装服务端页（替代原来的 ServerInstallWindow 弹窗） -->
+        <local:ServerInstallView x:Name="ServerInstallPanel"
+                                 Grid.RowSpan="2"
+                                 Visibility="Collapsed"
+                                 BackRequested="ServerInstallPanel_BackRequested"
+                                 InstallFinished="ServerInstallPanel_InstallFinished"/>
     </Grid>
 </UserControl>

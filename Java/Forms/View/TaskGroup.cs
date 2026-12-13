@@ -23,7 +23,57 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public string CurrentAction { get => _currentAction; set => Set(ref _currentAction, value); }
         public double OverallProgress { get => _overallProgress; set => Set(ref _overallProgress, value); }
         public bool IsIndeterminate { get => _isIndeterminate; set => Set(ref _isIndeterminate, value); }
-        public TaskState State { get => _state; set => Set(ref _state, value); }
+
+        /// <summary>
+        /// 任务结束自动处理：成功 → 延迟 0.9 秒后从任务页移除（让人看到 100%）；
+        /// 取消 → 立刻移除；失败 → 保留，等用户右键删除。
+        /// </summary>
+        public TaskState State
+        {
+            get => _state;
+            set
+            {
+                if (!Set(ref _state, value)) return;
+
+                if (value == TaskState.Success)
+                    TaskCenter.Instance.ScheduleAutoRemove(this);
+                else if (value == TaskState.Canceled)
+                    TaskCenter.Instance.RemoveGroup(this);
+            }
+        }
+
+        /// <summary>创建任务时把 CancellationTokenSource 挂到这里，右键「取消」才有东西可取消。</summary>
+        public System.Threading.CancellationTokenSource Cancellation { get; set; }
+
+        public bool CanCancel =>
+            (State == TaskState.Running || State == TaskState.Pending) &&
+            Cancellation != null;
+
+        /// <summary>请求取消：停掉后台流、把未完成的阶段标成已取消。</summary>
+        public void Cancel()
+        {
+            var cts = Cancellation;
+            if (cts == null) return;
+
+            try { cts.Cancel(); } catch { }
+
+            Dispatch(() =>
+            {
+                foreach (var c in Children)
+                {
+                    if (c.State == TaskState.Pending || c.State == TaskState.Running)
+                    {
+                        c.State = TaskState.Canceled;
+                        c.StatusText = TaskText.StatusValue("Canceled");
+                    }
+                }
+
+                CurrentAction = TaskText.Get("Task.Status.Canceled", "Canceled");
+                SummaryText = TaskText.Summary(TaskState.Canceled);
+                State = TaskState.Canceled;
+                TaskCenter.Instance.NotifyStateChanged();
+            });
+        }
 
         public Action<TaskGroup> OnExpanded { get; set; }
 
@@ -143,8 +193,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 : $"{ok}/{Children.Count}";
 
             if (failed > 0) State = TaskState.Failed;
-            else if (ok == Children.Count) State = TaskState.Success;
-            else State = TaskState.Running;
+            else if (State == TaskState.Pending) State = TaskState.Running;
+
+            // 注意：这里不再自动置 Success —— 由真正跑完任务的代码显式设置，
+            // 避免中途"所有阶段刚好都完成"被误判成任务结束（会自动从任务页消失）。
 
             TaskCenter.Instance.NotifyStateChanged();
         }

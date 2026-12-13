@@ -117,7 +117,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private bool _loadingLoaderVersions;
         private string _lastLoaderVersionError;
 
-        private bool _installing;
+        private int _activeInstalls;
+        private readonly HashSet<string> _runningInstalls =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private TextWriter _originalOut;
         private TextWriter _originalErr;
         private LogWriter _uiWriter;
@@ -128,7 +130,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // 安装页状态栏刷新定时器
         private DispatcherTimer _installStatusTimer;
 
-        public bool IsInstalling { get { return _installing; } }
+        public bool IsInstalling { get { return _activeInstalls > 0; } }
 
         // ===================== 构造函数 =====================
         public ClientInstallView()
@@ -364,6 +366,24 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 加载器版本拉取（静态方法，跑在后台线程） =====================
+        /// <summary>
+        /// 供其它页面（如服务端安装页）复用：取指定加载器在某 MC 版本下的版本号列表，
+        /// 已按"最新在前"排序；失败时返回空列表，不抛异常。
+        /// </summary>
+        public static List<string> GetLoaderVersionList(string loaderName, string mcVersion)
+        {
+            try
+            {
+                var result = FetchLoaderVersions(loaderName, mcVersion);
+                if (result == null || result.Versions == null) return new List<string>();
+                return new List<string>(result.Versions);
+            }
+            catch
+            {
+                return new List<string>();
+            }
+        }
+
         private static LoaderVersionResult FetchLoaderVersions(string loaderName, string mcVersion)
         {
             LoaderVersionResult result;
@@ -1123,8 +1143,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ===================== 安装 =====================
         private void Install_Click(object sender, RoutedEventArgs e)
         {
-            if (_installing) return;
-
             string gameVersion = (_gameVersion ?? "").Trim();
             string loaderName = LoaderBox.SelectedItem as string;
             string loaderVersion = (GetSelectedLoaderVersion() ?? "").Trim();
@@ -1176,6 +1194,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string gameDir = App.Config.GameDir;
 
+            // 同一个「版本 + 加载器」不重复开任务，避免两个任务写同一个版本目录；
+            // 不同版本之间允许同时安装。
+            string installKey = gameVersion + "|" + loaderType;
+            if (_runningInstalls.Contains(installKey))
+            {
+                LanguageManager.ShowInfo("ClientInstall.AlreadyInstalling", gameVersion);
+                return;
+            }
+
             // ★ 建组（组名按界面语言）
             string groupName = "Vanilla".Equals(loaderName, StringComparison.OrdinalIgnoreCase)
                 ? string.Format(TaskText.Get("Task.InstallGroup", "Install Minecraft {0}"), gameVersion)
@@ -1191,12 +1218,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             _currentTaskGroup = group;
             StartInstallStatusTimer(group);
 
-            _installing = true;
-            InstallButton.IsEnabled = false;
-            CancelButton.IsEnabled = false;
-            BackButton.IsEnabled = false;
+            _activeInstalls++;
+            _runningInstalls.Add(installKey);
             InstallStatusText.Text = LanguageManager.Get("ClientInstall.Installing");
-            SetFormEnabled(false);
+
+            // 表单不再禁用：装 A 的同时可以切加载器装 B，各自进任务页
 
             try { InstallStarted?.Invoke(this, EventArgs.Empty); }
             catch (Exception ex)
@@ -1217,7 +1243,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                    string gameVersion, string gameDir)
         {
             bool success = false;
+            string installKey = gameVersion + "|" + loaderType;
             var cts = new CancellationTokenSource();
+
+            // 右键「取消」用：任务组持有同一个 cts
+            group.Cancellation = cts;
             // 把 cts 存到 group 上，方便"取消"按钮用
             // （后面要加取消功能时直接从 group 拿）
 
@@ -1249,20 +1279,30 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             finally
             {
-                group.IsIndeterminate = false;
-                group.OverallProgress = success ? 1 : 0;
-                group.State = success ? TaskState.Success : TaskState.Failed;
-                group.SummaryText = TaskText.Summary(success ? TaskState.Success : TaskState.Failed);
-                TaskCenter.Instance.NotifyStateChanged();
+                if (group.State != TaskState.Canceled)
+                {
+                    group.IsIndeterminate = false;
+                    group.OverallProgress = success ? 1 : 0;
+                    group.State = success ? TaskState.Success : TaskState.Failed;
+                    group.SummaryText = TaskText.Summary(success ? TaskState.Success : TaskState.Failed);
+                    TaskCenter.Instance.NotifyStateChanged();
+                }
 
-                _installing = false;
+                _activeInstalls = Math.Max(0, _activeInstalls - 1);
+                _runningInstalls.Remove(installKey);
+
                 InstallButton.IsEnabled = true;
                 CancelButton.IsEnabled = true;
                 BackButton.IsEnabled = true;
-                SetFormEnabled(true);
-                StopInstallStatusTimer();
 
-                // 安装结束：通知 DownloadView 切回版本列表，并恢复子导航
+                // 只有"当前组"结束时才停状态栏定时器：多任务并行时互不干扰
+                if (ReferenceEquals(_currentTaskGroup, group))
+                {
+                    _currentTaskGroup = null;
+                    StopInstallStatusTimer();
+                }
+
+                // 安装结束：通知 DownloadView（不再自动切页，允许继续装下一个）
                 try { InstallCompleted?.Invoke(this, EventArgs.Empty); }
                 catch (Exception ex)
                 {
@@ -1439,7 +1479,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ===================== 返回 / 取消 =====================
         private void Back_Click(object sender, RoutedEventArgs e)
         {
-            if (_installing) return;
+            // 安装中可以返回：任务继续在后台跑，进度去「任务」页看
             try { BackRequested?.Invoke(this, EventArgs.Empty); }
             catch (Exception ex)
             {
@@ -1450,7 +1490,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
-            if (_installing) return;
             try { BackRequested?.Invoke(this, EventArgs.Empty); }
             catch (Exception ex)
             {

@@ -597,7 +597,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             }
 
                             // 每 5 个或最后一个刷新
-                            if (stage != null && (n % 5 == 0 || n == total))
+                            if (stage != null)
                                 group?.UpdateStage(stage, (double)n / total, $"{n}/{total}");
                         }
                         catch (OperationCanceledException) { throw; }

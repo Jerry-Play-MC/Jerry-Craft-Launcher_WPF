@@ -517,6 +517,23 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             ct.ThrowIfCancellationRequested();
 
+            // 先走统一的多线程分段引擎（慢速中断 + 分段重试），失败再走下面的旧分段逻辑
+            try
+            {
+                bool smartOk = SmartDownloader.DownloadSync(url, dest,
+                    frac => group?.UpdateStage(stage, frac, (int)(frac * 100) + "%"), ct);
+
+                if (smartOk)
+                {
+                    group?.UpdateStage(stage, 1, "100%");
+                    return;
+                }
+
+                try { if (File.Exists(dest)) File.Delete(dest); } catch { }
+            }
+            catch (OperationCanceledException) { throw; }
+            catch { }
+
             long totalSize = GetContentLength(url);
 
             if (totalSize <= 0)
@@ -1618,7 +1635,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             }
 
                             // 每 5 个或最后一个刷新
-                            if (stage != null && (n % 5 == 0 || n == total))
+                            if (stage != null)
                                 group?.UpdateStage(stage, (double)n / total, $"{n}/{total}");
                         }
                         catch (OperationCanceledException) { throw; }

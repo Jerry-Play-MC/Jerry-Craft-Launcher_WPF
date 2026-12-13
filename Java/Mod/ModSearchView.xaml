@@ -152,5 +152,11 @@
                     Height="30"
                     Click="Next_Click"/>
         </Grid>
+
+        <!-- 内嵌的 Mod 版本/安装页（替代原来的 ModVersionsWindow 弹窗） -->
+        <Grid x:Name="VersionsHost"
+              Grid.RowSpan="3"
+              Background="White"
+              Visibility="Collapsed"/>
     </Grid>
 </UserControl>

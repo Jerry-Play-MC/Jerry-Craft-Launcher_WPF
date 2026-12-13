@@ -4,8 +4,9 @@ using System.Collections.Generic;
 namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 {
     /// <summary>
-    /// 版本列表的数据源选择：官方源 / 国内镜像（BMCLAPI）/ 自动（镜像优先，失败回落官方）。
-    /// 只影响"查询版本列表"（加载器版本列表、游戏版本清单等），不影响游戏文件的下载地址。
+    /// 版本列表 / 下载地址的数据源选择：官方源 / 国内镜像（BMCLAPI）/ 自动（镜像优先，失败回落官方）。
+    /// 无论设置成哪一种，都会保留另一侧作为兜底：
+    /// 镜像挂掉（例如 BMCL maven 返回 403）时不会因此整批下载失败。
     /// </summary>
     public static class VersionSourceHelper
     {
@@ -54,16 +55,29 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             switch (Current)
             {
                 case Mirror:
-                    return mirror.ToArray();
-
-                case Official:
-                    return official.ToArray();
-
-                default:
+                {
+                    // 镜像优先，但镜像失败时必须回落官方，不能直接判死
                     var list = new List<string>(mirror.Count + official.Count);
                     list.AddRange(mirror);
                     list.AddRange(official);
                     return list.ToArray();
+                }
+
+                case Official:
+                {
+                    var list = new List<string>(official.Count + mirror.Count);
+                    list.AddRange(official);
+                    list.AddRange(mirror);
+                    return list.ToArray();
+                }
+
+                default:
+                {
+                    var list = new List<string>(mirror.Count + official.Count);
+                    list.AddRange(mirror);
+                    list.AddRange(official);
+                    return list.ToArray();
+                }
             }
         }
 

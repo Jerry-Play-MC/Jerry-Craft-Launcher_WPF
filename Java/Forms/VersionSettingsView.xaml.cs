@@ -148,6 +148,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             EntryHeader.Visibility = serverMode ? Visibility.Collapsed : Visibility.Visible;
             EntryList.Visibility = serverMode ? Visibility.Collapsed : Visibility.Visible;
             ServerListBox.Visibility = serverMode ? Visibility.Visible : Visibility.Collapsed;
+            AddServerButton.Visibility = serverMode ? Visibility.Visible : Visibility.Collapsed;
             EmptyText.Visibility = Visibility.Collapsed;
             ServerEmptyText.Visibility = Visibility.Collapsed;
 
@@ -237,10 +238,28 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (server == null) return;
 
             string name, ip;
-            if (!ShowServerEditor(server, out name, out ip)) return;
+            if (!ShowServerEditor(L("VersionSettings.EditServer"), server.Name, server.Ip,
+                    out name, out ip))
+                return;
 
             string error;
             if (!ServerListStore.Update(GetVersionGameDir(), server.Index, name, ip, out error))
+            {
+                LanguageManager.ShowError("VersionSettings.ServerSaveFailed", error ?? "");
+                return;
+            }
+
+            Refresh();
+        }
+
+        private void AddServer_Click(object sender, RoutedEventArgs e)
+        {
+            string name, ip;
+            if (!ShowServerEditor(L("VersionSettings.AddServer"), "", "", out name, out ip))
+                return;
+
+            string error;
+            if (!ServerListStore.Add(GetVersionGameDir(), name, ip, out error))
             {
                 LanguageManager.ShowError("VersionSettings.ServerSaveFailed", error ?? "");
                 return;
@@ -272,26 +291,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         /// <summary>
-        /// 内嵌编辑弹窗：两个输入框（服务器名称 / 服务器地址）。
+        /// 内嵌编辑/添加弹窗：两个输入框（服务器名称 / 服务器地址）。
         /// 用的是 EmbeddedDialogHost 的通用内容接口，以后别的页面也能照这个写法复用。
         /// </summary>
-        private bool ShowServerEditor(MultiplayerServer server, out string newName, out string newIp)
+        private bool ShowServerEditor(string title, string initialName, string initialIp,
+            out string newName, out string newIp)
         {
-            newName = server.Name;
-            newIp = server.Ip;
+            newName = initialName ?? "";
+            newIp = initialIp ?? "";
 
             var panel = new StackPanel { Width = 360 };
 
             panel.Children.Add(CreateFieldLabel(L("VersionSettings.ServerName")));
-            var nameBox = CreateInputBox(server.Name, 12);
+            var nameBox = CreateInputBox(initialName, 12);
             panel.Children.Add(nameBox);
 
             panel.Children.Add(CreateFieldLabel(L("VersionSettings.ServerAddress")));
-            var ipBox = CreateInputBox(server.Ip, 0);
+            var ipBox = CreateInputBox(initialIp, 0);
             panel.Children.Add(ipBox);
 
             var ok = EmbeddedDialogHost.ShowContent(
-                L("VersionSettings.EditServer"), panel,
+                title, panel,
                 L("Dialog.Ok"), L("Dialog.Cancel"));
 
             if (ok != true) return false;
@@ -302,7 +322,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (name.Length == 0 || ip.Length == 0)
             {
                 EmbeddedDialogHost.ShowMessage(
-                    L("VersionSettings.EditServer"),
+                    title,
                     L("VersionSettings.ServerFieldsRequired"));
                 return false;
             }

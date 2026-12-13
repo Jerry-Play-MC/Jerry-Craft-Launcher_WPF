@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 
@@ -40,8 +40,45 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         public void RemoveGroup(TaskGroup g)
         {
-            if (g != null && Groups.Remove(g))
+            if (g == null) return;
+
+            var app = System.Windows.Application.Current;
+            if (app != null && !app.Dispatcher.CheckAccess())
+            {
+                app.Dispatcher.BeginInvoke(new Action(() => RemoveGroup(g)));
+                return;
+            }
+
+            if (Groups.Remove(g))
                 NotifyStateChanged();
+        }
+
+        /// <summary>
+        /// 成功完成后延时移除。延时期间如果状态又变回 Running（还有阶段要加），就不移除。
+        /// </summary>
+        public void ScheduleAutoRemove(TaskGroup g)
+        {
+            if (g == null) return;
+
+            var app = System.Windows.Application.Current;
+            if (app == null) return;
+
+            app.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var timer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(900)
+                };
+
+                timer.Tick += (s, e) =>
+                {
+                    timer.Stop();
+                    if (g.State == TaskState.Success)
+                        RemoveGroup(g);
+                };
+
+                timer.Start();
+            }));
         }
 
         public void ClearFinished()

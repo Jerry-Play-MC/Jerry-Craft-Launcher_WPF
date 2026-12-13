@@ -289,13 +289,11 @@
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBlock Grid.Column="0"
-                                                               Margin="12,0,8,0"
-                                                               VerticalAlignment="Center"
-                                                               FontSize="13"
-                                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ComboBox}}"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               Text="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"/>
+                                                    <ContentPresenter Grid.Column="0"
+                                                                      Margin="12,0,8,0"
+                                                                      VerticalAlignment="Center"
+                                                                      Content="{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                                      ContentTemplate="{Binding SelectionBoxItemTemplate, RelativeSource={RelativeSource AncestorType=ComboBox}}"/>
                                                     <Path Grid.Column="1"
                                                           Margin="0,0,12,0"
                                                           Data="M 0,0 L 4,4 L 8,0"

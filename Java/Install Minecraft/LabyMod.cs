@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -189,6 +190,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Directory.CreateDirectory(labyModNeoDir);
             Directory.CreateDirectory(Path.Combine(labyModNeoDir, "assets"));
 
+            // 版本目录里放一个 labymod-neo 目录联接，指回 .minecraft/labymod-neo
+            EnsureLabyModNeoLink(versionDir, labyModNeoDir);
+
             group?.CompleteStage(stages?.LabyMeta);
 
             // ═══ 阶段 2：构建下载任务并拆分 ═══
@@ -265,6 +269,104 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             recordLog(LogLevel.Info, $"[LabyMod] 客户端 LabyMod {version} 安装完成");
             return versionId;
+        }
+
+        // ===================== labymod-neo 目录联接 =====================
+        /// <summary>
+        /// 在版本目录里创建 labymod-neo 目录联接（mklink /J），指向 .minecraft/labymod-neo。
+        /// 如果版本目录里本来就有 labymod-neo（真实目录/文件/旧链接），先删掉再链接。
+        /// 用 junction 而不是符号链接：不需要管理员权限或开发者模式。
+        /// </summary>
+        private static void EnsureLabyModNeoLink(string versionDir, string labyModNeoDir)
+        {
+            try
+            {
+                string linkPath = Path.Combine(versionDir, "labymod-neo");
+
+                // ★ 已有同名内容就先删掉，保证最终一定是指向 labymod-neo 的链接
+                RemoveExisting(linkPath);
+
+                if (TryCreateJunction(linkPath, labyModNeoDir))
+                {
+                    recordLog(LogLevel.Info, $"[LabyMod] 已创建目录联接: {linkPath} -> {labyModNeoDir}");
+                    return;
+                }
+
+                // 可能没删干净：再清一次重试
+                RemoveExisting(linkPath);
+                if (TryCreateJunction(linkPath, labyModNeoDir))
+                {
+                    recordLog(LogLevel.Info, $"[LabyMod] 已重建目录联接: {linkPath} -> {labyModNeoDir}");
+                    return;
+                }
+
+                recordLog(LogLevel.Warn,
+                    $"[LabyMod] 创建目录联接失败（安装继续，但 LabyMod 可能找不到 labymod-neo）: {linkPath} -> {labyModNeoDir}");
+            }
+            catch (Exception ex)
+            {
+                LogEx("[LabyMod] 创建 labymod-neo 目录联接异常", ex, LogLevel.Warn);
+            }
+        }
+
+        /// <summary>删掉版本目录里已有的 labymod-neo：真实目录递归删，链接只删链接本身。</summary>
+        private static void RemoveExisting(string linkPath)
+        {
+            try
+            {
+                if (Directory.Exists(linkPath))
+                {
+                    var attrs = File.GetAttributes(linkPath);
+                    bool isLink = (attrs & FileAttributes.ReparsePoint) != 0;
+
+                    // 注意：链接必须用 recursive=false，否则 recursive=true 可能删到目标目录里的内容
+                    Directory.Delete(linkPath, !isLink);
+
+                    recordLog(LogLevel.Info, $"[LabyMod] 已删除版本目录里原有的 labymod-neo: {linkPath}");
+                }
+                else if (File.Exists(linkPath))
+                {
+                    File.Delete(linkPath);
+                    recordLog(LogLevel.Info, $"[LabyMod] 已删除版本目录里原有的 labymod-neo 文件: {linkPath}");
+                }
+            }
+            catch (Exception ex)
+            {
+                LogEx($"[LabyMod] 删除原有 labymod-neo 失败: {linkPath}", ex, LogLevel.Warn);
+            }
+        }
+
+        private static bool TryCreateJunction(string linkPath, string targetPath)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "cmd.exe",
+                    Arguments = "/c mklink /J \"" + linkPath + "\" \"" + targetPath + "\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+
+                using (var p = Process.Start(psi))
+                {
+                    string output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+                    p.WaitForExit(10000);
+
+                    if (p.ExitCode == 0)
+                        return true;
+
+                    recordLog(LogLevel.Warn, $"[LabyMod] mklink 失败({p.ExitCode}): {output.Trim()}");
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogEx("[LabyMod] 调用 mklink 失败", ex, LogLevel.Warn);
+                return false;
+            }
         }
 
         // ===================== 派生镜像 URL =====================
@@ -912,7 +1014,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 n = ++completed;
                             }
 
-                            if (stage != null && (n % 5 == 0 || n == total))
+                            if (stage != null)
                                 group?.UpdateStage(stage, (double)n / total, $"{n}/{total}");
                         }
                         catch (OperationCanceledException) { throw; }

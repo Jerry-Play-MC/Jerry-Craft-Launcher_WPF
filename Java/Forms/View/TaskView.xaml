@@ -13,10 +13,6 @@
                        FontSize="22" FontWeight="SemiBold"
                        Foreground="#333333"
                        VerticalAlignment="Center"/>
-            <Button Content="{DynamicResource Task.ClearFinished}"
-                    FontSize="12" Padding="12,6"
-                    HorizontalAlignment="Right" VerticalAlignment="Center"
-                    Click="ClearFinished_Click"/>
         </Grid>
 
         <views:TaskProgressView Grid.Row="1" Margin="24,0,24,24"/>

@@ -1,12 +1,12 @@
 {
-  "version": "1.4.0",
-  "notes": "优化整合包图标渲染，为加载器版本列表进行排序，优化安装整合包用户体验。",
+  "version": "1.5.0",
+  "notes": "优化Mod、整合包、资源包、数据包、光影包的下载安装界面，大改了下载逻辑，极大程度上提升下载安装速度。",
   "force": false,
   "files": {
     "windows": {
       "url": "https://raw.githubusercontent.com/Jerry-Play-MC/Jerry-Craft-Launcher_WPF/main/Updates/Jerry_Craft_Launcher.exe",
-      "sha256": "b4a5c045ac765683fbec4c70ac4547f7411f29a16fcc7d2aeae25efc6019b0b2",
-      "size": 1467904
+      "sha256": "3e67004d99c9c848fe715249c87cb3f2d708cf789f4509ddb818ab3f94191478",
+      "size": 1630720
     }
   }
 }

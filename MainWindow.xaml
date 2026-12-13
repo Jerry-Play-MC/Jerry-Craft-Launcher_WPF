@@ -7,9 +7,10 @@
         mc:Ignorable="d"
         Title="{DynamicResource App.Title}"
         Height="600" Width="900"
+        MinWidth="900" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
-        ResizeMode="NoResize"
+        ResizeMode="CanResize"
         AllowsTransparency="True"
         Background="Transparent">
 
@@ -130,5 +131,41 @@
               Panel.ZIndex="1000"
               Background="#66000000"
               Visibility="Collapsed"/>
+
+        <!-- 无边框窗口的缩放热区：贴着边缘拖动即可改变窗口大小 -->
+        <Border Grid.RowSpan="2" Panel.ZIndex="2000" Width="6"
+                HorizontalAlignment="Left" Background="Transparent"
+                Cursor="SizeWE" Tag="L"
+                MouseLeftButtonDown="ResizeBorder_MouseLeftButtonDown"/>
+        <Border Grid.RowSpan="2" Panel.ZIndex="2000" Width="6"
+                HorizontalAlignment="Right" Background="Transparent"
+                Cursor="SizeWE" Tag="R"
+                MouseLeftButtonDown="ResizeBorder_MouseLeftButtonDown"/>
+        <Border Grid.RowSpan="2" Panel.ZIndex="2000" Height="6"
+                VerticalAlignment="Top" Background="Transparent"
+                Cursor="SizeNS" Tag="T"
+                MouseLeftButtonDown="ResizeBorder_MouseLeftButtonDown"/>
+        <Border Grid.RowSpan="2" Panel.ZIndex="2000" Height="6"
+                VerticalAlignment="Bottom" Background="Transparent"
+                Cursor="SizeNS" Tag="B"
+                MouseLeftButtonDown="ResizeBorder_MouseLeftButtonDown"/>
+
+        <!-- 四角最后放，优先命中 -->
+        <Border Grid.RowSpan="2" Panel.ZIndex="2001" Width="12" Height="12"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
+                Background="Transparent" Cursor="SizeNWSE" Tag="TL"
+                MouseLeftButtonDown="ResizeBorder_MouseLeftButtonDown"/>
+        <Border Grid.RowSpan="2" Panel.ZIndex="2001" Width="12" Height="12"
+                HorizontalAlignment="Right" VerticalAlignment="Top"
+                Background="Transparent" Cursor="SizeNESW" Tag="TR"
+                MouseLeftButtonDown="ResizeBorder_MouseLeftButtonDown"/>
+        <Border Grid.RowSpan="2" Panel.ZIndex="2001" Width="12" Height="12"
+                HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                Background="Transparent" Cursor="SizeNESW" Tag="BL"
+                MouseLeftButtonDown="ResizeBorder_MouseLeftButtonDown"/>
+        <Border Grid.RowSpan="2" Panel.ZIndex="2001" Width="12" Height="12"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Background="Transparent" Cursor="SizeNWSE" Tag="BR"
+                MouseLeftButtonDown="ResizeBorder_MouseLeftButtonDown"/>
     </Grid>
 </Window>

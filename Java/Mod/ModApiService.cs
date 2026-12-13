@@ -104,6 +104,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             catch { return null; }
         }
 
+        /// <summary>取项目标题（用于前置依赖的显示名）；失败返回 null。</summary>
+        public static string GetProjectTitle(string projectId)
+        {
+            if (string.IsNullOrEmpty(projectId)) return null;
+
+            try
+            {
+                string json = DownloadJson(
+                    "https://api.modrinth.com/v2/project/" + Uri.EscapeDataString(projectId));
+                var root = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }
+                    .Deserialize<Dictionary<string, object>>(json);
+                return JsonHelper.GetString(root, "title");
+            }
+            catch { return null; }
+        }
+
         public static string GetMirrorUrl(string url)
         {
             if (string.IsNullOrEmpty(url)) return url;
@@ -347,6 +363,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             foreach (var item in array)
             {
+                result.Add(ParseModVersion(item));
+            }
+
+            return result;
+        }
+
+        /// <summary>按版本 id 取单个版本（依赖里写死版本号时用）。</summary>
+        public static ModVersion GetVersionById(string versionId)
+        {
+            if (string.IsNullOrEmpty(versionId)) return null;
+
+            string json = DownloadJson(
+                "https://api.modrinth.com/v2/version/" + Uri.EscapeDataString(versionId));
+
+            var ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            var obj = ser.Deserialize<Dictionary<string, object>>(json);
+            return obj == null ? null : ParseModVersion(obj);
+        }
+
+        private static ModVersion ParseModVersion(object item)
+        {
                 var v = new ModVersion
                 {
                     Id = JsonHelper.GetString(item, "id"),
@@ -359,7 +396,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     Featured = JsonHelper.GetBool(item, "featured"),
                     GameVersions = new List<string>(),
                     Loaders = new List<string>(),
-                    Files = new List<ModFile>()
+                    Files = new List<ModFile>(),
+                    Dependencies = new List<ModDependency>()
                 };
 
                 var gvs = JsonHelper.GetArray(item, "game_versions");
@@ -372,8 +410,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 var files = JsonHelper.GetArray(item, "files");
                 if (files != null)
-                {
-                    foreach (var f in files)
+                {                    foreach (var f in files)
                     {
                         var mf = new ModFile
                         {
@@ -404,9 +441,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
 
-                result.Add(v);
-            }
-            return result;
+                var deps = JsonHelper.GetArray(item, "dependencies");
+                if (deps != null)
+                {
+                    foreach (var d in deps)
+                    {
+                        v.Dependencies.Add(new ModDependency
+                        {
+                            VersionId = JsonHelper.GetString(d, "version_id"),
+                            ProjectId = JsonHelper.GetString(d, "project_id"),
+                            FileName = JsonHelper.GetString(d, "file_name"),
+                            DependencyType = JsonHelper.GetString(d, "dependency_type"),
+                        });
+                    }
+                }
+
+                return v;
         }
 
         private static DateTime ParseDate(string s)

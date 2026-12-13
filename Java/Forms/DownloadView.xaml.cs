@@ -177,8 +177,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             ClientInstallPanel.Visibility = Visibility.Visible;
 
             ClientInstallViewControl.SetGameVersion(gameVersion);
-
-            SetSubNavEnabled(false);
         }
 
         private void BackToVersionList()
@@ -203,14 +201,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void ClientInstallView_InstallStarted(object sender, EventArgs e)
         {
-            // 安装中禁用 SubNav,防止用户切走后日志消失
-            SetSubNavEnabled(false);
+            // 不再禁用子导航：安装进「任务」页后，用户可以自由切页/继续装别的版本
         }
 
         private void ClientInstallView_InstallCompleted(object sender, EventArgs e)
         {
+            // 不自动切回版本列表：安装页保留，方便连续安装多个版本
             SetSubNavEnabled(true);
-            BackToVersionList();
         }
     }
 }

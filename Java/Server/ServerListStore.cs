@@ -65,6 +65,58 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             return result;
         }
 
+        /// <summary>新增一条；servers.dat 不存在时自动创建。</summary>
+        public static bool Add(string gameDir, string name, string ip, out string error)
+        {
+            error = null;
+
+            try
+            {
+                string path = GetPath(gameDir);
+                NbtCompression compression = NbtCompression.None;
+                NbtFile file;
+
+                if (File.Exists(path))
+                {
+                    file = LoadFile(path, out compression);
+                }
+                else
+                {
+                    // NbtFile 默认就带一个空名字的根 compound，不需要自己造
+                    file = new NbtFile();
+                    file.RootTag.Add(new NbtList("servers", NbtTagType.Compound));
+                }
+
+                var list = GetServerList(file);
+                if (list == null)
+                {
+                    list = new NbtList("servers", NbtTagType.Compound);
+                    file.RootTag.Add(list);
+                }
+
+                // ★ 关键：NbtList 里的元素必须是无名标签。
+                //   new NbtCompound("") 的名字是空字符串（不为 null），
+                //   fNbt 会当成"named tag"直接抛：
+                //   "Named tag given. A list may only contain unnamed tags."
+                var entry = new NbtCompound();
+                entry.Add(new NbtString("name", name ?? ""));
+                entry.Add(new NbtString("ip", ip ?? ""));
+                list.Add(entry);
+
+                try { File.Copy(path, path + ".bak", true); } catch { }
+
+                file.SaveToFile(path, compression);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                    "[Servers] 新增 servers.dat 条目失败: " + ex.Message);
+                return false;
+            }
+        }
+
         /// <summary>修改某一条的名称和地址。</summary>
         public static bool Update(string gameDir, int index, string name, string ip, out string error)
         {

@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -70,16 +70,21 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void InstallServer_Click(object sender, RoutedEventArgs e)
         {
-            var win = new ServerInstallWindow
-            {
-                Owner = Window.GetWindow(this)
-            };
+            if (ServerInstallPanel == null) return;
+            ServerInstallPanel.Visibility = Visibility.Visible;
+        }
 
-            if (win.ShowDialog() == true)
-            {
-                _scanner?.Stop();
-                _scanner?.Start();
-            }
+        private void ServerInstallPanel_BackRequested(object sender, EventArgs e)
+        {
+            if (ServerInstallPanel != null)
+                ServerInstallPanel.Visibility = Visibility.Collapsed;
+        }
+
+        private void ServerInstallPanel_InstallFinished(object sender, EventArgs e)
+        {
+            // 安装任务跑完后刷新服务端列表
+            _scanner?.Stop();
+            _scanner?.Start();
         }
 
         private ServerInfo GetServerFromButton(object sender)

@@ -1,0 +1,286 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="packages\Costura.Fody.4.1.0\build\Costura.Fody.props" Condition="Exists('packages\Costura.Fody.4.1.0\build\Costura.Fody.props')" />
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{CC4DE3D2-CB2C-457C-BB08-E381841646C5}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Jerry_Craft_Launcher.NET_Framework_4._5_WPF</RootNamespace>
+    <AssemblyName>Jerry_Craft_Launcher.NET_Framework_4._5_WPF</AssemblyName>
+    <TargetFrameworkVersion>v4.5</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <ProjectTypeGuids>{60dc8134-eba5-43b8-bcc9-bb4bc16c2548};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+    <WarningLevel>4</WarningLevel>
+    <Deterministic>true</Deterministic>
+    <NuGetPackageImportStamp>
+    </NuGetPackageImportStamp>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x86'">
+    <DebugSymbols>true</DebugSymbols>
+    <OutputPath>bin\x86\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <DebugType>full</DebugType>
+    <PlatformTarget>x86</PlatformTarget>
+    <LangVersion>7.3</LangVersion>
+    <ErrorReport>prompt</ErrorReport>
+    <Prefer32Bit>true</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x86'">
+    <OutputPath>bin\x86\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <Optimize>true</Optimize>
+    <DebugType>pdbonly</DebugType>
+    <PlatformTarget>x86</PlatformTarget>
+    <LangVersion>7.3</LangVersion>
+    <ErrorReport>prompt</ErrorReport>
+    <Prefer32Bit>false</Prefer32Bit>
+    <WarningLevel>0</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>Jerry.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Java\AppConfig.cs" />
+    <Compile Include="Java\Forms\ClientInstallWindow.xaml.cs">
+      <DependentUpon>ClientInstallWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Forms\View\DownloadGate.cs" />
+    <Compile Include="Java\Forms\View\ObservableObject.cs" />
+    <Compile Include="Java\Forms\View\SubTaskItem.cs" />
+    <Compile Include="Java\Forms\View\TaskCenter.cs" />
+    <Compile Include="Java\Forms\View\TaskGraph.cs" />
+    <Compile Include="Java\Forms\View\TaskGroup.cs" />
+    <Compile Include="Java\Forms\View\TaskText.cs" />
+    <Compile Include="Java\Forms\View\TaskProgressView.xaml.cs">
+      <DependentUpon>TaskProgressView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Forms\View\TaskState.cs" />
+    <Compile Include="Java\Forms\View\TaskView.xaml.cs">
+      <DependentUpon>TaskView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Install Java\JavaRegistryRegistrar.cs" />
+    <Compile Include="Java\Install Java\Program.cs" />
+    <Compile Include="Java\Install Minecraft\Fabric.cs" />
+    <Compile Include="Java\Install Minecraft\Forge.cs" />
+    <Compile Include="Java\Install Minecraft\InstallStages.cs" />
+    <Compile Include="Java\Install Minecraft\LabyMod.cs" />
+    <Compile Include="Java\Install Minecraft\LegacyFabric.cs" />
+    <Compile Include="Java\Install Minecraft\LiteLoader.cs" />
+    <Compile Include="Java\Install Minecraft\NeoForge.cs" />
+    <Compile Include="Java\Install Minecraft\OptiFine.cs" />
+    <Compile Include="Java\Install Minecraft\Program.cs" />
+    <Compile Include="Java\Install Minecraft\Quilt.cs" />
+    <Compile Include="Java\Install Minecraft\Vanilla.cs" />
+    <Compile Include="Java\JavaRuntimeHelper.cs" />
+    <Compile Include="Java\Launch Minecraft\Fabric.cs" />
+    <Compile Include="Java\Launch Minecraft\Forge.cs" />
+    <Compile Include="Java\Launch Minecraft\LabyMod.cs" />
+    <Compile Include="Java\Launch Minecraft\LiteLoader.cs" />
+    <Compile Include="Java\Launch Minecraft\LoaderLauncher.cs" />
+    <Compile Include="Java\Launch Minecraft\NeoForge.cs" />
+    <Compile Include="Java\Launch Minecraft\Program.cs" />
+    <Compile Include="Java\Launch Minecraft\Quilt.cs" />
+    <Compile Include="Java\Launch Minecraft\ServerLauncher.cs" />
+    <Compile Include="Java\Launch Minecraft\Vanilla.cs" />
+    <Compile Include="Java\Mod\ModTranslationService.cs" />
+    <Compile Include="Java\Roles\CreateRoleWindow.xaml.cs">
+      <DependentUpon>CreateRoleWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Roles\MicrosoftLoginWindow.xaml.cs">
+      <DependentUpon>MicrosoftLoginWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Roles\MinecraftAuthenticator.cs" />
+    <Compile Include="Java\Roles\MinecraftTokenHelper.cs" />
+    <Compile Include="Java\Roles\Role.cs" />
+    <Compile Include="Java\Roles\RoleManager.cs" />
+    <Compile Include="Languages\FontManager.cs" />
+    <Compile Include="Languages\LanguageManager.cs" />
+    <Compile Include="Java\LogWriter.cs" />
+    <Compile Include="Java\JsonHelper.cs" />
+    <Compile Include="Java\LocalVersionScanner.cs" />
+    <Compile Include="Java\MinecraftCore.cs" />
+    <Compile Include="Java\Mod\ModApiService.cs" />
+    <Compile Include="Java\Mod\ModInstallTargetWindow.xaml.cs">
+      <DependentUpon>ModInstallTargetWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Mod\ModrinthModels.cs" />
+    <Compile Include="Java\Mod\ModSearchView.xaml.cs">
+      <DependentUpon>ModSearchView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Mod\ModVersionsWindow.xaml.cs">
+      <DependentUpon>ModVersionsWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Mod\SmartDownloader.cs" />
+    <Compile Include="Java\NativeLibraryLoader.cs" />
+    <Compile Include="Java\SecureStorage.cs" />
+    <Compile Include="Java\Forms\SelectLoginTypeWindow.xaml.cs">
+      <DependentUpon>SelectLoginTypeWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Server\ServerInfo.cs" />
+    <Compile Include="Java\Server\ServerListStore.cs" />
+    <Compile Include="Java\Server\ServerInstallWindow.xaml.cs">
+      <DependentUpon>ServerInstallWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Server\ServerInstallView.xaml.cs">
+      <DependentUpon>ServerInstallView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Server\ServerProperties.cs" />
+    <Compile Include="Java\Server\ServerScanner.cs" />
+    <Compile Include="Java\Server\ServerSettingsWindow.xaml.cs">
+      <DependentUpon>ServerSettingsWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Server\ServerView.xaml.cs">
+      <DependentUpon>ServerView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\SettingsManager.cs" />
+    <Compile Include="Java\Forms\SettingsView.xaml.cs">
+      <DependentUpon>SettingsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Updates\UpdateService.cs" />
+    <Compile Include="Updates\UpdateWindow.xaml.cs">
+      <DependentUpon>UpdateWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\VersionManifestScanner.cs" />
+    <Compile Include="Java\VersionScanner.cs" />
+    <Compile Include="Java\VersionIconResolver.cs" />
+    <Compile Include="Java\VersionSourceHelper.cs" />
+    <Compile Include="Java\Mod\WebPHelper.cs" />
+    <Compile Include="Java\Mod\WebPWrapper.cs" />
+    <Compile Include="App.xaml.cs">
+      <DependentUpon>App.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Java\Forms\DownloadView.xaml.cs">
+      <DependentUpon>DownloadView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Forms\LaunchView.xaml.cs">
+      <DependentUpon>LaunchView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Forms\VersionSettingsView.xaml.cs">
+      <DependentUpon>VersionSettingsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Forms\Dialogs\EmbeddedDialog.xaml.cs">
+      <DependentUpon>EmbeddedDialog.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Forms\Dialogs\EmbeddedDialogHost.cs" />
+    <Compile Include="MainWindow.xaml.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Properties\AssemblyInfo.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Properties\Resources.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+    <Compile Include="Properties\Settings.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+    </Compile>
+    <EmbeddedResource Include="Properties\Resources.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+    <None Include="Java\Mod\mod-translations.json" />
+    <None Include="packages.config" />
+    <None Include="Properties\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
+    </None>
+    <None Include="Updates\latest.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="App.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Java\libwebp_x86.dll" />
+    <Content Include="README-zh.md" />
+    <Content Include="README.md" />
+  </ItemGroup>
+  <ItemGroup />
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Import Project="packages\Fody.6.0.0\build\Fody.targets" Condition="Exists('packages\Fody.6.0.0\build\Fody.targets')" />
+  <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <ErrorText>这台计算机上缺少此项目引用的 NuGet 程序包。使用“NuGet 程序包还原”可下载这些程序包。有关更多信息，请参见 http://go.microsoft.com/fwlink/?LinkID=322105。缺少的文件是 {0}。</ErrorText>
+    </PropertyGroup>
+    <Error Condition="!Exists('packages\Fody.6.0.0\build\Fody.targets')" Text="$([System.String]::Format('$(ErrorText)', 'packages\Fody.6.0.0\build\Fody.targets'))" />
+    <Error Condition="!Exists('packages\Costura.Fody.4.1.0\build\Costura.Fody.props')" Text="$([System.String]::Format('$(ErrorText)', 'packages\Costura.Fody.4.1.0\build\Costura.Fody.props'))" />
+  </Target>
+  <ItemGroup>
+    <ReferencePath Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\packages\Costura.Fody.4.1.0\lib\net40\Costura.dll" />
+    <ReferencePath Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\packages\fNbt.0.6.4\lib\net35-client\fNbt.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\Microsoft.CSharp.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\mscorlib.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\PresentationCore.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\PresentationFramework.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.Core.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.Data.DataSetExtensions.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.Data.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.Drawing.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.IO.Compression.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.IO.Compression.FileSystem.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.Net.Http.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.Security.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.Web.Extensions.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.Windows.Forms.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.Xaml.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.Xml.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\System.Xml.Linq.dll" />
+    <ReferencePath Include="C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.5\WindowsBase.dll" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Forms\ClientInstallWindow.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Forms\View\TaskProgressView.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Forms\View\TaskView.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Roles\CreateRoleWindow.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Roles\MicrosoftLoginWindow.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Forms\DownloadView.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Forms\LaunchView.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Forms\VersionSettingsView.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Forms\Dialogs\EmbeddedDialog.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\MainWindow.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Mod\ModInstallTargetWindow.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Mod\ModSearchView.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Mod\ModVersionsWindow.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Forms\SelectLoginTypeWindow.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Server\ServerInstallWindow.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Server\ServerInstallView.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Server\ServerSettingsWindow.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Server\ServerView.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Java\Forms\SettingsView.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Updates\UpdateWindow.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\App.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\Jerry_Craft_Launcher.NET_Framework_4._5_WPF_Content.g.cs" />
+    <Compile Include="D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\新项目源代码（正在维护）\obj\Debug\GeneratedInternalTypeHelper.g.cs" />
+  </ItemGroup>
+</Project>

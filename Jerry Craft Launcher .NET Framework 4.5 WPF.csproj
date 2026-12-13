@@ -163,6 +163,7 @@
     <Compile Include="Java\Mod\ModVersionsWindow.xaml.cs">
       <DependentUpon>ModVersionsWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Java\Mod\SmartDownloader.cs" />
     <Compile Include="Java\NativeLibraryLoader.cs" />
     <Compile Include="Java\SecureStorage.cs" />
     <Compile Include="Java\Forms\SelectLoginTypeWindow.xaml.cs">
@@ -172,6 +173,9 @@
     <Compile Include="Java\Server\ServerListStore.cs" />
     <Compile Include="Java\Server\ServerInstallWindow.xaml.cs">
       <DependentUpon>ServerInstallWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Server\ServerInstallView.xaml.cs">
+      <DependentUpon>ServerInstallView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Java\Server\ServerProperties.cs" />
     <Compile Include="Java\Server\ServerScanner.cs" />
@@ -317,6 +321,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Java\Server\ServerInstallWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Java\Server\ServerInstallView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

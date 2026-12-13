@@ -78,11 +78,79 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var mod = fe != null ? fe.DataContext as ModrinthMod : null;
             if (mod == null || string.IsNullOrEmpty(mod.Id)) return;
 
-            var win = new ModVersionsWindow(mod.Id, _currentType, mod.Title, mod.IconUrl)
+            if (VersionsHost == null) return;
+
+            _modStack.Clear();
+            _modStack.Add(new ModPageState
             {
-                Owner = Window.GetWindow(this)
-            };
-            win.ShowDialog();
+                ModId = mod.Id,
+                Title = mod.Title,
+                IconUrl = mod.IconUrl,
+                Description = mod.DisplayDescription,
+                Type = _currentType,
+            });
+            ShowModPage(_modStack[_modStack.Count - 1]);
+        }
+
+        private void ShowModPage(ModPageState state)
+        {
+            if (VersionsHost == null || state == null) return;
+
+            // 嵌在主窗口里：清掉当前页，挂上新的版本/详情页
+            VersionsHost.Children.Clear();
+            var view = new ModVersionsWindow(state.ModId, state.Type, state.Title,
+                state.IconUrl, state.Description);
+            view.BackRequested += ModVersions_BackRequested;
+            view.OpenModRequested += ModVersions_OpenModRequested;
+            VersionsHost.Children.Add(view);
+            VersionsHost.Visibility = Visibility.Visible;
+        }
+
+        private void ModVersions_OpenModRequested(object sender, ModVersionsWindow.OpenModEventArgs e)
+        {
+            if (e == null || string.IsNullOrEmpty(e.ModId)) return;
+
+            _modStack.Add(new ModPageState
+            {
+                ModId = e.ModId,
+                Title = e.Title,
+                IconUrl = e.IconUrl,
+                Description = e.Description,
+                Type = e.Type,
+            });
+            ShowModPage(_modStack[_modStack.Count - 1]);
+        }
+
+        private void ModVersions_BackRequested(object sender, EventArgs e)
+        {
+            // 返回上一级：还停在前置页面就退回去，否则收起整个面板
+            if (_modStack.Count > 1)
+            {
+                _modStack.RemoveAt(_modStack.Count - 1);
+                ShowModPage(_modStack[_modStack.Count - 1]);
+                return;
+            }
+
+            _modStack.Clear();
+            CloseVersionsPanel();
+        }
+
+        private class ModPageState
+        {
+            public string ModId;
+            public string Title;
+            public string IconUrl;
+            public string Description;
+            public ModProjectType Type;
+        }
+
+        private readonly List<ModPageState> _modStack = new List<ModPageState>();
+
+        private void CloseVersionsPanel()
+        {
+            if (VersionsHost == null) return;
+            VersionsHost.Children.Clear();
+            VersionsHost.Visibility = Visibility.Collapsed;
         }
 
         private async Task SearchAsync()
