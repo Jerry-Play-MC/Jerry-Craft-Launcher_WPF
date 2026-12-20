@@ -75,6 +75,10 @@
     <Reference Include="System.Security" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Windows.Forms" />
+    <Reference Include="NVorbis">
+      <HintPath>packages\NVorbis.0.8.6\lib\net35\NVorbis.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="System.Xml" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Core" />
@@ -164,6 +168,10 @@
       <DependentUpon>ModVersionsWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Java\Mod\SmartDownloader.cs" />
+    <Compile Include="Java\UiTransition.cs" />
+    <Compile Include="Java\GameFileCleaner.cs" />
+    <Compile Include="Java\LoaderTempDirectory.cs" />
+    <Compile Include="Java\GameAssetCompressor.cs" />
     <Compile Include="Java\NativeLibraryLoader.cs" />
     <Compile Include="Java\SecureStorage.cs" />
     <Compile Include="Java\Forms\SelectLoginTypeWindow.xaml.cs">
@@ -189,6 +197,12 @@
     <Compile Include="Java\Forms\SettingsView.xaml.cs">
       <DependentUpon>SettingsView.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Java\Forms\ToolboxView.xaml.cs">
+      <DependentUpon>ToolboxView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\OGGToMP3.cs" />
+    <Compile Include="Java\OfficialLauncherTools.cs" />
+    <Compile Include="Java\LaunchErrorAnalyzer.cs" />
     <Compile Include="Updates\UpdateService.cs" />
     <Compile Include="Updates\UpdateFlow.cs" />
     <Compile Include="Updates\UpdateWindow.xaml.cs">
@@ -341,6 +355,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Java\Forms\ToolboxView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Updates\UpdateWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -377,6 +395,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Java\libwebp_x86.dll" />
+    <EmbeddedResource Include="Java\libmp3lame.32.dll" />
     <Resource Include="Jerry.ico" />
     <Content Include="README-zh.md" />
     <Content Include="README.md" />

@@ -673,6 +673,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             DependenciesLoadingPanel.Visibility = Visibility.Visible;
 
             VersionDetailPanel.Visibility = Visibility.Visible;
+            UiTransition.Play(VersionDetailPanel);
 
             _ = LoadDetailDependenciesAsync(_detailVersion, link.Row);
         }
@@ -939,7 +940,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 return;
             }
 
-            string stage = Path.Combine(Path.GetTempPath(),
+            string stage = Path.Combine(App.tempPath,
                 "JCL_ModStage_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(stage);
 
@@ -973,11 +974,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     string dest = Path.Combine(stage, plan.FileName);
 
                     bool ok = await DownloadWithProgressAsync(
-                        ModApiService.GetMirrorUrl(plan.Url), dest, plan.VersionNumber, progress);
+                        ModApiService.GetMirrorUrl(plan.Url), dest, plan.VersionNumber, progress, plan.Sha1);
 
                     if (!ok)
                         ok = await DownloadWithProgressAsync(
-                            plan.Url, dest, plan.VersionNumber, progress);
+                            plan.Url, dest, plan.VersionNumber, progress, plan.Sha1);
 
                     if (ok)
                     {
@@ -1079,6 +1080,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 Url = version.Files[0].Url,
                 FileName = fileName,
                 VersionNumber = version.VersionNumber,
+                Sha1 = version.Files[0].Sha1,
             });
         }
 
@@ -1221,6 +1223,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         FileName = selfName,
                         SavePath = selfPath,
                         VersionNumber = selfVersion.VersionNumber,
+                        Sha1 = selfVersion.Files[0].Sha1,
                     });
                 }
             }
@@ -1253,6 +1256,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     FileName = fileName,
                     SavePath = savePath,
                     VersionNumber = version.VersionNumber,
+                    Sha1 = version.Files[0].Sha1,
                 });
             }
 
@@ -1289,10 +1293,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         group.UpdateStage(stage, frac, (int)(frac * 100) + "%");
 
                     bool ok = await DownloadWithProgressAsync(
-                        ModApiService.GetMirrorUrl(plan.Url), plan.SavePath, plan.VersionNumber, progress);
+                        ModApiService.GetMirrorUrl(plan.Url), plan.SavePath, plan.VersionNumber, progress, plan.Sha1);
                     if (!ok)
                         ok = await DownloadWithProgressAsync(
-                            plan.Url, plan.SavePath, plan.VersionNumber, progress);
+                            plan.Url, plan.SavePath, plan.VersionNumber, progress, plan.Sha1);
 
                     if (ok)
                     {
@@ -1377,6 +1381,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             public string FileName;
             public string SavePath;
             public string VersionNumber;
+            public string Sha1;
         }
 
         private static string DisplayLoader(string loader)
@@ -1610,11 +1615,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 Action<double> progress = frac =>
                     group.UpdateStage(stage, frac, (int)(frac * 100) + "%");
 
+                string expectedSha1 = version.Files != null && version.Files.Count > 0
+                    ? version.Files[0].Sha1 : null;
+
                 bool ok = await DownloadWithProgressAsync(
-                    ModApiService.GetMirrorUrl(url), savePath, version.VersionNumber, progress);
+                    ModApiService.GetMirrorUrl(url), savePath, version.VersionNumber, progress, expectedSha1);
 
                 if (!ok)
-                    ok = await DownloadWithProgressAsync(url, savePath, version.VersionNumber, progress);
+                    ok = await DownloadWithProgressAsync(url, savePath, version.VersionNumber, progress, expectedSha1);
 
                 if (!ok)
                     throw new Exception(LanguageManager.Get("ModVersions.AllSourcesFailed"));
@@ -1648,7 +1656,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 return;
             }
 
-            string cacheDir = Path.Combine(App.settingPath, "ModPack");
+            string cacheDir = Path.Combine(App.cachePath, "ModPack");
             if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
             string cachedFilePath = Path.Combine(cacheDir, fileName);
 
@@ -1704,11 +1712,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         group.UpdateStage(stage, frac, (int)(frac * 100) + "%");
 
                     string mirror = ModApiService.GetMirrorUrl(downloadUrl);
+                    string packSha1 = version.Files != null && version.Files.Count > 0
+                        ? version.Files[0].Sha1 : null;
+
                     ok = await DownloadFileMultithreadedAsync(
-                        mirror, savePath, version.VersionNumber, onProgress: progress);
+                        mirror, savePath, version.VersionNumber, onProgress: progress, expectedSha1: packSha1);
                     if (!ok && !string.Equals(mirror, downloadUrl, StringComparison.OrdinalIgnoreCase))
                         ok = await DownloadFileMultithreadedAsync(
-                            downloadUrl, savePath, version.VersionNumber, onProgress: progress);
+                            downloadUrl, savePath, version.VersionNumber, onProgress: progress, expectedSha1: packSha1);
 
                     if (!ok)
                         throw new Exception(LanguageManager.Get("ModVersions.PackDownloadFailed"));
@@ -1760,9 +1771,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// 单文件下载：交给 SmartDownloader（多线程分段 + 慢速中断 + 重试）。
         /// </summary>
         private async Task<bool> DownloadWithProgressAsync(string url, string savePath, string versionNumber,
-            Action<double> onProgress = null)
+            Action<double> onProgress = null, string expectedSha1 = null)
         {
-            bool ok = await SmartDownloader.DownloadAsync(url, savePath, onProgress);
+            bool ok = await SmartDownloader.DownloadAsync(url, savePath, onProgress, default(CancellationToken), null, expectedSha1);
             if (!ok)
             {
                 App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
@@ -1775,9 +1786,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// 大文件（整合包等）下载：同样交给 SmartDownloader 处理分段与重试。
         /// </summary>
         private async Task<bool> DownloadFileMultithreadedAsync(string url, string savePath, string versionNumber,
-            int threadCount = 4, Action<double> onProgress = null)
+            int threadCount = 4, Action<double> onProgress = null, string expectedSha1 = null)
         {
-            return await SmartDownloader.DownloadAsync(url, savePath, onProgress);
+            return await SmartDownloader.DownloadAsync(url, savePath, onProgress, default(CancellationToken), null, expectedSha1);
         }
 
         /// <summary>
@@ -2010,7 +2021,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 try
                 {
-                    string extractTemp = Path.Combine(Path.GetTempPath(), "modpack_extract_" + Guid.NewGuid().ToString("N"));
+                    string extractTemp = Path.Combine(App.tempPath, "modpack_extract_" + Guid.NewGuid().ToString("N"));
                     Directory.CreateDirectory(extractTemp);
 
                     string overridesDir = Path.Combine(extractTemp, "overrides");

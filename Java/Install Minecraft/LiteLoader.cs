@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -706,7 +706,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                     try
                     {
-                        SingleDownload(url, tmpPath, task.ShowProgress);
+                        // 加载器库/安装器优先走 SmartDownloader（分段并行 + 重试），失败再回退旧单流
+                        if (!SmartDownloader.DownloadSync(url, tmpPath, null, default(CancellationToken),
+                                tempNamePrefix: "liteloader"))
+                            SingleDownload(url, tmpPath, task.ShowProgress);
 
                         // ★ jar 校验（在 .tmp 上做，失败删 .tmp 换源/重试）
                         if (isJarFile)

@@ -88,9 +88,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string installerPath = DownloadInstaller(forgeVersion, group, stages?.ForgeInstaller, ct);
             group?.CompleteStage(stages?.ForgeInstaller);
 
-            string tempDir = Path.Combine(Path.GetTempPath(),
-                $"forge_unpack_{forgeVersion.Replace('.', '_')}_{Guid.NewGuid():N}");
-            Directory.CreateDirectory(tempDir);
+            string tempDir = CreateLoaderTempDir("forge");
 
             try
             {
@@ -234,9 +232,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string installerPath = DownloadInstaller(forgeVersion, null, null, ct);
 
-            string tempDir = Path.Combine(Path.GetTempPath(),
-                $"forge_unpack_{forgeVersion.Replace('.', '_')}_{Guid.NewGuid():N}");
-            Directory.CreateDirectory(tempDir);
+            string tempDir = CreateLoaderTempDir("forge");
 
             try
             {
@@ -451,7 +447,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             ct.ThrowIfCancellationRequested();
 
             string launcherDir = AppDomain.CurrentDomain.BaseDirectory;
-            string cacheDir = Path.Combine(launcherDir, "Launcher Setting", "Mode Loader Installer");
+            string cacheDir = Path.Combine(App.cachePath, "Mode Loader Installer");
             if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
 
             string fileName = $"forge-{forgeVersion}-installer.jar";
@@ -521,7 +517,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             try
             {
                 bool smartOk = SmartDownloader.DownloadSync(url, dest,
-                    frac => group?.UpdateStage(stage, frac, (int)(frac * 100) + "%"), ct);
+                    frac => group?.UpdateStage(stage, frac, (int)(frac * 100) + "%"), ct,
+                    tempNamePrefix: "forge");
 
                 if (smartOk)
                 {
@@ -566,11 +563,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             object progressLock = new object();
             long totalReceived = 0;
             long displayedReceived = 0;
+            string fileName = Path.GetFileName(dest);
+            int reporterStop = 0;
 
             var sw = Stopwatch.StartNew();
             var reporter = new Thread(() =>
             {
-                while (true)
+                while (Volatile.Read(ref reporterStop) == 0)
                 {
                     if (ct.WaitHandle.WaitOne(500))
                         return;   // 取消时直接退出 reporter
@@ -597,7 +596,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     int pct = (int)(snapshot * 100 / totalSize);
                     lock (_consoleLock)
                     {
-                        Console.Write($"\r[下载中] forge-installer.jar - {pct}% " +
+                        Console.Write($"\r[下载中] {fileName} - {pct}% " +
                                       $"({FormatSize(snapshot)}/{FormatSize(totalSize)}, " +
                                       $"{FormatSize((long)speed)}/s)   ");
                         try { Console.Out.Flush(); } catch { }
@@ -625,7 +624,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 progress, progressLock, ref totalReceived, ref displayedReceived, ct);
                             return;
                         }
-                        catch (OperationCanceledException) { throw; }
+                        catch (OperationCanceledException) { return; }
                         catch (Exception ex)
                         {
                             lastEx = ex;
@@ -653,6 +652,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             foreach (var t in threads) t.Join();
+            // 先停掉进度 reporter，再进入单线程回退；否则分段失败后它还会一直打印旧进度
+            Volatile.Write(ref reporterStop, 1);
             reporter.Join(2000);
 
             ct.ThrowIfCancellationRequested();
@@ -753,6 +754,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 解压安装器 =====================
+        /// <summary>
+        /// 创建加载器解压用的临时目录：{loader}yymmddhhmmss（年份取后两位）。
+        /// 同一秒内重复创建时追加 _1、_2… 避免两个安装任务共用同一个目录。
+        /// </summary>
+        private static string CreateLoaderTempDir(string loader)
+        {
+            return LoaderTempDirectory.Create(loader);
+        }
+
         private static void ExtractInstaller(string installerPath, string destDir)
         {
             try
@@ -764,17 +774,21 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         if (string.IsNullOrEmpty(entry.Name)) continue;
 
-                        string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
+                        string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar).TrimStart('\\');
                         string target = Path.Combine(destDir, relative);
-
-                        string targetDir = Path.GetDirectoryName(target);
-                        if (!string.IsNullOrEmpty(targetDir) && !Directory.Exists(targetDir))
-                            Directory.CreateDirectory(targetDir);
 
                         try
                         {
+                            string targetDir = Path.GetDirectoryName(target);
+                            if (!string.IsNullOrEmpty(targetDir))
+                            {
+                                string dirLong = ToLongPathIfNeeded(targetDir);
+                                if (!Directory.Exists(dirLong)) Directory.CreateDirectory(dirLong);
+                            }
+
                             using (var entryStream = entry.Open())
-                            using (var outStream = File.Create(target))
+                            using (var outStream = new FileStream(ToLongPathIfNeeded(target),
+                                FileMode.Create, FileAccess.Write, FileShare.None))
                             {
                                 entryStream.CopyTo(outStream);
                             }
@@ -783,7 +797,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         {
                             // 单个 entry 失败不立即 throw（有些 installer 里有无关的文档/资源），
                             // 由调用方后续验证 install_profile.json 是否完整
-                            LogEx($"[Forge] 解压条目失败: {entry.FullName} -> {target}", ex);
+                            LogEx($"[Forge] 解压条目失败: {entry.FullName} -> {target}", ex, LogLevel.Warn);
                         }
                     }
                 }
@@ -793,6 +807,24 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 throw new Exception($"解压安装器失败: {installerPath} -> {destDir}", ex);
             }
+        }
+
+        /// <summary>
+        /// 安装器内有些条目路径很长（例如 gson 的类文件），临时目录又位于启动器目录下时会超过
+        /// MAX_PATH（260）。超过阈值时加 \\?\ 长路径前缀，避免解压时报 PathTooLongException。
+        /// </summary>
+        private static string ToLongPathIfNeeded(string path)
+        {
+            try
+            {
+                string full = Path.GetFullPath(path);
+                if (full.StartsWith(@"\\?\", StringComparison.Ordinal)) return full;
+                if (full.Length < 240) return full;
+                if (full.StartsWith(@"\\", StringComparison.Ordinal))
+                    return @"\\?\UNC\" + full.Substring(2);
+                return @"\\?\" + full;
+            }
+            catch { return path; }
         }
 
         // ===================== 复制目录 =====================
@@ -1638,7 +1670,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             if (stage != null)
                                 group?.UpdateStage(stage, (double)n / total, $"{n}/{total}");
                         }
-                        catch (OperationCanceledException) { throw; }
+                        catch (OperationCanceledException) { return; }
                         catch (Exception ex)
                         {
                             lock (statLock)
@@ -1736,7 +1768,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     try
                     {
-                        SingleDownloadWithProgress(u, tmpPath, showProgress, ct);
+                        // 加载器库也走统一的 SmartDownloader：大文件自动分段并行，失败再回退旧单流
+                        if (!SmartDownloader.DownloadSync(u, tmpPath, null, ct, tempNamePrefix: "forge"))
+                            SingleDownloadWithProgress(u, tmpPath, showProgress, ct);
 
                         if (isJar)
                         {

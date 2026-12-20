@@ -242,14 +242,17 @@
     <s:String x:Key="Server.DeleteConfirm">确定要删除服务器【{0}】吗？\n\n此操作会删除整个文件夹：\n{1}\n  您的存档将会消失！\n\n删除后无法恢复！</s:String>
     <s:String x:Key="Server.DeleteFailed">删除失败：{0}</s:String>
     <s:String x:Key="Server.StartFailed">启动服务器失败：{0}</s:String>
-    <s:String x:Key="Server.EulaPrompt">服务器【{0}】需要你先同意 Minecraft EULA 才能启动。\n\nEULA 官方地址：\nhttps://aka.ms/MinecraftEULA\n\n点击「是」表示你已阅读并同意 EULA，\n启动器会自动把 eula.txt 中的 eula 改为 true。</s:String>
+    <s:String x:Key="Server.EulaPrompt">服务器【{0}】需要你先同意 Minecraft EULA 才能启动。\n\nEULA 官方地址：\nhttps://aka.ms/MinecraftEULA\n\n同意后启动器会自动把 eula.txt 中的 eula 改为 true。</s:String>
+    <s:String x:Key="Server.EulaAcceptButton">同意并启动</s:String>
 
     <s:String x:Key="Role.Invalid">角色名不符合要求：\n· 长度必须在 4-16 个字符之间\n· 不能包含中文字符或空格</s:String>
     <s:String x:Key="Role.CreateFailed">创建失败：{0}</s:String>
     <s:String x:Key="Role.NeedFirst">还没有角色，启动游戏前必须先创建角色。\n确定要跳过吗？</s:String>
 
     <s:String x:Key="MSLogin.LoginFailed">登录失败：\n{0}</s:String>
-    <s:String x:Key="MSLogin.CacheDetected">检测到已缓存的 Microsoft 账号凭证。\n\n是否尝试使用缓存直接登录（无需打开浏览器）？\n\n· 是 → 尝试用缓存登录\n· 否 → 重新进行设备码登录</s:String>
+    <s:String x:Key="MSLogin.CacheDetected">检测到已缓存的 Microsoft 账号凭证。\n\n是否尝试使用缓存直接登录（无需打开浏览器）？</s:String>
+    <s:String x:Key="MSLogin.CacheUseButton">使用缓存登录</s:String>
+    <s:String x:Key="MSLogin.CacheSkipButton">不使用缓存</s:String>
     <s:String x:Key="MSLogin.CacheSuccess">已成功缓存您的 Microsoft 账户凭证。\n\n待 Mojang 服务审核通过后，再次打开本窗口选择「使用缓存登录」即可，无需再次打开浏览器。</s:String>
     <s:String x:Key="MSLogin.LoginSuccess">登录成功！\n\n账号已保存。</s:String>
 
@@ -260,6 +263,8 @@
     <s:String x:Key="Launch.NoRoleConfirm">尚未创建角色。是否现在创建？</s:String>
     <s:String x:Key="Launch.FailedWithCode">启动失败，退出码：{0}</s:String>
     <s:String x:Key="Launch.Error">启动出错：{0}</s:String>
+    <s:String x:Key="Launch.ErrorAnalysis.Button">报错分析</s:String>
+    <s:String x:Key="Launch.ErrorAnalysis.Title">启动失败分析</s:String>
     <s:String x:Key="Launch.RefreshingToken">正在刷新登录令牌…</s:String>
     <s:String x:Key="Launch.RefreshFailed">令牌刷新失败，请重新登录一次正版账号。</s:String>
     <s:String x:Key="Launch.RefreshRoles">刷新账号列表</s:String>
@@ -346,7 +351,7 @@
 
     <s:String x:Key="Role.EmptyUsername">用户名不能为空</s:String>
 
-    <s:String x:Key="Auth.ChildAccount">儿童账户需家长授权。</s:String>
+    <s:String x:Key="Auth.ChildAccount">此账号为未成年账号，且尚未加入 Microsoft 家庭组。请使用家长账号加入家庭组并授予联机权限后重试。</s:String>
     <s:String x:Key="Auth.RegionUnsupported">该地区不被支持。</s:String>
     <s:String x:Key="Auth.XstsError">XSTS错误：{0}</s:String>
     <s:String x:Key="Auth.Timeout">用户登录超时。</s:String>
@@ -355,6 +360,22 @@
     <s:String x:Key="Auth.RefreshFailed">刷新失败：{0} - {1}</s:String>
     <s:String x:Key="Auth.CacheCorrupted">缓存文件无法解密或已损坏，请重新登录。</s:String>
     <s:String x:Key="Auth.CacheMissing">缓存文件不存在</s:String>
+    <s:String x:Key="Auth.NotOwned">该 Microsoft 账户尚未购买 Minecraft: Java 版，或 Xbox 档案中没有 Java 版游戏许可。请确认登录的是已购买游戏的账号。</s:String>
+    <s:String x:Key="Auth.NotOwnedCacheSaved">登录令牌已暂存。如果刚购买游戏或档案尚未生成，请先使用官方启动器登录并启动一次，稍后再回来重试缓存登录。</s:String>
+    <s:String x:Key="Auth.PasswordChanged">Microsoft 登录凭据已失效：账户密码可能已更改，或登录令牌已过期、被撤销。请重新登录该 Microsoft 账户。</s:String>
+    <s:String x:Key="Auth.RateLimited">Microsoft 或 Minecraft 暂时限制了登录请求（尝试次数过多），请等待一段时间后再试。</s:String>
+    <s:String x:Key="Auth.ServiceUnavailable">Microsoft 或 Minecraft 的登录服务暂时不可用，请稍后重试。</s:String>
+    <s:String x:Key="Auth.NetworkFailed">无法连接 Microsoft、Xbox 或 Minecraft 登录服务。请检查网络连接、DNS、代理、VPN、防火墙或 hosts 设置。</s:String>
+    <s:String x:Key="Auth.ProfileForbidden">获取 Minecraft 档案被拒绝，登录令牌可能已失效或没有权限，请重新登录该账户。</s:String>
+    <s:String x:Key="Auth.XboxNoProfileOrNotOwned">该账户尚未创建 Xbox 档案，或未购买 Minecraft: Java 版。请确认此账号已经购买游戏并完成 Xbox 档案设置。</s:String>
+    <s:String x:Key="Auth.AgeVerification">根据英国法规，此账号需要完成年龄验证后才能登录。请前往 Minecraft 登录页面按提示完成验证。</s:String>
+    <s:String x:Key="Auth.TermsNotAccepted">此账号尚未接受 Xbox 服务条款。请登录 Xbox 接受相关条款后重试。</s:String>
+    <s:String x:Key="Auth.AdultVerify">根据韩国法规，此账号需要完成成年人身份验证后才能登录。请登录 Xbox 完成验证。</s:String>
+    <s:String x:Key="Auth.AccountSuspended">此 Xbox 账号因违反社区准则而被暂停。请查看 Xbox 支持页面的处罚详情或提交申诉。</s:String>
+    <s:String x:Key="Auth.OnlineRestricted">此账号受到限制，没有进行在线游戏的权限。请让家长在 Microsoft Family 中更新权限后重试。</s:String>
+    <s:String x:Key="Auth.ProfileNotOwned">该账户尚未购买 Minecraft，或 Minecraft Java 版档案尚未创建。</s:String>
+    <s:String x:Key="Auth.LoginDeclined">你已取消 Microsoft 登录授权。</s:String>
+    <s:String x:Key="Auth.CodeExpired">登录代码已过期，请重新点击登录获取新的代码。</s:String>
 
     <s:String x:Key="Api.TooManyRequests">请求过于频繁，请稍后再试。</s:String>
     <s:String x:Key="Api.BadRequest">请求参数错误，请检查搜索条件。</s:String>
@@ -389,7 +410,9 @@
     <s:String x:Key="Settings.Java.RegisterTitle">写入注册表</s:String>
     <s:String x:Key="Settings.Java.RegisterSuccess">已写入 HKLM 注册表：\n{0}\n\n其他启动器现在应该能自动发现该 Java。</s:String>
     <s:String x:Key="Settings.Java.RegisterSuccessUser">已写入 HKCU 注册表：\n{0}\n\n当前用户下的启动器能发现该 Java（部分启动器只扫 HKLM，可能仍不可见）。</s:String>
-    <s:String x:Key="Settings.Java.RegisterNeedAdmin">当前实例不是以管理员权限运行，写入注册表需要管理员权限。\n\n【是】申请管理员权限（写入 HKLM）\n【否】写入用户注册表（HKCU，免管理员）\n【取消】放弃写入操作</s:String>
+    <s:String x:Key="Settings.Java.RegisterNeedAdmin">当前实例不是以管理员权限运行，写入注册表需要管理员权限。\n\n请选择要写入的注册表位置：</s:String>
+    <s:String x:Key="Settings.Java.RegisterElevatedButton">申请管理员权限（写入 HKLM）</s:String>
+    <s:String x:Key="Settings.Java.RegisterUserButton">写入当前用户注册表（HKCU）</s:String>
     <s:String x:Key="Settings.Java.RegisterFailed">写入注册表失败：\n{0}</s:String>
 
     <s:String x:Key="Settings.Java.RuntimeTitle">内置 Java 运行时</s:String>
@@ -515,5 +538,127 @@
     <s:String x:Key="Task.Stage.ServerLoader">安装服务端加载器</s:String>
 
     <s:String x:Key="ClientInstall.AlreadyInstalling">「{0}」正在安装中，请等当前任务完成后再试</s:String>
+
+    <s:String x:Key="Settings.TempClean.Title">临时文件清理间隔</s:String>
+    <s:String x:Key="Settings.TempClean.Desc">每隔多少分钟清理一次启动器临时目录（默认 10 分钟；输入 -1 表示永不清理）</s:String>
+    <s:String x:Key="Settings.TempClean.Unit">分钟</s:String>
+
+    <s:String x:Key="Settings.Storage">存储</s:String>
+    <s:String x:Key="Settings.Storage.Title">存储空间</s:String>
+    <s:String x:Key="Settings.Storage.DiskFree">硬盘剩余空间</s:String>
+    <s:String x:Key="Settings.Storage.Calculating">正在计算…</s:String>
+    <s:String x:Key="Settings.Storage.Minecraft">Minecraft 游戏</s:String>
+    <s:String x:Key="Settings.Storage.Natives">启动器运行库</s:String>
+    <s:String x:Key="Settings.Storage.Logs">启动器日志</s:String>
+    <s:String x:Key="Settings.Storage.Java">Java 运行时环境</s:String>
+    <s:String x:Key="Settings.Storage.Cache">启动器缓存</s:String>
+    <s:String x:Key="Settings.Storage.Roles">角色与账户凭据</s:String>
+    <s:String x:Key="Settings.Storage.Temp">临时文件</s:String>
+    <s:String x:Key="Settings.Storage.Used">以上合计：{0}</s:String>
+    <s:String x:Key="Settings.Storage.CleanTitle">清理</s:String>
+    <s:String x:Key="Settings.Storage.CleanDesc">清空文件夹内容并保留文件夹本身；正在被占用的文件会自动跳过。</s:String>
+    <s:String x:Key="Settings.Storage.ClearLogs">清除日志</s:String>
+    <s:String x:Key="Settings.Storage.ClearCache">清除缓存</s:String>
+    <s:String x:Key="Settings.Storage.ClearTemp">清理临时文件</s:String>
+    <s:String x:Key="Settings.Storage.ClearedTitle">清理完成</s:String>
+    <s:String x:Key="Settings.Storage.Cleared">已删除文件总大小：{0}</s:String>
+    <s:String x:Key="Settings.Java.Uninstall">卸载</s:String>
+    <s:String x:Key="Settings.Java.UninstallTitle">卸载 Java 运行时</s:String>
+    <s:String x:Key="Settings.Java.UninstallConfirm">确定要卸载 {0} 吗？只会删除启动器 Java 目录中的该运行时，不影响自行导入的 Java。</s:String>
+
+    <s:String x:Key="Settings.Game.JvmArgs">游戏附加 JVM 参数</s:String>
+    <s:String x:Key="Settings.Game.JvmArgsDesc">启动游戏时附加到 Java 命令行的参数，用空格分隔。例如：-XX:+UseG1GC -XX:MaxGCPauseMillis=50</s:String>
+    <s:String x:Key="Settings.Game.Priority">游戏进程优先级</s:String>
+    <s:String x:Key="Settings.Game.PriorityDesc">设置游戏 Java 进程的 CPU 调度优先级，默认「正常」。设置失败时会自动忽略。</s:String>
+    <s:String x:Key="Settings.Game.Priority.Low">低</s:String>
+    <s:String x:Key="Settings.Game.Priority.BelowNormal">低于正常</s:String>
+    <s:String x:Key="Settings.Game.Priority.Normal">正常</s:String>
+    <s:String x:Key="Settings.Game.Priority.AboveNormal">高于正常</s:String>
+    <s:String x:Key="Settings.Game.Priority.High">高</s:String>
+    <s:String x:Key="Settings.Game.AutoLanguage">自动设置游戏语言</s:String>
+    <s:String x:Key="Settings.Game.AutoLanguageDesc">启动时若游戏目录（版本隔离时为实例目录）下没有 options.txt，则创建它并写入 lang:&lt;启动器当前语言&gt;；已有 options.txt 不会修改。</s:String>
+    <s:String x:Key="Settings.Game.WindowSize">游戏窗口大小</s:String>
+    <s:String x:Key="Settings.Game.WindowSizeDesc">启动游戏时的初始窗口宽度 × 高度（像素）。</s:String>
+    <s:String x:Key="Settings.Game.WindowWidth">宽</s:String>
+    <s:String x:Key="Settings.Game.WindowHeight">高</s:String>
+    <s:String x:Key="Settings.Storage.CompressTitle">压缩游戏</s:String>
+    <s:String x:Key="Settings.Storage.CompressDesc">按文件名去重各实例的 asset 资源：同名文件只保留体积最小的那份，把其它 assetIndex 中的 hash/size 改为最小份，并重算 assetIndex 与版本 JSON 的哈希。开启时立即优化一次；关闭时会重新联网获取各实例的版本 JSON 与 assetIndex 并补全缺失资源。</s:String>
+    <s:String x:Key="Settings.Storage.CompressRunning">正在压缩游戏资源…</s:String>
+    <s:String x:Key="Settings.Storage.CompressDone">压缩完成：重新指向 {0} 个资源条目，更新 {1} 个资源索引、{2} 个版本 JSON。</s:String>
+    <s:String x:Key="Settings.Storage.CompressFailed">压缩游戏失败：</s:String>
+    <s:String x:Key="Settings.Storage.RestoreConfirmTitle">关闭压缩游戏</s:String>
+    <s:String x:Key="Settings.Storage.RestoreConfirm">关闭后会联网重新获取现有实例的版本 JSON 和 assetIndex，并补全缺失的 asset 文件。确定关闭吗？</s:String>
+    <s:String x:Key="Settings.Storage.RestoreRunning">正在恢复官方资源索引并补全文件…</s:String>
+    <s:String x:Key="Settings.Storage.RestoreDoneTitle">恢复完成</s:String>
+    <s:String x:Key="Settings.Storage.RestoreDone">恢复完成：检查 {0} 个实例，补全 {1} 个资源文件，失败 {2} 个。</s:String>
+    <s:String x:Key="Settings.Storage.RestoreFailed">恢复游戏文件失败：</s:String>
+    <s:String x:Key="Settings.Storage.ClearGameFiles">清理游戏文件</s:String>
+    <s:String x:Key="Settings.Storage.ClearGameFilesDesc">读取所有版本的 JSON，删除 libraries 与 assets 中未被任何实例引用的文件；被占用的文件会跳过。</s:String>
+    <s:String x:Key="Settings.Storage.ClearGameFilesTitle">清理游戏文件</s:String>
+    <s:String x:Key="Settings.Storage.ClearGameConfirm">将读取所有实例的版本 JSON，然后删除 .minecraft\libraries 和 .minecraft\assets 中没有被任何实例引用的文件。\n\n被占用的文件会跳过；此操作不可撤销，确定继续吗？</s:String>
+    <s:String x:Key="Settings.Storage.GameFilesCleared">已删除 {0} 个未被引用的游戏文件，释放 {1}。</s:String>
+    <s:String x:Key="Settings.Storage.ClearGameFailed">清理游戏文件失败：</s:String>
+
+    <s:String x:Key="Nav.Toolbox">百宝箱</s:String>
+    <s:String x:Key="Toolbox.Title">百宝箱</s:String>
+    <s:String x:Key="Toolbox.Subtitle">实用工具</s:String>
+    <s:String x:Key="Toolbox.ExtractResources">提取资源</s:String>
+    <s:String x:Key="Toolbox.Extract.Title">提取资源</s:String>
+    <s:String x:Key="Toolbox.Extract.Desc">从游戏资源索引中搜索音效，批量转换为 MP3 导出（192 kbps）。</s:String>
+    <s:String x:Key="Toolbox.Search">搜索音效（例如 menu、music）</s:String>
+    <s:String x:Key="Toolbox.Category">分类</s:String>
+    <s:String x:Key="Toolbox.Category.All">全部音效</s:String>
+    <s:String x:Key="Toolbox.Category.Records">唱片音乐</s:String>
+    <s:String x:Key="Toolbox.Category.Music">游戏音乐</s:String>
+    <s:String x:Key="Toolbox.Category.Other">其他音效</s:String>
+    <s:String x:Key="Toolbox.Loading">正在扫描资源索引…</s:String>
+    <s:String x:Key="Toolbox.Empty">没有找到匹配的音效</s:String>
+    <s:String x:Key="Toolbox.Count">共 {0} 个音效，已选 {1} 个</s:String>
+    <s:String x:Key="Toolbox.Exists">已找到</s:String>
+    <s:String x:Key="Toolbox.Missing">缺少文件</s:String>
+    <s:String x:Key="Toolbox.Export">导出为 MP3</s:String>
+    <s:String x:Key="Toolbox.Exporting">正在导出…</s:String>
+    <s:String x:Key="Toolbox.SelectAll">全选当前</s:String>
+    <s:String x:Key="Toolbox.ClearSelection">取消选择</s:String>
+    <s:String x:Key="Toolbox.NoSelection">请先选择要导出的音效（可按住 Ctrl / Shift 多选）。</s:String>
+    <s:String x:Key="Toolbox.ChooseFolder">选择保存 MP3 的文件夹</s:String>
+    <s:String x:Key="Toolbox.ExportTaskName">导出 MP3 音频（{0} 个）</s:String>
+    <s:String x:Key="Toolbox.ExportedTitle">导出完成</s:String>
+    <s:String x:Key="Toolbox.Exported">导出完成：成功 {0} 个，失败 {1} 个。</s:String>
+    <s:String x:Key="Toolbox.ExportErrors">错误详情：\n{0}</s:String>
+    <s:String x:Key="Toolbox.ScanFailed">读取资源索引失败：</s:String>
+
+    <s:String x:Key="Toolbox.OfficialResources">官启工具</s:String>
+    <s:String x:Key="Toolbox.Official.Title">官启工具</s:String>
+    <s:String x:Key="Toolbox.Official.Desc">用于数据迁移、导入导出官方启动器和修复版本显示。操作前请先关闭官方启动器。</s:String>
+    <s:String x:Key="Toolbox.Official.CloseOfficialFirst">检测到官方启动器正在运行，请先关闭官启后再操作。</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Title">数据迁移</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Desc">将您的游戏数据从 C 盘用户文件夹迁出。</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Button">迁移数据</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Choose">选择迁移后的 .minecraft 存放目录（将在其中使用 .minecraft 文件夹）</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Title">导入到官方启动器</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Desc">将目前启动器的 .minecraft 目录导入到官方启动器，并为导入的游戏版本补充启动配置（导入期间请勿运行官方启动器）。</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Button">导入到官启</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Title">导出官方启动器目录</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Desc">把官方启动器的 .minecraft 复制到指定位置，删除不属于 Minecraft 运行时或游戏数据的文件（launcher_*、日志、账户凭据、缓存等）。</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Button">导出官方目录</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Choose">选择导出位置（将在其中创建 .minecraft 文件夹）</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Title">修复官启版本显示</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Desc">将官方启动器没有显示但实际可用的游戏版本恢复显示。</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Button">修复版本显示</s:String>
+    <s:String x:Key="Toolbox.Official.Busy">正在处理，请稍候…</s:String>
+    <s:String x:Key="Toolbox.Official.TaskMigrate">迁移官方启动器游戏数据</s:String>
+    <s:String x:Key="Toolbox.Official.TaskImport">导入 .minecraft 到官方启动器</s:String>
+    <s:String x:Key="Toolbox.Official.TaskExport">导出官方启动器 .minecraft</s:String>
+    <s:String x:Key="Toolbox.Official.TaskFix">修复官方启动器版本显示</s:String>
+    <s:String x:Key="Toolbox.Official.NotExists">找不到官方启动器目录：</s:String>
+    <s:String x:Key="Toolbox.Official.AlreadyMigrated">这个目录已经是目录联接（或符号链接），无需重复迁移。</s:String>
+    <s:String x:Key="Toolbox.Official.DestNotEmpty">目标文件夹已存在且不为空：</s:String>
+    <s:String x:Key="Toolbox.Official.MigrateDone">数据迁移完成：\n新位置：{0}\n目录联接：{1}</s:String>
+    <s:String x:Key="Toolbox.Official.ImportDone">导入完成：复制 {0} 个文件，检查 {1} 个官方版本，补回 {2} 个启动配置。</s:String>
+    <s:String x:Key="Toolbox.Official.ExportDone">导出完成：保留了 {0} 个运行时/游戏数据文件，已过滤官方启动器的私有文件。</s:String>
+    <s:String x:Key="Toolbox.Official.FixDone">修复完成：检查 {0} 个版本，补回 {1} 个启动配置。</s:String>
+    <s:String x:Key="Toolbox.Official.Error">操作失败：</s:String>
+    <s:String x:Key="Toolbox.Official.PartialErrors">部分文件失败：\n{0}</s:String>
 
 </ResourceDictionary>

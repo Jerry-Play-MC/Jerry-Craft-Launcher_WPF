@@ -18,6 +18,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     public partial class LaunchView : UserControl
     {
         private VersionScanner _scanner;
+        private readonly List<string> _launchRawLog = new List<string>();
+        private bool _launchHadFailure;
+        private DateTime _launchStartedUtc;
+        private string _launchGameDir;
+        private LaunchErrorAnalysis _lastLaunchAnalysis;
 
         // ★ 新增：版本管理面板的数据源
         public ObservableCollection<VersionItem> VersionItems { get; } =
@@ -123,6 +128,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     HideVersionSettings();
                     break;
             }
+
+            FrameworkElement visible = null;
+            if (HomePanel.Visibility == Visibility.Visible) visible = HomePanel;
+            else if (RolesPanel.Visibility == Visibility.Visible) visible = RolesPanel;
+            else if (VersionManagePanel.Visibility == Visibility.Visible) visible = VersionManagePanel;
+
+            if (visible != null) UiTransition.Play(visible, 8, 170);
         }
 
         private void OnCurrentRoleChanged()
@@ -195,6 +207,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 var snapshot = RoleManager.Roles.ToList();
 
                 int ok = 0, fail = 0;
+                var refreshErrors = new List<string>();
                 await Task.Run(() =>
                 {
                     foreach (var role in snapshot)
@@ -207,9 +220,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             if (App.RefreshRoleToken(role)) ok++;
                             else fail++;
                         }
-                        catch
+                        catch (Exception ex)
                         {
                             fail++;
+                            lock (refreshErrors) refreshErrors.Add(ex.Message);
                         }
                     }
                 });
@@ -222,7 +236,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 else if (ok > 0 && fail > 0)
                     LanguageManager.ShowWarning("Launch.RefreshFailed");
                 else if (fail > 0)
+                {
                     LanguageManager.ShowWarning("Launch.RefreshFailed");
+                    if (refreshErrors.Count > 0)
+                        EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Dialog.Error"),
+                            string.Join("\n", refreshErrors.Take(3).ToArray()));
+                }
             }
             finally
             {
@@ -266,7 +285,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
-                LanguageManager.ShowError("Launch.RefreshFailed");
+                EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Dialog.Error"),
+                    LanguageManager.Get("Launch.RefreshFailed") + "\n" + ex.Message);
                 System.Diagnostics.Debug.WriteLine(ex);
             }
             finally
@@ -337,6 +357,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             LaunchLogPanel.Visibility = Visibility.Visible;
             LaunchLogBox.Clear();
+            _launchRawLog.Clear();
+            _launchHadFailure = false;
+            _lastLaunchAnalysis = null;
+            _launchStartedUtc = DateTime.UtcNow;
+            _launchGameDir = App.Config.GameDir;
+            if (AnalyzeErrorButton != null)
+            {
+                AnalyzeErrorButton.Visibility = Visibility.Visible;
+                AnalyzeErrorButton.IsEnabled = true;
+            }
 
             try
             {
@@ -353,15 +383,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 if (!hasJava)
                 {
-                    var confirm = MessageBox.Show(
+                    bool confirm = EmbeddedDialogHost.Confirm(
+                        $"需要下载 Java {requiredJava}",
                         $"运行「{version}」需要 Java {requiredJava}。\n" +
                         $"启动器尚未找到该版本（约 50 MB）。\n\n" +
-                        $"是否现在下载？",
-                        $"需要下载 Java {requiredJava}",
-                        MessageBoxButton.YesNo,
-                        MessageBoxImage.Question);
+                        $"是否现在下载？");
 
-                    if (confirm != MessageBoxResult.Yes)
+                    if (!confirm)
                         return;
 
                     CurrentVersionText.Text = $"正在下载 Java {requiredJava}...";
@@ -376,9 +404,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         return;
                     }
 
-                    MessageBox.Show($"Java {requiredJava} 下载完成，正在启动游戏...",
-                                    "下载成功",
-                                    MessageBoxButton.OK, MessageBoxImage.Information);
+                    EmbeddedDialogHost.ShowMessage("下载成功",
+                        $"Java {requiredJava} 下载完成，正在启动游戏...");
                 }
 
                 if (string.Equals(role.Type, "Microsoft", StringComparison.OrdinalIgnoreCase)
@@ -422,16 +449,20 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         userType,
                         p => ((IProgress<LaunchProgress>)progress).Report(p)));
 
-                if (exitCode != 0)
+                if (exitCode != 0 || _launchHadFailure || GameLauncher.LastLaunchFailed)
                 {
-                    LanguageManager.ShowWarning("Launch.FailedWithCode",
-                        exitCode.ToString());
+                    ShowLaunchErrorAnalysis(exitCode);
                 }
             }
             catch (Exception ex)
             {
-                LanguageManager.ShowError("Launch.Error",
-                    ex.GetType().Name + ": " + ex.Message);
+                _launchHadFailure = true;
+                _launchRawLog.Add(ex.GetType().Name + ": " + ex.Message);
+                if (!ShowLaunchErrorAnalysis(GameLauncher.LastExitCode >= 0 ? GameLauncher.LastExitCode : 1))
+                {
+                    LanguageManager.ShowError("Launch.Error",
+                        ex.GetType().Name + ": " + ex.Message);
+                }
             }
             finally
             {
@@ -446,6 +477,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             if (p.Phase == LaunchPhase.LogOutput)
             {
+                AppendRawLaunchLog(p.Message);
                 if (LaunchLogPanel.Visibility == Visibility.Visible)
                 {
                     LaunchLogBox.AppendText(p.Message + Environment.NewLine);
@@ -466,6 +498,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             if (p.Phase == LaunchPhase.Stopped || p.Phase == LaunchPhase.Failed)
             {
+                AppendRawLaunchLog("[Launcher] " + p.Message);
+                if (p.ExitCode.HasValue)
+                    GameLauncher.LastExitCode = p.ExitCode.Value;
+                if (p.Phase == LaunchPhase.Failed)
+                    _launchHadFailure = true;
+
                 if (LaunchLogPanel.Visibility == Visibility.Visible)
                 {
                     LaunchLogBox.AppendText($"[Launcher] {p.Message}{Environment.NewLine}");
@@ -482,6 +520,67 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     UpdateVersionLabel();
                 };
                 timer.Start();
+            }
+        }
+
+        private void AppendRawLaunchLog(string line)
+        {
+            if (line == null) return;
+            _launchRawLog.Add(line);
+            if (_launchRawLog.Count > 8000)
+                _launchRawLog.RemoveRange(0, 2000);
+        }
+
+        private void AnalyzeErrorButton_Click(object sender, RoutedEventArgs e)
+        {
+            int exitCode = GameLauncher.LastExitCode >= 0 ? GameLauncher.LastExitCode : 0;
+            ShowLaunchErrorAnalysis(exitCode);
+        }
+
+        private bool ShowLaunchErrorAnalysis(int exitCode)
+        {
+            try
+            {
+                string raw = string.Join("\n", _launchRawLog.ToArray());
+                var analysis = LaunchErrorAnalyzer.AnalyzeLaunch(raw, exitCode,
+                    _launchGameDir ?? App.Config.GameDir, _launchStartedUtc);
+                _lastLaunchAnalysis = analysis;
+
+                if (LaunchLogPanel.Visibility == Visibility.Visible && LaunchLogBox != null && analysis.HasFindings)
+                {
+                    LaunchLogBox.AppendText("[报错分析] " + analysis.Findings[0].Title + Environment.NewLine);
+                    LaunchLogBox.ScrollToEnd();
+                }
+
+                var body = new TextBox
+                {
+                    Text = analysis.ReportText ?? "",
+                    IsReadOnly = true,
+                    IsReadOnlyCaretVisible = true,
+                    TextWrapping = TextWrapping.Wrap,
+                    AcceptsReturn = true,
+                    BorderThickness = new Thickness(0),
+                    Background = Brushes.Transparent,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x44, 0x44, 0x44)),
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 12,
+                    MinWidth = 420,
+                    MaxWidth = 520,
+                    MaxHeight = 380,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    Padding = new Thickness(0)
+                };
+
+                EmbeddedDialogHost.ShowContent(
+                    LanguageManager.Get("Launch.ErrorAnalysis.Title"), body,
+                    LanguageManager.Get("Dialog.Ok"), null, false);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.recordLog(App.AppLog.LogLevel.Warn, "[报错分析] 分析失败: " + ex.Message);
+                return false;
             }
         }
 
@@ -647,34 +746,30 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string expectedJson = Path.Combine(srcDir, versionName + ".json");
             if (!File.Exists(expectedJson))
             {
-                MessageBox.Show(
-                    $"所选目录中未找到「{versionName}.json」，可能不是有效的版本目录。",
-                    "导入版本", MessageBoxButton.OK, MessageBoxImage.Warning);
+                EmbeddedDialogHost.ShowMessage("导入版本",
+                    $"所选目录中未找到「{versionName}.json」，可能不是有效的版本目录。");
                 return;
             }
 
             string dst = Path.Combine(App.minecraftPath, "versions", versionName);
             if (Directory.Exists(dst))
             {
-                MessageBox.Show(
-                    $"版本「{versionName}」已存在，请先删除后再导入。",
-                    "导入版本", MessageBoxButton.OK, MessageBoxImage.Warning);
+                EmbeddedDialogHost.ShowMessage("导入版本",
+                    $"版本「{versionName}」已存在，请先删除后再导入。");
                 return;
             }
 
             try
             {
                 CopyDirectory(srcDir, dst);
-                MessageBox.Show(
-                    $"版本「{versionName}」导入成功。",
-                    "导入版本", MessageBoxButton.OK, MessageBoxImage.Information);
+                EmbeddedDialogHost.ShowMessage("导入版本",
+                    $"版本「{versionName}」导入成功。");
                 _scanner?.Refresh();      // ★ 交给 scanner 扫描，OnVersionsChanged 会重建列表
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    "导入版本失败：\n" + ex.Message,
-                    "导入版本", MessageBoxButton.OK, MessageBoxImage.Error);
+                EmbeddedDialogHost.ShowMessage("导入版本",
+                    "导入版本失败：\n" + ex.Message);
             }
         }
 
@@ -718,6 +813,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             VersionSettingsPanel.ShowVersion(item.Name, folder);
             VersionSettingsPanel.Visibility = Visibility.Visible;
+            UiTransition.Play(VersionSettingsPanel);
         }
 
         private void VersionSettingsPanel_BackRequested(object sender, EventArgs e)
@@ -745,11 +841,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 : $"确定要删除版本「{item.Name}」吗？\n" +
                   "该操作会删除 .minecraft/versions 下的同名文件夹，不可撤销。";
 
-            var result = MessageBox.Show(
-                confirmText,
-                "删除版本", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            bool result = EmbeddedDialogHost.Confirm("删除版本", confirmText);
 
-            if (result != MessageBoxResult.Yes) return;
+            if (!result) return;
 
             string dir = Path.Combine(App.minecraftPath, "versions", item.Name);
             try
@@ -759,9 +853,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    "删除版本失败：\n" + ex.Message,
-                    "删除版本", MessageBoxButton.OK, MessageBoxImage.Error);
+                EmbeddedDialogHost.ShowMessage("删除版本",
+                    "删除版本失败：\n" + ex.Message);
                 return;
             }
 

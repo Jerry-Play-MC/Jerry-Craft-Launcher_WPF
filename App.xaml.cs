@@ -7,6 +7,7 @@ using System.Linq;
 using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows;
+using System.Windows.Threading;
 using static Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog;
 
 namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
@@ -35,7 +36,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // --------------------------------  常量区  --------------------------------
 
         // =====程序版本信息=====
-        public const string Version = "1.5.0"; // 主程序版本号
+        public const string Version = "1.6.0"; // 主程序版本号
         // =====目录路径=====
         public static readonly string exePath = AppDomain.CurrentDomain.BaseDirectory; // 程序根目录
         public static readonly string minecraftPath = Path.Combine(exePath, ".minecraft"); // 设置目录
@@ -44,6 +45,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public static readonly string rolePath = Path.Combine(settingPath, "Roles"); // 角色目录
         public static readonly string javaPath = Path.Combine(settingPath, "Java"); // Java 运行时目录
         public static readonly string cachePath = Path.Combine(settingPath, "Cache"); // 缓存目录
+        public static readonly string nativePath = Path.Combine(settingPath, "Natives"); // 启动器运行库目录
+        public static readonly string tempPath = Path.Combine(settingPath, "Temp"); // 启动器临时目录
         // =====占位变量=====
         // -------------------------------------------------------------------------
 
@@ -60,8 +63,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
-                MessageBox.Show("日志文件创建失败，本次运行可能无法记录日志：\n" + ex.Message,
-                    "启动警告", MessageBoxButton.OK, MessageBoxImage.Warning);
+                EmbeddedDialogHost.ShowMessage("启动警告",
+                    "日志文件创建失败，本次运行可能无法记录日志：\n" + ex.Message);
             }
 
             recordLog(LogLevel.Info, $"Jerry Craft Launcher {Version} 启动！");
@@ -78,17 +81,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     string regPath = Java.Install_Java.JavaRegistryRegistrar.Register(javaHome);
                     recordLog(LogLevel.Info, $"[提权副本] 注册表写入成功: {regPath}");
 
-                    MessageBox.Show(
+                    EmbeddedDialogHost.ShowMessage("写入注册表",
                         "已写入 HKLM 注册表：\n" + regPath +
-                        "\n\n其他启动器现在应该能自动发现该 Java。",
-                        "写入注册表", MessageBoxButton.OK, MessageBoxImage.Information);
+                        "\n\n其他启动器现在应该能自动发现该 Java。");
                 }
                 catch (Exception ex)
                 {
                     recordLog(LogLevel.Error, $"[提权副本] 注册表写入失败: {ex.Message}");
-                    MessageBox.Show(
-                        "写入注册表失败：\n" + ex.Message,
-                        "写入注册表", MessageBoxButton.OK, MessageBoxImage.Error);
+                    EmbeddedDialogHost.ShowMessage("写入注册表",
+                        "写入注册表失败：\n" + ex.Message);
                 }
 
                 // Environment.Exit 不会触发 OnExit，必须手动关日志句柄
@@ -112,6 +113,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             // 3. 角色 / 设置
             RoleManager.Initialize();
             SettingsManager.Initialize();
+            SetupTempCleanup();
+            MigrateLegacyCacheFolders();
 
             // 4. 语言和字体必须在创建任何窗口之前初始化
             LanguageManager.Initialize();
@@ -146,6 +149,209 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             AppLog.CloseLogFile();
 
             base.OnExit(e);
+        }
+
+        /// <summary>
+        /// 启动器临时目录清理：
+        ///   · 每次启动清理一次；
+        ///   · 运行期间按设置的时间间隔定时清理（默认 10 分钟，-1 = 永不清理）；
+        ///   · 只清空内容，不删除 Temp 文件夹本身；被占用的文件跳过。
+        /// </summary>
+        private static DispatcherTimer _tempCleanTimer;
+        private static int _tempCleanMinutes = int.MinValue;
+        private static readonly object _tempCleanLock = new object();
+
+        private static void SetupTempCleanup()
+        {
+            // 启动时清一次（后台执行，不阻塞界面）
+            try
+            {
+                System.Threading.Tasks.Task.Run(() => ClearTempDirectory());
+            }
+            catch { }
+
+            SettingsManager.SettingsChanged += OnSettingsChangedForTempCleanup;
+            UpdateTempCleanTimer();
+        }
+
+        private static void OnSettingsChangedForTempCleanup()
+        {
+            try
+            {
+                var app = Current;
+                if (app == null || app.Dispatcher.CheckAccess())
+                    UpdateTempCleanTimer();
+                else
+                    app.Dispatcher.BeginInvoke(new Action(UpdateTempCleanTimer));
+            }
+            catch { }
+        }
+
+        private static void UpdateTempCleanTimer()
+        {
+            int minutes = SettingsManager.GetTempCleanInterval();
+
+            if (_tempCleanTimer == null)
+            {
+                _tempCleanTimer = new DispatcherTimer();
+                _tempCleanTimer.Tick += (s, e) =>
+                {
+                    try
+                    {
+                        // 有安装/下载任务在跑时不清理，避免删掉任务正在用的临时文件
+                        if (TaskCenter.Instance.IsBusy) return;
+
+                        System.Threading.Tasks.Task.Run(() => ClearTempDirectory());
+                    }
+                    catch { }
+                };
+            }
+
+            if (minutes == _tempCleanMinutes && _tempCleanTimer.IsEnabled == (minutes > 0))
+                return;
+
+            _tempCleanMinutes = minutes;
+            _tempCleanTimer.Stop();
+
+            if (minutes > 0)
+            {
+                _tempCleanTimer.Interval = TimeSpan.FromMinutes(minutes);
+                _tempCleanTimer.Start();
+            }
+        }
+
+        /// <summary>清空启动器临时目录内容；目录不存在则创建。</summary>
+        public static void ClearTempDirectory()
+        {
+            lock (_tempCleanLock)
+            {
+                ClearFolderContents(tempPath);
+            }
+        }
+
+        /// <summary>
+        /// 清空指定文件夹的内容（保留文件夹本身）；目录不存在则创建。
+        /// 被占用的文件/目录跳过。返回实际删除的文件字节总数。
+        /// </summary>
+        public static long ClearFolderContents(string dir)
+        {
+            long deleted = 0;
+
+            if (string.IsNullOrEmpty(dir)) return 0;
+
+            try
+            {
+                if (!Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                    return 0;
+                }
+
+                deleted = DeleteDirectoryChildren(dir);
+            }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[Clean] 清理目录失败: " + dir + " : " + ex.Message);
+            }
+
+            return deleted;
+        }
+
+        private static long DeleteDirectoryChildren(string dir)
+        {
+            long deleted = 0;
+
+            try
+            {
+                foreach (var file in Directory.GetFiles(dir))
+                {
+                    try
+                    {
+                        long len = new FileInfo(file).Length;
+                        File.Delete(file);
+                        deleted += len;
+                    }
+                    catch { }
+                }
+
+                foreach (var sub in Directory.GetDirectories(dir))
+                {
+                    deleted += DeleteDirectoryChildren(sub);
+                    try { Directory.Delete(sub, false); } catch { }
+                }
+            }
+            catch { }
+
+            return deleted;
+        }
+
+        /// <summary>
+        /// 旧的缓存目录在 Launcher Setting 根目录下，现在统一挪到 Cache 子目录；
+        /// 启动时自动迁移旧目录，避免已下载的安装器/整合包重新下载。
+        /// </summary>
+        private static void MigrateLegacyCacheFolders()
+        {
+            try
+            {
+                Directory.CreateDirectory(cachePath);
+                MigrateCacheFolder("Mode Loader Installer");
+                MigrateCacheFolder("ModPack");
+            }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[Cache] 迁移旧缓存目录失败: " + ex.Message);
+            }
+        }
+
+        private static void MigrateCacheFolder(string name)
+        {
+            string oldDir = Path.Combine(settingPath, name);
+            string newDir = Path.Combine(cachePath, name);
+
+            if (!Directory.Exists(oldDir)) return;
+
+            try
+            {
+                if (!Directory.Exists(newDir))
+                {
+                    Directory.Move(oldDir, newDir);
+                    recordLog(LogLevel.Info, "[Cache] 已迁移缓存目录: " + oldDir + " -> " + newDir);
+                    return;
+                }
+
+                // 目标已存在：逐个移动/覆盖文件，然后尝试删除空旧目录
+                foreach (var file in Directory.GetFiles(oldDir))
+                {
+                    string dest = Path.Combine(newDir, Path.GetFileName(file));
+                    try
+                    {
+                        if (File.Exists(dest)) File.Delete(file);
+                        else File.Move(file, dest);
+                    }
+                    catch { }
+                }
+
+                foreach (var sub in Directory.GetDirectories(oldDir))
+                {
+                    string dest = Path.Combine(newDir, Path.GetFileName(sub));
+                    try
+                    {
+                        if (!Directory.Exists(dest)) Directory.Move(sub, dest);
+                    }
+                    catch { }
+                }
+
+                try
+                {
+                    if (Directory.Exists(oldDir) && Directory.GetFileSystemEntries(oldDir).Length == 0)
+                        Directory.Delete(oldDir, false);
+                }
+                catch { }
+            }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[Cache] 迁移 " + name + " 失败: " + ex.Message);
+            }
         }
 
         private static void TryLoadWebPDll()

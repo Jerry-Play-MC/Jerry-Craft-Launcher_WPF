@@ -178,7 +178,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages
             {
                 try
                 {
-                    return new ResourceDictionary { Source = new Uri(uri, UriKind.Absolute) };
+                    var dict = new ResourceDictionary { Source = new Uri(uri, UriKind.Absolute) };
+                    NormalizeDictionary(dict);
+                    return dict;
                 }
                 catch (Exception ex)
                 {
@@ -257,25 +259,55 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages
             ShowDialog(messageKey, "Dialog.Warning", MessageBoxImage.Warning, args);
         }
 
+        /// <summary>
+        /// 语言包里的字符串会写成字面量 "\n"、"\t"、"\r"、("\\") 这类转义序列。
+        /// 在语言包载入时统一还原成真正的控制字符，这样无论 XAML 的 DynamicResource
+        /// 还是代码里的 LanguageManager.Get 都能正确显示换行。
+        /// </summary>
+        private static void NormalizeDictionary(ResourceDictionary dict)
+        {
+            if (dict == null) return;
+
+            var keys = new List<object>();
+            foreach (var key in dict.Keys) keys.Add(key);
+
+            foreach (var key in keys)
+            {
+                var text = dict[key] as string;
+                if (text != null && text.IndexOf('\\') >= 0)
+                    dict[key] = Unescape(text);
+            }
+        }
+
+        public static bool ConfirmWithButtons(string messageKey, string okText, string cancelText, params object[] args)
+        {
+            string msg = Format(messageKey, args);
+            return EmbeddedDialogHost.Confirm(Get("Dialog.Confirm"), msg, okText, cancelText);
+        }
+
+        public static bool ConfirmWarningWithButtons(string messageKey, string okText, string cancelText, params object[] args)
+        {
+            string msg = Format(messageKey, args);
+            return EmbeddedDialogHost.Confirm(Get("Dialog.Warning"), msg, okText, cancelText);
+        }
+
         public static bool Confirm(string messageKey, params object[] args)
         {
             string msg = Format(messageKey, args);
-            return MessageBox.Show(msg, Get("Dialog.Confirm"),
-                MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            return EmbeddedDialogHost.Confirm(Get("Dialog.Confirm"), msg);
         }
 
         public static bool ConfirmWarning(string messageKey, params object[] args)
         {
             string msg = Format(messageKey, args);
-            return MessageBox.Show(msg, Get("Dialog.Warning"),
-                MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+            return EmbeddedDialogHost.Confirm(Get("Dialog.Warning"), msg);
         }
 
         private static void ShowDialog(string messageKey, string titleKey,
             MessageBoxImage icon, params object[] args)
         {
             string msg = Format(messageKey, args);
-            MessageBox.Show(msg, Get(titleKey), MessageBoxButton.OK, icon);
+            EmbeddedDialogHost.ShowMessage(Get(titleKey), msg);
         }
 
         private static string Format(string messageKey, object[] args)
@@ -291,7 +323,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages
                 }
             }
 
-            return Unescape(msg);
+            return msg;
         }
 
         private static string Unescape(string s)

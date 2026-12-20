@@ -304,9 +304,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string installerPath = DownloadInstaller(neoVersion, group, stages?.ForgeInstaller, ct);
             group?.CompleteStage(stages?.ForgeInstaller);
 
-            string tempDir = Path.Combine(Path.GetTempPath(),
-                $"neoforge_unpack_{neoVersion.Replace('.', '_')}_{Guid.NewGuid():N}");
-            Directory.CreateDirectory(tempDir);
+            string tempDir = CreateLoaderTempDir("neoforge");
 
             try
             {
@@ -380,6 +378,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     versionJson["jar"] = versionId;
                 }
 
+                // profile.libraries 里包含 version.json 没有的运行库（例如 net.neoforged:neoforge:...:universal）。
+                // 它们虽然安装时会被下载到 libraries，但如果不写进版本 JSON，启动 classpath 不会包含它，
+                // 深度清理也会把它当成“无引用”文件删掉。这里把非 processor 专用库补进版本 JSON。
+                MergeProfileRuntimeLibraries(profile, versionJson);
+
                 string targetJson = Path.Combine(versionDir, versionId + ".json");
                 try
                 {
@@ -448,9 +451,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string installerPath = DownloadInstaller(neoVersion, null, null, ct);
 
-            string tempDir = Path.Combine(Path.GetTempPath(),
-                $"neoforge_unpack_{neoVersion.Replace('.', '_')}_{Guid.NewGuid():N}");
-            Directory.CreateDirectory(tempDir);
+            string tempDir = CreateLoaderTempDir("neoforge");
 
             try
             {
@@ -684,7 +685,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             ct.ThrowIfCancellationRequested();
 
             string launcherDir = AppDomain.CurrentDomain.BaseDirectory;
-            string cacheDir = Path.Combine(launcherDir, "Launcher Setting", "Mode Loader Installer");
+            string cacheDir = Path.Combine(App.cachePath, "Mode Loader Installer");
             if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
 
             string fileName = $"neoforge-{neoVersion}-installer.jar";
@@ -772,7 +773,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             try
             {
                 bool smartOk = SmartDownloader.DownloadSync(url, dest,
-                    frac => group?.UpdateStage(stage, frac, (int)(frac * 100) + "%"), ct);
+                    frac => group?.UpdateStage(stage, frac, (int)(frac * 100) + "%"), ct,
+                    tempNamePrefix: "neoforge");
 
                 if (smartOk)
                 {
@@ -874,7 +876,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 progress, progressLock, ref totalReceived, ref displayedReceived, ct);
                             return;
                         }
-                        catch (OperationCanceledException) { throw; }
+                        catch (OperationCanceledException) { return; }
                         catch (Exception ex)
                         {
                             lastEx = ex;
@@ -1025,6 +1027,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 解压安装器 =====================
+        /// <summary>
+        /// 创建加载器解压用的临时目录：{loader}yymmddhhmmss（年份取后两位）。
+        /// 同一秒内重复创建时追加 _1、_2… 避免两个安装任务共用同一个目录。
+        /// </summary>
+        private static string CreateLoaderTempDir(string loader)
+        {
+            return LoaderTempDirectory.Create(loader);
+        }
+
         private static void ExtractInstaller(string installerPath, string destDir)
         {
             try
@@ -1036,24 +1047,29 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         if (string.IsNullOrEmpty(entry.Name)) continue;
 
-                        string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar);
+                        string relative = entry.FullName.Replace('/', Path.DirectorySeparatorChar).TrimStart('\\');
                         string target = Path.Combine(destDir, relative);
-                        string targetDir = Path.GetDirectoryName(target);
-                        if (!string.IsNullOrEmpty(targetDir) && !Directory.Exists(targetDir))
-                            Directory.CreateDirectory(targetDir);
 
                         try
                         {
+                            string targetDir = Path.GetDirectoryName(target);
+                            if (!string.IsNullOrEmpty(targetDir))
+                            {
+                                string dirLong = ToLongPathIfNeeded(targetDir);
+                                if (!Directory.Exists(dirLong)) Directory.CreateDirectory(dirLong);
+                            }
+
                             using (var entryStream = entry.Open())
-                            using (var outStream = File.Create(target))
+                            using (var outStream = new FileStream(ToLongPathIfNeeded(target),
+                                FileMode.Create, FileAccess.Write, FileShare.None))
                             {
                                 entryStream.CopyTo(outStream);
                             }
                         }
                         catch (Exception ex)
                         {
-                            // 单个 entry 失败记录，由下游验证 install_profile.json 完整性
-                            LogEx($"[NeoForge] 解压条目失败: {entry.FullName} -> {target}", ex);
+                            // 单个 entry 失败记录，由下游验证 install_profile.json / version.json 完整性
+                            LogEx($"[NeoForge] 解压条目失败: {entry.FullName} -> {target}", ex, LogLevel.Warn);
                         }
                     }
                 }
@@ -1063,6 +1079,24 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 throw new Exception($"解压安装器失败: {installerPath} -> {destDir}", ex);
             }
+        }
+
+        /// <summary>
+        /// 安装器内有些条目路径很长（例如 gson 的类文件），临时目录又位于启动器目录下时会超过
+        /// MAX_PATH（260）。超过阈值时加 \\?\ 长路径前缀，避免解压时报 PathTooLongException。
+        /// </summary>
+        private static string ToLongPathIfNeeded(string path)
+        {
+            try
+            {
+                string full = Path.GetFullPath(path);
+                if (full.StartsWith(@"\\?\", StringComparison.Ordinal)) return full;
+                if (full.Length < 240) return full;
+                if (full.StartsWith(@"\\", StringComparison.Ordinal))
+                    return @"\\?\UNC\" + full.Substring(2);
+                return @"\\?\" + full;
+            }
+            catch { return path; }
         }
 
         private static void CopyDirectory(string src, string dest, bool skipExisting)
@@ -1180,6 +1214,219 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             return merged;
         }
 
+        /// <summary>
+        /// 把 install_profile.json 中属于运行时、但 installer 的 version.json 没写的 libraries
+        /// （典型：net.neoforged:neoforge:...:universal）合并进版本 JSON。
+        /// processor 自己 classpath 上的安装工具库不加入运行 classpath。
+        /// </summary>
+        private static void MergeProfileRuntimeLibraries(
+            Dictionary<string, object> profile, Dictionary<string, object> versionJson)
+        {
+            if (profile == null || versionJson == null) return;
+
+            var profileLibs = profile.ContainsKey("libraries") ? profile["libraries"] as ArrayList : null;
+            if (profileLibs == null || profileLibs.Count == 0) return;
+
+            var processorOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var processors = profile.ContainsKey("processors") ? profile["processors"] as ArrayList : null;
+            if (processors != null)
+            {
+                foreach (var it in processors)
+                {
+                    var pd = it as Dictionary<string, object>;
+                    if (pd == null) continue;
+
+                    string jar = pd.ContainsKey("jar") ? pd["jar"] as string : null;
+                    if (!string.IsNullOrEmpty(jar)) processorOnly.Add(jar);
+
+                    var cp = pd.ContainsKey("classpath") ? pd["classpath"] as ArrayList : null;
+                    if (cp != null)
+                    {
+                        foreach (var c in cp)
+                        {
+                            string s = c as string;
+                            if (!string.IsNullOrEmpty(s)) processorOnly.Add(s);
+                        }
+                    }
+                }
+            }
+
+            ArrayList target = versionJson.ContainsKey("libraries")
+                ? versionJson["libraries"] as ArrayList : null;
+            if (target == null)
+            {
+                // MergeLibrariesForge 返回的是 List<object>，转换成 ArrayList 与 JSON 反序列化结构一致
+                target = new ArrayList();
+                var existing = versionJson.ContainsKey("libraries")
+                    ? versionJson["libraries"] as System.Collections.IEnumerable : null;
+                if (existing != null)
+                {
+                    foreach (var lib in existing) target.Add(lib);
+                }
+                versionJson["libraries"] = target;
+            }
+
+            var existingNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var it in target)
+            {
+                var d = it as Dictionary<string, object>;
+                if (d != null && d.ContainsKey("name"))
+                {
+                    string n = d["name"] as string;
+                    if (!string.IsNullOrEmpty(n)) existingNames.Add(n);
+                }
+            }
+
+            foreach (var it in profileLibs)
+            {
+                var d = it as Dictionary<string, object>;
+                if (d == null || !d.ContainsKey("name")) continue;
+
+                string name = d["name"] as string;
+                if (string.IsNullOrEmpty(name)) continue;
+                if (existingNames.Contains(name) || processorOnly.Contains(name)) continue;
+
+                target.Add(d);
+                existingNames.Add(name);
+                recordLog(LogLevel.Info, $"[NeoForge] 合并安装配置中的运行库: {name}");
+            }
+
+            // 除了 profile 自带的库，processor 的 --output 还会生成运行时 jar（例如 PATCHED =
+            // net.neoforged:minecraft-client-patched:26.4.1.3-beta）。这些不是下载来的库，但同样
+            // 必须写进版本 JSON，否则启动 classpath 缺失、清理时也会被当成无引用文件删掉。
+            MergeProcessorOutputLibraries(profile, target, existingNames);
+        }
+
+        private static void MergeProcessorOutputLibraries(Dictionary<string, object> profile,
+            ArrayList target, HashSet<string> existingNames)
+        {
+            var processors = profile.ContainsKey("processors") ? profile["processors"] as ArrayList : null;
+            if (processors == null) return;
+
+            var data = profile.ContainsKey("data")
+                ? profile["data"] as Dictionary<string, object> : null;
+
+            foreach (var it in processors)
+            {
+                var pd = it as Dictionary<string, object>;
+                if (pd == null) continue;
+
+                var args = pd.ContainsKey("args") ? pd["args"] as ArrayList : null;
+                if (args != null)
+                {
+                    for (int i = 0; i < args.Count; i++)
+                    {
+                        string raw = args[i] as string;
+                        if (string.IsNullOrEmpty(raw)) continue;
+
+                        string outputArg = null;
+                        if (string.Equals(raw, "--output", StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (i + 1 < args.Count) outputArg = args[i + 1] as string;
+                        }
+                        else if (raw.StartsWith("--output=", StringComparison.OrdinalIgnoreCase))
+                        {
+                            outputArg = raw.Substring("--output=".Length);
+                        }
+
+                        if (string.IsNullOrEmpty(outputArg)) continue;
+
+                        string coord = ResolveProcessorOutputCoordinate(outputArg, data);
+                        AddGeneratedLibrary(target, existingNames, coord);
+                    }
+                }
+
+                // Forge 风格 install_profile 用 processors[].outputs 的 key（相对 libraries 的路径）
+                // 标记生成文件；若是 maven 路径则推导坐标补进 libraries。
+                var outputs = pd.ContainsKey("outputs") ? pd["outputs"] as Dictionary<string, object> : null;
+                if (outputs != null)
+                {
+                    foreach (var kv in outputs)
+                    {
+                        AddGeneratedLibrary(target, existingNames,
+                            CoordinateFromLibraryRelativePath(kv.Key));
+                    }
+                }
+            }
+        }
+
+        private static string ResolveProcessorOutputCoordinate(string token,
+            Dictionary<string, object> data)
+        {
+            if (string.IsNullOrEmpty(token)) return null;
+            token = token.Trim().Trim('"');
+
+            if (token.StartsWith("{") && token.EndsWith("}") && data != null)
+            {
+                string key = token.Substring(1, token.Length - 2);
+                var val = data.ContainsKey(key) ? data[key] as Dictionary<string, object> : null;
+                if (val == null) return null;
+
+                string raw = val.ContainsKey("client") && val["client"] != null
+                    ? val["client"].ToString() : null;
+                if (string.IsNullOrEmpty(raw)) return null;
+
+                raw = raw.Trim();
+                if (raw.StartsWith("[") && raw.EndsWith("]"))
+                    raw = raw.Substring(1, raw.Length - 2).Trim();
+                return IsMavenCoordinate(raw) ? raw : null;
+            }
+
+            if (token.StartsWith("[") && token.EndsWith("]"))
+                token = token.Substring(1, token.Length - 2).Trim();
+            return IsMavenCoordinate(token) ? token : null;
+        }
+
+        private static bool IsMavenCoordinate(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            if (s.IndexOf('/') >= 0 || s.IndexOf('\\') >= 0) return false;
+            var parts = s.Split(':');
+            if (parts.Length < 3) return false;
+            return !string.IsNullOrEmpty(parts[0]) && !string.IsNullOrEmpty(parts[1])
+                && !string.IsNullOrEmpty(parts[2]);
+        }
+
+        private static string CoordinateFromLibraryRelativePath(string relativePath)
+        {
+            if (string.IsNullOrEmpty(relativePath)) return null;
+            string[] p = relativePath.Replace('\\', '/').Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+            // group/artifact/version/file.jar：group 可能包含多个路径段，需找到 artifact-version 文件名匹配处
+            if (p.Length < 4) return null;
+            string file = p[p.Length - 1];
+            if (!file.EndsWith(".jar", StringComparison.OrdinalIgnoreCase)) return null;
+            string stem = file.Substring(0, file.Length - 4);
+
+            for (int versionIdx = p.Length - 2; versionIdx >= 2; versionIdx--)
+            {
+                string artifact = p[versionIdx - 1];
+                string version = p[versionIdx];
+                string expected = artifact + "-" + version;
+                if (!stem.StartsWith(expected, StringComparison.OrdinalIgnoreCase)) continue;
+                string classifier = stem.Length > expected.Length + 1 ? stem.Substring(expected.Length + 1) : null;
+                string group = string.Join(".", p, 0, versionIdx - 1);
+                if (string.IsNullOrEmpty(group)) continue;
+                return group + ":" + artifact + ":" + version
+                    + (string.IsNullOrEmpty(classifier) ? "" : ":" + classifier);
+            }
+            return null;
+        }
+
+        private static void AddGeneratedLibrary(ArrayList target, HashSet<string> existingNames,
+            string coordinate)
+        {
+            if (string.IsNullOrEmpty(coordinate) || existingNames.Contains(coordinate)) return;
+
+            var entry = new Dictionary<string, object>
+            {
+                { "name", coordinate },
+                { "jclGenerated", true },
+            };
+            target.Add(entry);
+            existingNames.Add(coordinate);
+            recordLog(LogLevel.Info, $"[NeoForge] 合并 processor 生成的运行库: {coordinate}");
+        }
+
         private static List<object> MergeLibrariesForge(
             Dictionary<string, object> childRoot,
             Dictionary<string, object> parentRoot)
@@ -1279,6 +1526,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 string name = lib.ContainsKey("name") ? lib["name"].ToString() : null;
                 if (string.IsNullOrEmpty(name)) continue;
+                // processor 运行时生成的 jar（jclGenerated）不是下载任务，由 processor 自己产出
+                if (lib.ContainsKey("jclGenerated")) continue;
 
                 string relPath = MavenNameToPath(name);
                 if (string.IsNullOrEmpty(relPath)) continue;
@@ -1853,7 +2102,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                         $"{current}/{originalTotal}  (running: {running})");
                                 }
                             }
-                            catch (OperationCanceledException) { throw; }
+                            catch (OperationCanceledException) { return; }
                             catch (Exception ex)
                             {
                                 task.LastError = ex.Message;
@@ -1959,7 +2208,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     sem.Wait(ct);
                     try
                     {
-                        SingleDownloadWithProgress(u, tmpPath, showProgress, timeoutMs, ct);
+                        // 加载器库优先走 SmartDownloader（分段并行 + 重试），失败再回退旧单流
+                        if (!SmartDownloader.DownloadSync(u, tmpPath, null, ct, tempNamePrefix: "neoforge"))
+                            SingleDownloadWithProgress(u, tmpPath, showProgress, timeoutMs, ct);
 
                         if (isJarFile)
                         {

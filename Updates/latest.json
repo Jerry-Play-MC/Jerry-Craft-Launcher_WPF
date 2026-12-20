@@ -1,12 +1,12 @@
 {
-  "version": "1.5.0",
-  "notes": "优化Mod、整合包、资源包、数据包、光影包的下载安装界面，大改了下载逻辑，极大程度上提升下载安装速度。",
+  "version": "1.6.0",
+  "notes": "1.加入UI动画。\n2.健壮正版登录逻辑。\n3.新增游戏MP3资源提取入口。\n4.增加启动报错分析。\n5.新增官启工具包。\n6.新增空间查看和一键清理功能。",
   "force": false,
   "files": {
     "windows": {
       "url": "https://raw.githubusercontent.com/Jerry-Play-MC/Jerry-Craft-Launcher_WPF/main/Updates/Jerry_Craft_Launcher.exe",
-      "sha256": "c331f7a96c4fa7a45525cdb8f8ef9e1cb4fa19ea8c10f84ce4d39d63f09cd190",
-      "size": 1636352
+      "sha256": "001dd2c4283e0c3258fb3a853c147e101da1fb2e9229bb4284e957ee07692c10",
+      "size": 2637312
     }
   }
 }

@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
@@ -32,6 +33,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     {
         public LaunchPhase Phase;
         public string Message;
+        public int? ExitCode;
     }
 
     public class LaunchContext
@@ -54,6 +56,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public int Height { get; set; }
         public string InitMemory { get; set; }
         public string MaxMemory { get; set; }
+
+        /// <summary>用户在设置中填写的附加 JVM 参数（空格分隔）。</summary>
+        public string ExtraJvmArgs { get; set; }
+        /// <summary>游戏 Java 进程优先级：idle / belownormal / normal / abovenormal / high。</summary>
+        public string ProcessPriority { get; set; }
+        /// <summary>Java 进程的实际退出码；进程尚未退出时为 null。</summary>
+        public int? ExitCode { get; set; }
 
         public Action<LaunchProgress> OnProgress { get; set; }
 
@@ -110,6 +119,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (!string.IsNullOrEmpty(accessToken)) ctx.AccessToken = accessToken;
             if (!string.IsNullOrEmpty(userType)) ctx.UserType = userType;
             if (onProgress != null) ctx.OnProgress = onProgress;
+
+            // 游戏启动设置：附加 JVM 参数 / 进程优先级 / 窗口大小
+            try
+            {
+                ctx.ExtraJvmArgs = SettingsManager.GetExtraJvmArgs();
+                ctx.ProcessPriority = SettingsManager.GetProcessPriority();
+                int w = SettingsManager.GetWindowWidth();
+                int h = SettingsManager.GetWindowHeight();
+                if (w > 0) ctx.Width = w;
+                if (h > 0) ctx.Height = h;
+            }
+            catch { }
 
             return ctx;
         }
@@ -209,6 +230,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 AppendLoaderJvmArgs(cmd, context, root);
                 AddJvmArgsFromJson(cmd, root, context, nativesDir);
+                AppendUserJvmArgs(cmd, context);
 
                 if (!string.IsNullOrEmpty(nativesDir))
                     cmd.Add($"-Djava.library.path={nativesDir}");
@@ -233,6 +255,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 Console.WriteLine(string.Join(" ",
                     cmd.ConvertAll(a => a.Contains(" ") ? "\"" + a + "\"" : a).ToArray()));
 
+                EnsureAutoLanguage(context);
                 StartProcess(cmd, context);
             }
             catch (Exception ex)
@@ -360,6 +383,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 return;
             }
 
+            // 压缩游戏开启时，补全资源前先重新应用一次同名资源优化
+            if (GameAssetCompressor.IsEnabled())
+            {
+                try
+                {
+                    var cr = GameAssetCompressor.OptimizeForAssetIndex(context.MinecraftDir, assetIndexId);
+                    if (cr.UpdatedIndexes > 0 || cr.RemappedObjects > 0)
+                        recordLog(LogLevel.Info,
+                            $"[{LoaderName}] [Assets] 压缩游戏：重映射 {cr.RemappedObjects} 项，更新 {cr.UpdatedIndexes} 个索引");
+                }
+                catch (Exception ex)
+                {
+                    recordLog(LogLevel.Warn, $"[{LoaderName}] [Assets] 压缩游戏优化失败: {ex.Message}");
+                }
+            }
+
             Dictionary<string, object> root;
             try
             {
@@ -389,13 +428,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 string subDir = hash.Substring(0, 2);
                 string full = Path.Combine(objectsDir, subDir, hash);
+                long expectedSize = JsonHelper.GetLong(obj, "size", -1);
 
-                // 检查文件是否存在，且大小不为 0
+                // 检查文件存在、大小与 assetIndex 一致；大小不符说明下载被截断或文件损坏，
+                // 必须删除重下，否则语言文件等会一直报 JSON 解析失败。
                 bool exists = false;
                 try
                 {
-                    if (File.Exists(full) && new FileInfo(full).Length > 0)
-                        exists = true;
+                    if (File.Exists(full))
+                    {
+                        long actualSize = new FileInfo(full).Length;
+                        if (actualSize > 0 && (expectedSize <= 0 || actualSize == expectedSize))
+                            exists = true;
+                        else if (actualSize > 0)
+                            recordLog(LogLevel.Warn,
+                                $"[{LoaderName}] [Assets] 大小不符，重新下载: {kv.Key}（{actualSize}/{expectedSize}）");
+                    }
                 }
                 catch { }
 
@@ -405,7 +453,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 string url = $"https://resources.download.minecraft.net/{subDir}/{hash}";
                 try
                 {
+                    if (File.Exists(full))
+                    {
+                        try { File.Delete(full); } catch { }
+                    }
+
                     DownloadFileSimple(url, full);
+
+                    long actualSize = new FileInfo(full).Length;
+                    string actualSha1 = ComputeFileSha1(full);
+                    if (!string.Equals(actualSha1, hash, StringComparison.OrdinalIgnoreCase) ||
+                        (expectedSize > 0 && actualSize != expectedSize))
+                    {
+                        try { File.Delete(full); } catch { }
+                        throw new Exception($"SHA1/大小校验失败：期望 {hash}/{expectedSize}，实际 {actualSha1}/{actualSize}");
+                    }
+
                     downloaded++;
                 }
                 catch (Exception ex)
@@ -419,6 +482,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (missing > 0)
             {
                 recordLog(LogLevel.Info, $"[{LoaderName}] [Assets] 检查完成：缺失 {missing}，补全 {downloaded}，失败 {failed}");
+            }
+        }
+
+        private static string ComputeFileSha1(string path)
+        {
+            using (var sha = SHA1.Create())
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                byte[] hash = sha.ComputeHash(fs);
+                var sb = new StringBuilder(hash.Length * 2);
+                foreach (var b in hash) sb.Append(b.ToString("x2"));
+                return sb.ToString();
             }
         }
 
@@ -439,10 +514,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             using (var netStream = resp.GetResponseStream())
             using (var fs = File.Create(dest))
             {
+                long total = resp.ContentLength;
+                long received = 0;
                 byte[] buf = new byte[81920];
                 int read;
                 while ((read = netStream.Read(buf, 0, buf.Length)) > 0)
+                {
                     fs.Write(buf, 0, read);
+                    received += read;
+                }
+
+                if (total > 0 && received != total)
+                    throw new IOException($"下载不完整: {received}/{total}");
             }
         }
 
@@ -451,11 +534,19 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             try { Console.WriteLine($"[{LoaderName}] [{phase}] {message}"); }
             catch { }
 
+            if (phase == LaunchPhase.Failed)
+                GameLauncher.LastLaunchFailed = true;
+
             var h = ctx != null ? ctx.OnProgress : null;
             if (h == null) return;
             try
             {
-                h(new LaunchProgress { Phase = phase, Message = message });
+                h(new LaunchProgress
+                {
+                    Phase = phase,
+                    Message = message,
+                    ExitCode = ctx != null ? ctx.ExitCode : null
+                });
             }
             catch { }
         }
@@ -1371,6 +1462,124 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             return "linux";
         }
 
+        /// <summary>把用户在设置里填写的附加 JVM 参数追加到 Java 命令行。</summary>
+        private static void AppendUserJvmArgs(List<string> cmd, LaunchContext context)
+        {
+            if (cmd == null || context == null || string.IsNullOrWhiteSpace(context.ExtraJvmArgs)) return;
+
+            var tokens = SplitCommandLine(context.ExtraJvmArgs);
+            foreach (var token in tokens)
+            {
+                if (!string.IsNullOrEmpty(token)) cmd.Add(token);
+            }
+        }
+
+        private static List<string> SplitCommandLine(string line)
+        {
+            var args = new List<string>();
+            if (string.IsNullOrEmpty(line)) return args;
+
+            var current = new StringBuilder();
+            bool inQuotes = false;
+            bool hasToken = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+
+                if (c == '"')
+                {
+                    inQuotes = !inQuotes;
+                    hasToken = true;
+                    continue;
+                }
+
+                if (char.IsWhiteSpace(c) && !inQuotes)
+                {
+                    if (hasToken || current.Length > 0)
+                    {
+                        args.Add(current.ToString());
+                        current.Clear();
+                        hasToken = false;
+                    }
+                    continue;
+                }
+
+                current.Append(c);
+                hasToken = true;
+            }
+
+            if (hasToken || current.Length > 0) args.Add(current.ToString());
+            return args;
+        }
+
+        /// <summary>
+        /// 自动设置游戏语言：开启时若游戏目录下没有 options.txt，则新建并写入
+        /// lang:&lt;启动器当前语言&gt;（zh-CN → zh_cn）；已有 options.txt 不会改动。
+        /// </summary>
+        private void EnsureAutoLanguage(LaunchContext context)
+        {
+            try
+            {
+                if (context == null || context.IsServer) return;
+                if (!SettingsManager.GetAutoSetLanguage()) return;
+
+                string gameDir = context.GetGameDir();
+                if (string.IsNullOrEmpty(gameDir)) return;
+
+                Directory.CreateDirectory(gameDir);
+                string optionsPath = Path.Combine(gameDir, "options.txt");
+                if (File.Exists(optionsPath)) return;
+
+                string lang = Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Current ?? "zh-CN";
+                lang = lang.Replace('-', '_').ToLowerInvariant();
+
+                File.WriteAllText(optionsPath, "lang:" + lang + Environment.NewLine, new UTF8Encoding(false));
+                recordLog(LogLevel.Info, $"[语言] 未找到 options.txt，已创建并写入 lang:{lang}: {optionsPath}");
+            }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[语言] 自动写入 options.txt 失败: " + ex.Message);
+            }
+        }
+
+        private void ApplyProcessPriority(Process proc, string priority)
+        {
+            if (proc == null || string.IsNullOrEmpty(priority)) return;
+
+            ProcessPriorityClass pc;
+            switch (priority.Trim().ToLowerInvariant())
+            {
+                case "idle":
+                case "low":
+                    pc = ProcessPriorityClass.Idle;
+                    break;
+                case "belownormal":
+                    pc = ProcessPriorityClass.BelowNormal;
+                    break;
+                case "normal":
+                    return; // 系统默认，无需额外设置
+                case "abovenormal":
+                    pc = ProcessPriorityClass.AboveNormal;
+                    break;
+                case "high":
+                    pc = ProcessPriorityClass.High;
+                    break;
+                default:
+                    return;
+            }
+
+            try
+            {
+                proc.PriorityClass = pc;
+                recordLog(LogLevel.Info, $"[{LoaderName}] 已设置游戏进程优先级: {pc}");
+            }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, $"[{LoaderName}] 设置游戏进程优先级失败: {ex.Message}");
+            }
+        }
+
         protected void StartProcess(List<string> cmd, LaunchContext context)
         {
             string argsStr = BuildArgumentString(cmd);
@@ -1428,6 +1637,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 proc.BeginOutputReadLine();
                 proc.BeginErrorReadLine();
 
+                ApplyProcessPriority(proc, context.ProcessPriority);
+
                 recordLog(LogLevel.Info, $"[{LoaderName}] 进程已启动，PID = {proc.Id}");
                 recordLog(LogLevel.Info, $"[{LoaderName}] 等待 Java 退出...");
 
@@ -1435,6 +1646,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 proc.WaitForExit(int.MaxValue);
 
                 recordLog(LogLevel.Info, $"[{LoaderName}] Java 进程已退出，退出码 {proc.ExitCode}");
+                context.ExitCode = proc.ExitCode;
+                GameLauncher.LastExitCode = proc.ExitCode;
 
                 if (!runningReported)
                 {
@@ -1675,14 +1888,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 var app = System.Windows.Application.Current;
                 if (app != null && app.Dispatcher != null)
                 {
-                    var r = app.Dispatcher.Invoke(() =>
-                        System.Windows.MessageBox.Show(
-                            msg,
-                            "Java 版本提示",
-                            System.Windows.MessageBoxButton.YesNo,
-                            System.Windows.MessageBoxImage.Warning));
-
-                    return r == System.Windows.MessageBoxResult.Yes;
+                    return app.Dispatcher.Invoke(() =>
+                        EmbeddedDialogHost.Confirm("Java 版本提示", msg));
                 }
 
                 // 没有 Application（例如控制台单元测试）→ 默认下载

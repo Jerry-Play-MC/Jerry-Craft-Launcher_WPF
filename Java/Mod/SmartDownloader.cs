@@ -5,6 +5,8 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -55,18 +57,30 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         public static async Task<bool> DownloadAsync(string url, string dest,
-            Action<double> progress = null, CancellationToken ct = default(CancellationToken))
+            Action<double> progress = null, CancellationToken ct = default(CancellationToken),
+            string expectedSha256 = null, string expectedSha1 = null,
+            string tempNamePrefix = null)
         {
             if (string.IsNullOrEmpty(url) || string.IsNullOrEmpty(dest)) return false;
 
-            string temp = dest + ".jcdl";
-            TryDelete(temp);
+            // 所有中间文件（分片、拼接后的完整临时文件）都放在启动器 tempPath 下，
+            // 校验通过后才移动到最终位置；加载器下载会传入 loader 前缀按时间戳命名。
+            string workDir;
+            try
+            {
+                workDir = LoaderTempDirectory.Create(string.IsNullOrEmpty(tempNamePrefix)
+                    ? "download" : tempNamePrefix);
+            }
+            catch
+            {
+                workDir = Path.Combine(App.tempPath, "Download_" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(workDir);
+            }
+            string temp = Path.Combine(workDir, "download.tmp");
 
             try
             {
-                string dir = Path.GetDirectoryName(dest);
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                    Directory.CreateDirectory(dir);
+                Directory.CreateDirectory(workDir);
 
                 long size = await GetSizeAsync(url, ct);
                 bool canSplit = size >= MinSizeForSplit && SupportsSplit(url);
@@ -87,27 +101,121 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 if (!ok)
                 {
-                    TryDelete(temp);
+                    CleanupWorkDir(workDir);
                     return false;
                 }
 
-                // 先写临时文件，成功后再替换目标，避免下载失败把已有的好文件删掉
-                if (File.Exists(dest)) File.Delete(dest);
-                File.Move(temp, dest);
+                // 拼接完成后先校验长度（有哈希时也校验哈希），通过后才移动到目标位置
+                if (!VerifyCompleteFile(temp, size, expectedSha256, expectedSha1))
+                {
+                    CleanupWorkDir(workDir);
+                    return false;
+                }
+
+                if (!MoveIntoPlace(temp, dest))
+                {
+                    CleanupWorkDir(workDir);
+                    return false;
+                }
+
+                CleanupWorkDir(workDir);
                 return true;
             }
             catch
             {
-                TryDelete(temp);
+                CleanupWorkDir(workDir);
                 return false;
             }
         }
 
         /// <summary>同步版本，给还在用同步下载的安装器调用。</summary>
         public static bool DownloadSync(string url, string dest,
-            Action<double> progress = null, CancellationToken ct = default(CancellationToken))
+            Action<double> progress = null, CancellationToken ct = default(CancellationToken),
+            string expectedSha256 = null, string expectedSha1 = null,
+            string tempNamePrefix = null)
         {
-            return DownloadAsync(url, dest, progress, ct).GetAwaiter().GetResult();
+            return DownloadAsync(url, dest, progress, ct, expectedSha256, expectedSha1, tempNamePrefix)
+                .GetAwaiter().GetResult();
+        }
+
+        // ===================== 校验 / 移动 / 清理 =====================
+
+        private static bool VerifyCompleteFile(string file, long expectedSize,
+            string expectedSha256, string expectedSha1)
+        {
+            try
+            {
+                if (!File.Exists(file)) return false;
+
+                var info = new FileInfo(file);
+                if (info.Length <= 0) return false;
+                if (expectedSize >= 0 && info.Length != expectedSize) return false;
+
+                if (!string.IsNullOrEmpty(expectedSha256))
+                {
+                    string actual = ComputeHash(file, SHA256.Create());
+                    if (!string.Equals(actual, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                        return false;
+                }
+
+                if (!string.IsNullOrEmpty(expectedSha1))
+                {
+                    string actual = ComputeHash(file, SHA1.Create());
+                    if (!string.Equals(actual, expectedSha1, StringComparison.OrdinalIgnoreCase))
+                        return false;
+                }
+
+                return true;
+            }
+            catch { return false; }
+        }
+
+        private static string ComputeHash(string file, HashAlgorithm algorithm)
+        {
+            using (algorithm)
+            using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
+                81920, FileOptions.SequentialScan))
+            {
+                byte[] hash = algorithm.ComputeHash(fs);
+                var sb = new StringBuilder(hash.Length * 2);
+                foreach (var b in hash) sb.Append(b.ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        private static bool MoveIntoPlace(string temp, string dest)
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(dest);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                    Directory.CreateDirectory(dir);
+
+                if (File.Exists(dest)) File.Delete(dest);
+
+                try
+                {
+                    File.Move(temp, dest);
+                }
+                catch
+                {
+                    // 跨盘时退化为复制 + 删除临时文件
+                    try { File.Copy(temp, dest, true); }
+                    catch { TryDelete(dest); return false; }
+                    TryDelete(temp);
+                }
+
+                return File.Exists(dest);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void CleanupWorkDir(string dir)
+        {
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
         }
 
         // ===================== 单线程下载（带慢速检测） =====================

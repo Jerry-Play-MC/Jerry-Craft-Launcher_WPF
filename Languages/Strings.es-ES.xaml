@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:s="clr-namespace:System;assembly=mscorlib">
 
@@ -316,5 +316,66 @@
 
     <s:String x:Key="Settings.Language">Idioma</s:String>
     <s:String x:Key="Settings.LanguageDesc">Cambia el idioma de la interfaz del launcher. Se aplica inmediatamente.</s:String>
+
+    <s:String x:Key="Nav.Toolbox">Caja de herramientas</s:String>
+    <s:String x:Key="Toolbox.Title">Caja de herramientas</s:String>
+    <s:String x:Key="Toolbox.Subtitle">Utilidades</s:String>
+    <s:String x:Key="Toolbox.ExtractResources">Extraer recursos</s:String>
+    <s:String x:Key="Toolbox.Extract.Title">Extraer recursos</s:String>
+    <s:String x:Key="Toolbox.Extract.Desc">Busca efectos de sonido en los índices de recursos del juego y convierte los seleccionados a MP3 (192 kbps).</s:String>
+    <s:String x:Key="Toolbox.Search">Buscar sonidos (p. ej. menu, music)</s:String>
+    <s:String x:Key="Toolbox.Category">Categoría</s:String>
+    <s:String x:Key="Toolbox.Category.All">Todos los sonidos</s:String>
+    <s:String x:Key="Toolbox.Category.Records">Música de discos</s:String>
+    <s:String x:Key="Toolbox.Category.Music">Música del juego</s:String>
+    <s:String x:Key="Toolbox.Category.Other">Otros sonidos</s:String>
+    <s:String x:Key="Toolbox.Loading">Analizando índices de recursos…</s:String>
+    <s:String x:Key="Toolbox.Empty">No se encontraron sonidos</s:String>
+    <s:String x:Key="Toolbox.Count">Sonidos: {0}, seleccionados: {1}</s:String>
+    <s:String x:Key="Toolbox.Exists">Disponible</s:String>
+    <s:String x:Key="Toolbox.Missing">Archivo faltante</s:String>
+    <s:String x:Key="Toolbox.Export">Exportar a MP3</s:String>
+    <s:String x:Key="Toolbox.Exporting">Exportando…</s:String>
+    <s:String x:Key="Toolbox.SelectAll">Seleccionar todo lo mostrado</s:String>
+    <s:String x:Key="Toolbox.ClearSelection">Limpiar selección</s:String>
+    <s:String x:Key="Toolbox.NoSelection">Selecciona primero los sonidos que quieras exportar (mantén Ctrl / Mayús para seleccionar varios).</s:String>
+    <s:String x:Key="Toolbox.ChooseFolder">Elige una carpeta para los archivos MP3</s:String>
+    <s:String x:Key="Toolbox.ExportTaskName">Exportar audio MP3 ({0} archivos)</s:String>
+    <s:String x:Key="Toolbox.ExportedTitle">Exportación completada</s:String>
+    <s:String x:Key="Toolbox.Exported">Exportación completada: {0} correctos, {1} fallidos.</s:String>
+    <s:String x:Key="Toolbox.ExportErrors">Detalles del error:\n{0}</s:String>
+    <s:String x:Key="Toolbox.ScanFailed">Error al leer los índices de recursos: </s:String>
+    <s:String x:Key="Toolbox.OfficialResources">Herramientas del lanzador oficial</s:String>
+    <s:String x:Key="Toolbox.Official.Title">Herramientas del lanzador oficial</s:String>
+    <s:String x:Key="Toolbox.Official.Desc">Migra datos del juego, importa/exporta la carpeta del lanzador oficial y repara las versiones que faltan. Cierra el lanzador oficial antes de usar estas herramientas.</s:String>
+    <s:String x:Key="Toolbox.Official.CloseOfficialFirst">El lanzador oficial se está ejecutando. Ciérralo antes de usar estas herramientas.</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Title">Migración de datos</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Desc">Mueve los datos de tu juego fuera de la carpeta de usuario de la unidad C.</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Button">Migrar datos</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Choose">Elige dónde se ubicará el .minecraft migrado (se usará una carpeta .minecraft dentro de ella)</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Title">Importar al lanzador oficial</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Desc">Importa el .minecraft del lanzador actual al lanzador oficial y añade perfiles de inicio para las versiones importadas. No ejecutes el lanzador oficial durante la importación.</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Button">Importar al oficial</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Title">Exportar carpeta del lanzador oficial</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Desc">Copia el .minecraft del lanzador oficial a la ubicación elegida y elimina los archivos que no son del entorno de Minecraft ni datos del juego (archivos launcher_*, registros, credenciales de cuenta, cachés, etc.).</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Button">Exportar carpeta oficial</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Choose">Elige la ubicación de exportación (se creará una carpeta .minecraft dentro de ella)</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Title">Reparar visualización de versiones</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Desc">Restaura las versiones del juego que existen en disco pero no se muestran en el lanzador oficial.</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Button">Reparar versiones</s:String>
+    <s:String x:Key="Toolbox.Official.Busy">Procesando, espera por favor…</s:String>
+    <s:String x:Key="Toolbox.Official.TaskMigrate">Migrar los datos de juego del lanzador oficial</s:String>
+    <s:String x:Key="Toolbox.Official.TaskImport">Importar .minecraft al lanzador oficial</s:String>
+    <s:String x:Key="Toolbox.Official.TaskExport">Exportar el .minecraft del lanzador oficial</s:String>
+    <s:String x:Key="Toolbox.Official.TaskFix">Reparar la visualización de versiones del lanzador oficial</s:String>
+    <s:String x:Key="Toolbox.Official.NotExists">No se encontró la carpeta del lanzador oficial:</s:String>
+    <s:String x:Key="Toolbox.Official.AlreadyMigrated">Esta carpeta ya es una unión de directorios (o vínculo simbólico); no hace falta volver a migrarla.</s:String>
+    <s:String x:Key="Toolbox.Official.DestNotEmpty">La carpeta de destino ya existe y no está vacía:</s:String>
+    <s:String x:Key="Toolbox.Official.MigrateDone">Migración completada:\nNueva ubicación: {0}\nUnión: {1}</s:String>
+    <s:String x:Key="Toolbox.Official.ImportDone">Importación completada: se copiaron {0} archivos, se revisaron {1} versiones oficiales y se añadieron {2} perfiles de inicio.</s:String>
+    <s:String x:Key="Toolbox.Official.ExportDone">Exportación completada: se conservaron {0} archivos del entorno/datos del juego y se filtraron los archivos privados del lanzador oficial.</s:String>
+    <s:String x:Key="Toolbox.Official.FixDone">Reparación completada: se revisaron {0} versiones y se añadieron {1} perfiles de inicio.</s:String>
+    <s:String x:Key="Toolbox.Official.Error">La operación falló:</s:String>
+    <s:String x:Key="Toolbox.Official.PartialErrors">Algunos archivos fallaron:\n{0}</s:String>
 
 </ResourceDictionary>

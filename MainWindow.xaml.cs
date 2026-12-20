@@ -24,6 +24,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private readonly DownloadView _downloadView = new DownloadView();
         private readonly ServerView _serverView = new ServerView();
         private readonly SettingsView _settingsView = new SettingsView();
+        private readonly ToolboxView _toolboxView = new ToolboxView();
         private readonly TaskView _taskView = new TaskView();
 
         public MainWindow()
@@ -59,8 +60,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         rb.IsEnabled = false;
                 }
             }
-
-            if (TaskButton != null) TaskButton.IsEnabled = false;
         }
 
         /// <summary>解除任务页锁定（更新失败/取消时调用）。</summary>
@@ -77,8 +76,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         rb.IsEnabled = true;
                 }
             }
-
-            if (TaskButton != null) TaskButton.IsEnabled = true;
         }
 
         private void RootGrid_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -86,14 +83,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             RootGrid.Clip = new RectangleGeometry(
                 new Rect(0, 0, RootGrid.ActualWidth, RootGrid.ActualHeight),
                 CornerRadiusValue, CornerRadiusValue);
-        }
-
-        private void TaskButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (TasksNavButton != null)
-                TasksNavButton.IsChecked = true;   // 会触发 TopNav_Checked 切页
-            else
-                MainContent.Content = _taskView;
         }
 
         private void CloseTaskOverlay(object sender, MouseButtonEventArgs e)
@@ -145,15 +134,47 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 return;
             }
 
+            FrameworkElement target = null;
             switch (rb.Tag as string)
             {
-                case "Launch": MainContent.Content = _launchView; break;
-                case "Download": MainContent.Content = _downloadView; break;
-                case "Server": MainContent.Content = _serverView; break;
-                case "Settings": MainContent.Content = _settingsView; break;
-                case "Tasks": MainContent.Content = _taskView; break;
+                case "Launch": target = _launchView; break;
+                case "Download": target = _downloadView; break;
+                case "Server": target = _serverView; break;
+                case "Settings": target = _settingsView; break;
+                case "Toolbox": target = _toolboxView; break;
+                case "Tasks": target = _taskView; break;
+            }
+
+            if (target == null || ReferenceEquals(MainContent.Content, target)) return;
+
+            int newIndex = NavIndex(rb.Tag as string);
+            bool movingRight = _lastNavIndex >= 0 && newIndex >= _lastNavIndex;
+            _lastNavIndex = newIndex;
+
+            MainContent.Content = target;
+
+            // 主内容区包含整棵树，只做位移动画避免整页重绘造成掉帧
+            if (movingRight)
+                UiTransition.PlayHorizontal(MainContent, 18, 190);
+            else
+                UiTransition.PlayHorizontal(MainContent, -18, 190);
+        }
+
+        private static int NavIndex(string tag)
+        {
+            switch (tag)
+            {
+                case "Launch": return 0;
+                case "Download": return 1;
+                case "Server": return 2;
+                case "Settings": return 3;
+                case "Toolbox": return 4;
+                case "Tasks": return 5;
+                default: return 0;
             }
         }
+
+        private int _lastNavIndex = 0;
 
         private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
@@ -253,6 +274,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             MouseLeftButtonUp += onUp;
         }
 
+        private void Maximize_Click(object sender, RoutedEventArgs e)
+        {
+            ToggleMaximize();
+        }
+
+        private void ToggleMaximize()
+        {
+            try
+            {
+                WindowState = WindowState == WindowState.Maximized
+                    ? WindowState.Normal
+                    : WindowState.Maximized;
+            }
+            catch { }
+        }
+
         private void Minimize_Click(object sender, RoutedEventArgs e)
         {
             RootGrid.RenderTransformOrigin = new Point(0.5, 1);
@@ -281,6 +318,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         protected override void OnStateChanged(EventArgs e)
         {
             base.OnStateChanged(e);
+
+            if (MaximizeButton != null)
+                MaximizeButton.Content = WindowState == WindowState.Maximized ? "❐" : "□";
 
             if (WindowState == WindowState.Minimized)
             {

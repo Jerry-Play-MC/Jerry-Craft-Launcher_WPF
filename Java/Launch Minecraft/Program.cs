@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -11,6 +11,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 {
     public static class GameLauncher
     {
+        /// <summary>最近一次启动的 Java 进程退出码；未启动进程时为 -1。</summary>
+        public static int LastExitCode = -1;
+        /// <summary>最近一次启动过程中是否向 UI 报告过 LaunchPhase.Failed。</summary>
+        public static bool LastLaunchFailed;
+
         public static int Run(string launchType, string folderPath,
                       string launchVersion, bool isolated, string javaBaseDir,
                       string username = null, string uuid = null,
@@ -20,6 +25,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             try
             {
                 try { Console.OutputEncoding = Encoding.GetEncoding(936); } catch { }
+                LastExitCode = -1;
+                LastLaunchFailed = false;
 
                 if (string.IsNullOrEmpty(launchType))
                     throw new ArgumentException("launchType 不能为空");
@@ -139,12 +146,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
 
                 Console.WriteLine("[完成] 全部处理完成");
-                return 0;
+                return LastExitCode >= 0 ? LastExitCode : 0;
             }
             catch (Exception ex)
             {
                 try { Console.Error.WriteLine($"[错误] {ex.GetType().Name}: {ex.Message}"); }
                 catch { }
+                LastLaunchFailed = true;
                 return 1;
             }
         }

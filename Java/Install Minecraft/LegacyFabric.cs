@@ -377,7 +377,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             if (stage != null)
                                 group?.UpdateStage(stage, (double)n / total, $"{n}/{total}");
                         }
-                        catch (OperationCanceledException) { throw; }
+                        catch (OperationCanceledException) { return; }
                         catch (Exception ex)
                         {
                             lock (statLock)
@@ -479,7 +479,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 try
                 {
-                    SingleDownload(url, tmpPath, task.ShowProgress, ct);
+                    if (!SmartDownloader.DownloadSync(url, tmpPath, null, ct, tempNamePrefix: "legacyfabric"))
+                        SingleDownload(url, tmpPath, task.ShowProgress, ct);
 
                     bool isJar = dest.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||
                                  dest.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);

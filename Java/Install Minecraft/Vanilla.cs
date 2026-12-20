@@ -125,6 +125,33 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string assetIndexId = DownloadAssetIndex(versionRoot, assetsDir, ct);
             group?.CompleteStage(stages?.AssetIndex);
 
+            // 压缩游戏：下载 assets 之前先按同名文件做压缩优化，改写 assetIndex 与所有版本 JSON 的哈希
+            if (!string.IsNullOrEmpty(assetIndexId) && GameAssetCompressor.IsEnabled())
+            {
+                try
+                {
+                    var cr = GameAssetCompressor.OptimizeForAssetIndex(minecraftDir, assetIndexId);
+                    recordLog(LogLevel.Info,
+                        $"[Vanilla] 压缩游戏：重映射 {cr.RemappedObjects} 个资源条目，更新 {cr.UpdatedIndexes} 个索引、{cr.UpdatedVersionFiles} 个版本 JSON");
+
+                    // 同步内存中 versionRoot 的 assetIndex 哈希
+                    var diskRoot = ParseJsonObject(ReadAllTextShared(versionJsonPath));
+                    var diskAi = diskRoot != null ? JsonHelper.GetObject(diskRoot, "assetIndex") : null;
+                    var memAi = JsonHelper.GetObject(versionRoot, "assetIndex");
+                    if (diskAi != null && memAi != null)
+                    {
+                        string sha = JsonHelper.GetString(diskAi, "sha1");
+                        if (!string.IsNullOrEmpty(sha)) memAi["sha1"] = sha;
+                        long sz = JsonHelper.GetLong(diskAi, "size", -1);
+                        if (sz >= 0) memAi["size"] = sz;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    recordLog(LogLevel.Warn, "[Vanilla] 压缩游戏优化失败(不致命): " + ex.Message);
+                }
+            }
+
             // ═══ 阶段 5：Download log config（失败不致命） ═══
             if (stages?.LogConfig != null)
                 group?.UpdateStage(stages.LogConfig, 0, "Downloading");
@@ -217,7 +244,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(versionJsonUrl))
                 throw new Exception($"version_manifest.json 中未找到版本 {version}");
 
-            string tempJsonPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+            string tempJsonPath = System.IO.Path.Combine(App.tempPath,
                 $"mc_server_{version}_{Guid.NewGuid():N}.json");
             try
             {
@@ -319,7 +346,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             if (stage != null && (n % 4 == 0 || n == total))
                                 group?.UpdateStage(stage, (double)n / total, $"{n}/{total}");
                         }
-                        catch (OperationCanceledException) { throw; }
+                        catch (OperationCanceledException) { return; }
                         catch (Exception ex)
                         {
                             lock (statLock)
@@ -413,7 +440,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 completed++;
                             }
                         }
-                        catch (OperationCanceledException) { throw; }
+                        catch (OperationCanceledException) { return; }
                         catch (Exception ex)
                         {
                             lock (statLock)
@@ -980,18 +1007,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                     if (!string.IsNullOrEmpty(sha1))
                     {
-                        long fileSize = 0;
-                        try { fileSize = new FileInfo(tmpPath).Length; } catch { }
-
-                        bool shouldVerify = strictMode || fileSize > SMALL_FILE_SHA1_SKIP;
-                        if (shouldVerify)
+                        // 小文件也必须校验 SHA1：之前 64KB 以下跳过校验，下载被截断的语言文件等
+                        // 会顶着正确的文件名留在 objects 下，游戏加载语言/资源时就会报 JSON 解析错误。
+                        string actual = ComputeSha1(tmpPath);
+                        if (!actual.Equals(sha1, StringComparison.OrdinalIgnoreCase))
                         {
-                            string actual = ComputeSha1(tmpPath);
-                            if (!actual.Equals(sha1, StringComparison.OrdinalIgnoreCase))
-                            {
-                                try { File.Delete(tmpPath); } catch { }
-                                throw new Exception($"SHA1 校验失败: 期望 {sha1}, 实际 {actual}");
-                            }
+                            try { File.Delete(tmpPath); } catch { }
+                            throw new Exception($"SHA1 校验失败: 期望 {sha1}, 实际 {actual}");
                         }
                     }
 
@@ -1091,7 +1113,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             Console.Write($"\r[下载中] {System.IO.Path.GetFileName(dest)} - {pct}%   ");
                             try { Console.Out.Flush(); } catch { }
                         }
-                    }, ct);
+                    }, ct, tempNamePrefix: "vanilla");
 
                     if (smartOk)
                     {

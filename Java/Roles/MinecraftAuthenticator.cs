@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Collections;               // ★ IList / IDictionary 相关
 using System.Collections.Generic;
@@ -10,6 +10,18 @@ using static Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog;
 
 namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 {
+    /// <summary>缓存的 Microsoft 登录凭据已经失效（密码更改、令牌过期或被撤销），必须重新登录。</summary>
+    public class MinecraftAuthReLoginException : Exception
+    {
+        public MinecraftAuthReLoginException(string message, Exception inner = null) : base(message, inner) { }
+    }
+
+    /// <summary>Microsoft 登录成功，但该账户没有可用的 Minecraft Java 版档案/游戏许可。</summary>
+    public class MinecraftNotOwnedException : Exception
+    {
+        public MinecraftNotOwnedException(string message, Exception inner = null) : base(message, inner) { }
+    }
+
     public class MinecraftAuthenticator
     {
         static MinecraftAuthenticator()
@@ -67,16 +79,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 recordLog(LogLevel.Info, "[认证] 成功！账号已保存至: " + targetPath);
                 return targetPath;
             }
-            catch (Exception ex) when (
-                ex.Message.Contains("XSTS") ||
-                ex.Message.Contains("minecraftservices") ||
-                ex.Message.Contains("403") ||
-                ex.Message.Contains("401"))
+            catch (MinecraftNotOwnedException ex)
             {
-                recordLog(LogLevel.Error, "[认证错误] 交换 Minecraft Token 失败: " + ex.Message);
-                recordLog(LogLevel.Error, "[认证错误] 堆栈: " + ex.StackTrace);
-
-                return CacheAzureRefreshTokenOnly(azureResult.refresh_token);
+                // 账户未购买 Minecraft / 尚未生成 Java 档案：只在这种情况下暂存刷新令牌，
+                // 并明确抛出错误让用户看到；绝不能把其他登录失败伪装成“等待 Mojang 审核”。
+                recordLog(LogLevel.Error, "[认证错误] 该账户没有可用的 Minecraft Java 版档案: " + ex.Message);
+                try { CacheAzureRefreshTokenOnly(azureResult.refresh_token); }
+                catch (Exception cacheEx) { recordLog(LogLevel.Warn, "[认证] 暂存刷新令牌失败: " + cacheEx.Message); }
+                throw new MinecraftNotOwnedException(
+                    LanguageManager.Get("Auth.NotOwned") + "\n" + LanguageManager.Get("Auth.NotOwnedCacheSaved"), ex);
             }
         }
 
@@ -92,17 +103,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var data = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
             string refreshToken = data["refreshToken"].ToString();
 
-            RefreshAzureToken(refreshToken, out string newAccessToken, out string newRefreshToken);
-
-            MinecraftAuthResult mcResult = ExchangeToMinecraft(newAccessToken);
-
-            string userPath = GetDefaultAccountPath(mcResult.Uuid, mcResult.Username);
-            SaveAccount(userPath, mcResult, newRefreshToken);
-
-            try { File.Delete(cacheFilePath); } catch { }
-
-            recordLog(LogLevel.Info, "[缓存登录] 完成，账号路径: " + userPath);
-            return userPath;
+            try
+            {
+                RefreshAzureToken(refreshToken, out string newAccessToken, out string newRefreshToken);
+                MinecraftAuthResult mcResult = ExchangeToMinecraft(newAccessToken);
+                string userPath = GetDefaultAccountPath(mcResult.Uuid, mcResult.Username);
+                SaveAccount(userPath, mcResult, newRefreshToken);
+                try { File.Delete(cacheFilePath); } catch { }
+                recordLog(LogLevel.Info, "[缓存登录] 完成，账号路径: " + userPath);
+                return userPath;
+            }
+            catch (MinecraftAuthReLoginException)
+            {
+                // 缓存的刷新令牌已失效（例如账户改密码），删除过期缓存避免每次启动都被提示重试。
+                try { File.Delete(cacheFilePath); } catch { }
+                throw;
+            }
         }
 
         public string CacheAzureCredentialsOnly()
@@ -198,12 +214,26 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                               "&scope=" + Uri.EscapeDataString(string.Join(" ", _scopes));
 
             recordLog(LogLevel.Info, "[刷新 Azure Token] 请求中...");
-            string json = PostForm(tokenUrl, postData);
+            string json;
+            try
+            {
+                json = PostForm(tokenUrl, postData);
+            }
+            catch (Exception ex)
+            {
+                if (IsReLoginRequiredError(ex.Message))
+                    throw new MinecraftAuthReLoginException(LanguageManager.Get("Auth.PasswordChanged"), ex);
+                throw;
+            }
             var result = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
             if (result.ContainsKey("error"))
             {
-                throw new Exception(string.Format(LanguageManager.Get("Auth.RefreshFailed"),
-                    result["error"], result["error_description"]));
+                string errorCode = Convert.ToString(result["error"]) ?? "";
+                string errorDesc = result.ContainsKey("error_description")
+                    ? Convert.ToString(result["error_description"]) : "";
+                if (IsReLoginRequiredError(errorCode + " " + errorDesc))
+                    throw new MinecraftAuthReLoginException(LanguageManager.Get("Auth.PasswordChanged"));
+                throw new Exception(string.Format(LanguageManager.Get("Auth.RefreshFailed"), errorCode, errorDesc));
             }
 
             accessToken = result["access_token"].ToString();
@@ -211,6 +241,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 ? result["refresh_token"].ToString()
                 : refreshToken;
             recordLog(LogLevel.Info, "[刷新 Azure Token] 成功");
+        }
+
+        private static bool IsReLoginRequiredError(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            string lower = text.ToLowerInvariant();
+            return lower.Contains("invalid_grant") ||
+                   lower.Contains("interaction_required") ||
+                   lower.Contains("login_required") ||
+                   lower.Contains("consent_required") ||
+                   lower.Contains("aadsts70000") ||
+                   lower.Contains("aadsts50173") ||
+                   lower.Contains("aadsts70008") ||
+                   lower.Contains("aadsts700082") ||
+                   lower.Contains("token has expired or was revoked") ||
+                   lower.Contains("refresh token has expired");
         }
 
         private DeviceAuthResult GetAzureTokenByDeviceCode()
@@ -282,6 +328,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         System.Threading.Thread.Sleep(interval * 1000);
                         continue;
                     }
+                    else if (statusCode == 400 && ex.Message.IndexOf("authorization_declined", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        throw new Exception(LanguageManager.Get("Auth.LoginDeclined"), ex);
+                    }
+                    else if (statusCode == 400 && ex.Message.IndexOf("expired_token", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        throw new Exception(LanguageManager.Get("Auth.CodeExpired"), ex);
+                    }
                     else throw;
                 }
             }
@@ -350,9 +404,28 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 string err = result["XErr"].ToString();
                 recordLog(LogLevel.Error, "[XSTS] 发生错误，XErr: " + err);
-                if (err == "2148916233") throw new Exception(LanguageManager.Get("Auth.ChildAccount"));
-                if (err == "2148916235") throw new Exception(LanguageManager.Get("Auth.RegionUnsupported"));
-                throw new Exception(string.Format(LanguageManager.Get("Auth.XstsError"), err));
+                switch (err)
+                {
+                    case "2148916222":
+                        throw new Exception(LanguageManager.Get("Auth.AgeVerification"));
+                    case "2148916233":
+                        throw new MinecraftNotOwnedException(LanguageManager.Get("Auth.XboxNoProfileOrNotOwned"));
+                    case "2148916234":
+                        throw new Exception(LanguageManager.Get("Auth.TermsNotAccepted"));
+                    case "2148916235":
+                        throw new Exception(LanguageManager.Get("Auth.RegionUnsupported"));
+                    case "2148916236":
+                    case "2148916237":
+                        throw new Exception(LanguageManager.Get("Auth.AdultVerify"));
+                    case "2148916238":
+                        throw new Exception(LanguageManager.Get("Auth.ChildAccount"));
+                    case "2148916227":
+                        throw new Exception(LanguageManager.Get("Auth.AccountSuspended"));
+                    case "2148916229":
+                        throw new Exception(LanguageManager.Get("Auth.OnlineRestricted"));
+                    default:
+                        throw new Exception(string.Format(LanguageManager.Get("Auth.XstsError"), err));
+                }
             }
 
             // ★ 用接口版辅助方法提取 UserHash（uhs）
@@ -399,20 +472,52 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             recordLog(LogLevel.Info, "[HTTP GET] GET https://api.minecraftservices.com/minecraft/profile");
             recordLog(LogLevel.Info, "[HTTP GET] 请求头 Authorization: Bearer " + mcToken);
 
-            using (var response = (HttpWebResponse)request.GetResponse())
-            using (var stream = response.GetResponseStream())
-            using (var reader = new StreamReader(stream))
+            try
             {
-                string json = reader.ReadToEnd();
-                recordLog(LogLevel.Info, "[HTTP GET] 响应成功，状态码: " + (int)response.StatusCode);
-                recordLog(LogLevel.Info, "[HTTP GET] 响应体: " + json);
-                var data = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
-                return new MinecraftAuthResult
+                using (var response = (HttpWebResponse)request.GetResponse())
+                using (var stream = response.GetResponseStream())
+                using (var reader = new StreamReader(stream))
                 {
-                    AccessToken = mcToken,
-                    Uuid = data["id"].ToString(),
-                    Username = data["name"].ToString()
-                };
+                    string json = reader.ReadToEnd();
+                    recordLog(LogLevel.Info, "[HTTP GET] 响应成功，状态码: " + (int)response.StatusCode);
+                    recordLog(LogLevel.Info, "[HTTP GET] 响应体: " + json);
+                    var data = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+                    return new MinecraftAuthResult
+                    {
+                        AccessToken = mcToken,
+                        Uuid = data["id"].ToString(),
+                        Username = data["name"].ToString()
+                    };
+                }
+            }
+            catch (WebException ex)
+            {
+                int statusCode = 0;
+                string responseBody = null;
+                if (ex.Response != null)
+                {
+                    try
+                    {
+                        statusCode = (int)((HttpWebResponse)ex.Response).StatusCode;
+                        using (var stream = ex.Response.GetResponseStream())
+                        using (var reader = new StreamReader(stream))
+                            responseBody = reader.ReadToEnd();
+                    }
+                    catch { }
+                }
+                recordLog(LogLevel.Error, "[档案] 获取失败，HTTP " + statusCode + ": " + (responseBody ?? ex.Message));
+
+                if (statusCode == 404)
+                    throw new MinecraftNotOwnedException(LanguageManager.Get("Auth.NotOwned"), ex);
+                if (statusCode == 429)
+                    throw new Exception(LanguageManager.Get("Auth.RateLimited"), ex);
+                if (statusCode >= 500)
+                    throw new Exception(LanguageManager.Get("Auth.ServiceUnavailable"), ex);
+                if (statusCode == 401 || statusCode == 403)
+                    throw new Exception(LanguageManager.Get("Auth.ProfileForbidden"), ex);
+                if (statusCode == 0)
+                    throw new Exception(LanguageManager.Get("Auth.NetworkFailed"), ex);
+                throw new Exception("获取 Minecraft 档案失败（HTTP " + statusCode + "）", ex);
             }
         }
 
@@ -481,6 +586,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 recordLog(LogLevel.Info, "[HTTP Form] 请求失败! HTTP " + statusCode);
                 recordLog(LogLevel.Info, "[HTTP Form] 失败响应体: " + (responseBody ?? "(无)"));
+                if (statusCode == 0) throw new Exception(LanguageManager.Get("Auth.NetworkFailed"), ex);
+                if (statusCode == 429) throw new Exception(LanguageManager.Get("Auth.RateLimited"), ex);
+                if (statusCode >= 500) throw new Exception(LanguageManager.Get("Auth.ServiceUnavailable"), ex);
                 throw new Exception(
                     string.Format(LanguageManager.Get("Auth.PostFailed"), url, statusCode) +
                     (responseBody != null ? ": " + responseBody : ""), ex);
@@ -534,6 +642,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 recordLog(LogLevel.Error, "[HTTP JSON] 请求失败! HTTP " + statusCode);
                 recordLog(LogLevel.Error, "[HTTP JSON] 失败响应体: " + (responseBody ?? "(无)"));
+                // XSTS 的账号限制信息通过 HTTP 401 响应体的 XErr 返回，不能直接当成普通网络错误。
+                if (url.IndexOf("xsts.auth.xboxlive.com", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                    responseBody != null &&
+                    responseBody.IndexOf("\"XErr\"", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return responseBody;
+                if (statusCode == 0) throw new Exception(LanguageManager.Get("Auth.NetworkFailed"), ex);
+                if (statusCode == 429) throw new Exception(LanguageManager.Get("Auth.RateLimited"), ex);
+                if (statusCode >= 500) throw new Exception(LanguageManager.Get("Auth.ServiceUnavailable"), ex);
                 throw new Exception(
                     string.Format(LanguageManager.Get("Auth.PostFailed"), url, statusCode) +
                     (responseBody != null ? ": " + responseBody : ""), ex);

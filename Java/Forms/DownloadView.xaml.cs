@@ -2,6 +2,7 @@ using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -18,10 +19,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Loaded += DownloadView_Loaded;
         }
 
-        private void DownloadView_Loaded(object sender, RoutedEventArgs e)
+        private bool _refreshingManifest;
+
+        private async void DownloadView_Loaded(object sender, RoutedEventArgs e)
         {
             if (_allVersions.Count == 0)
-                RefreshManifest();
+                await RefreshManifestAsync();
         }
 
         private void SubNav_Checked(object sender, RoutedEventArgs e)
@@ -51,21 +54,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     PlaceholderText.Text = rb.Content as string;
                     break;
             }
+
+            if (MinecraftPanel.Visibility == Visibility.Visible)
+                UiTransition.Play(MinecraftPanel);
+            else if (ModPanel.Visibility == Visibility.Visible)
+                UiTransition.Play(ModPanel);
+            else if (PlaceholderPanel.Visibility == Visibility.Visible)
+                UiTransition.Play(PlaceholderPanel);
         }
 
-        private void RefreshManifest_Click(object sender, RoutedEventArgs e)
+        private async void RefreshManifest_Click(object sender, RoutedEventArgs e)
         {
-            RefreshManifest();
+            await RefreshManifestAsync();
         }
 
-        private void RefreshManifest()
+        /// <summary>
+        /// 获取版本清单放到后台线程，避免请求/解析时卡住 UI。
+        /// </summary>
+        private async Task RefreshManifestAsync()
         {
+            if (_refreshingManifest) return;
+            _refreshingManifest = true;
+
             LoadingText.Text = LanguageManager.Get("Download.Loading");
             ManifestVersionList.ItemsSource = null;
 
             try
             {
-                var list = VersionManifestScanner.Fetch();
+                var list = await Task.Run(() => VersionManifestScanner.Fetch());
                 _allVersions = list ?? new List<ManifestVersion>();
 
                 if (string.IsNullOrEmpty(_currentCategory))
@@ -80,6 +96,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 LoadingText.Text = LanguageManager.Get("Download.Failure");
                 LanguageManager.ShowError("Download.FetchFailed", ex.Message);
+            }
+            finally
+            {
+                _refreshingManifest = false;
             }
         }
 
@@ -175,6 +195,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             ModPanel.Visibility = Visibility.Collapsed;
             PlaceholderPanel.Visibility = Visibility.Collapsed;
             ClientInstallPanel.Visibility = Visibility.Visible;
+            UiTransition.Play(ClientInstallPanel);
 
             ClientInstallViewControl.SetGameVersion(gameVersion);
         }

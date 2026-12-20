@@ -6,9 +6,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
@@ -28,9 +30,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private void SettingsView_Loaded(object sender, RoutedEventArgs e)
         {
             RefreshIsolationCheck();
+            RefreshGameSettings();
             RefreshVersionText();
             RefreshLanguageBox();
             RefreshVersionSourceBox();
+            RefreshTempCleanBox();
+            RefreshCompressGameCheck();
             RefreshJavaRuntimeList();
             // Java 列表延迟到切换到 Java 面板时再扫描，避免启动时无谓的注册表 IO
         }
@@ -42,6 +47,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 RefreshVersionText();
                 RefreshVersionSourceBox();
                 SetUpdateStatus("", "#4F46E5");
+                if (GamePanel != null && GamePanel.Visibility == Visibility.Visible)
+                    RefreshGameSettings();
                 if (JavaPanel != null && JavaPanel.Visibility == Visibility.Visible)
                 {
                     RefreshJavaList();
@@ -55,14 +62,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var rb = sender as RadioButton;
             if (rb == null) return;
             if (LauncherPanel == null || JavaPanel == null
-                || GamePanel == null || AboutPanel == null) return;
+                || GamePanel == null) return;
 
             string tag = rb.Tag as string;
 
             LauncherPanel.Visibility = Visibility.Collapsed;
             JavaPanel.Visibility = Visibility.Collapsed;
             GamePanel.Visibility = Visibility.Collapsed;
-            AboutPanel.Visibility = Visibility.Collapsed;
+            if (StoragePanel != null) StoragePanel.Visibility = Visibility.Collapsed;
 
             // 切页时回到顶部，避免停在上一页的滚动位置
             if (SettingsScroll != null) SettingsScroll.ScrollToTop();
@@ -83,10 +90,136 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 case "Game":
                     GamePanel.Visibility = Visibility.Visible;
                     RefreshIsolationCheck();
+                    RefreshGameSettings();
                     break;
-                case "About":
-                    AboutPanel.Visibility = Visibility.Visible;
+                case "Storage":
+                    if (StoragePanel != null) StoragePanel.Visibility = Visibility.Visible;
+                    RefreshCompressGameCheck();
+                    _ = RefreshStorageAsync();
                     break;
+            }
+
+            FrameworkElement visible = null;
+            if (LauncherPanel.Visibility == Visibility.Visible) visible = LauncherPanel;
+            else if (JavaPanel.Visibility == Visibility.Visible) visible = JavaPanel;
+            else if (GamePanel.Visibility == Visibility.Visible) visible = GamePanel;
+            else if (StoragePanel != null && StoragePanel.Visibility == Visibility.Visible) visible = StoragePanel;
+
+            if (visible != null) UiTransition.Play(visible, 8, 170);
+        }
+
+        // ============================================================
+        //  游戏启动设置：附加 JVM 参数 / 进程优先级 / 自动语言 / 窗口大小
+        // ============================================================
+
+        private class PriorityOption
+        {
+            public string Value { get; set; }
+            public string Display { get; set; }
+            public override string ToString() { return Display; }
+        }
+
+        private void RefreshGameSettings()
+        {
+            if (ExtraJvmArgsBox == null) return;
+
+            _suppressEvents = true;
+            try
+            {
+                ExtraJvmArgsBox.Text = SettingsManager.GetExtraJvmArgs() ?? "";
+                AutoLanguageCheck.IsChecked = SettingsManager.GetAutoSetLanguage();
+                WindowWidthBox.Text = SettingsManager.GetWindowWidth().ToString();
+                WindowHeightBox.Text = SettingsManager.GetWindowHeight().ToString();
+
+                var options = new List<PriorityOption>
+                {
+                    new PriorityOption { Value = "idle", Display = LanguageManager.Get("Settings.Game.Priority.Low") },
+                    new PriorityOption { Value = "belownormal", Display = LanguageManager.Get("Settings.Game.Priority.BelowNormal") },
+                    new PriorityOption { Value = "normal", Display = LanguageManager.Get("Settings.Game.Priority.Normal") },
+                    new PriorityOption { Value = "abovenormal", Display = LanguageManager.Get("Settings.Game.Priority.AboveNormal") },
+                    new PriorityOption { Value = "high", Display = LanguageManager.Get("Settings.Game.Priority.High") },
+                };
+
+                string current = SettingsManager.GetProcessPriority();
+                PriorityOption match = null;
+                foreach (var o in options)
+                {
+                    if (string.Equals(o.Value, current, StringComparison.OrdinalIgnoreCase))
+                    {
+                        match = o;
+                        break;
+                    }
+                }
+
+                ProcessPriorityBox.ItemsSource = options;
+                ProcessPriorityBox.SelectedItem = match ?? options[2];
+            }
+            finally { _suppressEvents = false; }
+        }
+
+        private void ProcessPriorityBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_suppressEvents) return;
+            var opt = ProcessPriorityBox != null ? ProcessPriorityBox.SelectedItem as PriorityOption : null;
+            if (opt == null) return;
+
+            if (!string.Equals(opt.Value, SettingsManager.GetProcessPriority(), StringComparison.OrdinalIgnoreCase))
+                SettingsManager.SetProcessPriority(opt.Value);
+        }
+
+        private void AutoLanguageCheck_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_suppressEvents) return;
+            if (AutoLanguageCheck == null) return;
+            SettingsManager.SetAutoSetLanguage(AutoLanguageCheck.IsChecked == true);
+        }
+
+        private void GameSetting_LostFocus(object sender, RoutedEventArgs e)
+        {
+            ApplyGameSettings();
+        }
+
+        private void GameSetting_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter) return;
+            var tb = sender as TextBox;
+            if (tb != null && tb.AcceptsReturn) return; // JVM 参数框回车是换行
+
+            ApplyGameSettings();
+            e.Handled = true;
+        }
+
+        private void ApplyGameSettings()
+        {
+            if (_suppressEvents) return;
+
+            if (ExtraJvmArgsBox != null)
+            {
+                string args = (ExtraJvmArgsBox.Text ?? "").Trim();
+                if (!string.Equals(args, SettingsManager.GetExtraJvmArgs(), StringComparison.Ordinal))
+                    SettingsManager.SetExtraJvmArgs(args);
+            }
+
+            int w, h;
+            bool wOk = int.TryParse((WindowWidthBox.Text ?? "").Trim(), out w) && w > 0 && w <= 10000;
+            bool hOk = int.TryParse((WindowHeightBox.Text ?? "").Trim(), out h) && h > 0 && h <= 10000;
+
+            if (wOk)
+            {
+                if (w != SettingsManager.GetWindowWidth()) SettingsManager.SetWindowWidth(w);
+            }
+            else if (WindowWidthBox != null)
+            {
+                WindowWidthBox.Text = SettingsManager.GetWindowWidth().ToString();
+            }
+
+            if (hOk)
+            {
+                if (h != SettingsManager.GetWindowHeight()) SettingsManager.SetWindowHeight(h);
+            }
+            else if (WindowHeightBox != null)
+            {
+                WindowHeightBox.Text = SettingsManager.GetWindowHeight().ToString();
             }
         }
 
@@ -279,6 +412,393 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ============================================================
+        //  临时目录清理间隔
+        // ============================================================
+
+        private void RefreshTempCleanBox()
+        {
+            if (TempCleanIntervalBox == null) return;
+            TempCleanIntervalBox.Text = SettingsManager.GetTempCleanInterval().ToString();
+        }
+
+        private void TempCleanIntervalBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                ApplyTempCleanInterval();
+                e.Handled = true;
+            }
+        }
+
+        private void TempCleanIntervalBox_LostFocus(object sender, RoutedEventArgs e)
+        {
+            ApplyTempCleanInterval();
+        }
+
+        private void ApplyTempCleanInterval()
+        {
+            if (TempCleanIntervalBox == null) return;
+
+            string text = (TempCleanIntervalBox.Text ?? "").Trim();
+            int minutes;
+            if (!int.TryParse(text, out minutes) || (minutes != -1 && minutes <= 0))
+            {
+                // 输入不合法（0、负数、非数字）→ 恢复当前设置值
+                TempCleanIntervalBox.Text = SettingsManager.GetTempCleanInterval().ToString();
+                return;
+            }
+
+            SettingsManager.SetTempCleanInterval(minutes);
+            TempCleanIntervalBox.Text = SettingsManager.GetTempCleanInterval().ToString();
+        }
+
+        // ============================================================
+        //  存储管理
+        // ============================================================
+
+        private class StorageItem
+        {
+            public string Label { get; set; }
+            public long Bytes { get; set; }
+            public string ColorHex { get; set; }
+        }
+
+        private class StorageSnapshot
+        {
+            public long DiskFree = -1;
+            public long DiskTotal = -1;
+            public List<StorageItem> Items = new List<StorageItem>();
+        }
+
+        private async Task RefreshStorageAsync()
+        {
+            if (StorageLegend == null || StorageBarGrid == null) return;
+
+            string[] names =
+            {
+                LanguageManager.Get("Settings.Storage.Minecraft"),
+                LanguageManager.Get("Settings.Storage.Natives"),
+                LanguageManager.Get("Settings.Storage.Logs"),
+                LanguageManager.Get("Settings.Storage.Java"),
+                LanguageManager.Get("Settings.Storage.Cache"),
+                LanguageManager.Get("Settings.Storage.Roles"),
+                LanguageManager.Get("Settings.Storage.Temp"),
+            };
+            string[] colors = { "#4F46E5", "#06B6D4", "#F59E0B", "#10B981", "#8B5CF6", "#EF4444", "#94A3B8" };
+
+            StorageUsedText.Text = LanguageManager.Get("Settings.Storage.Calculating");
+
+            var paths = new[]
+            {
+                App.minecraftPath, App.nativePath, App.logPath, App.javaPath,
+                App.cachePath, App.rolePath, App.tempPath,
+            };
+
+            StorageSnapshot data = await Task.Run(() =>
+            {
+                var snap = new StorageSnapshot();
+
+                try
+                {
+                    string root = Path.GetPathRoot(App.exePath);
+                    var di = new DriveInfo(root);
+                    snap.DiskFree = di.AvailableFreeSpace;
+                    snap.DiskTotal = di.TotalSize;
+                }
+                catch { snap.DiskFree = -1; snap.DiskTotal = -1; }
+
+                foreach (var p in paths)
+                    snap.Items.Add(new StorageItem { Bytes = GetDirectorySize(p) });
+
+                return snap;
+            });
+
+            BuildStorageUi(data, names, colors);
+        }
+
+        private void BuildStorageUi(StorageSnapshot data, string[] names, string[] colors)
+        {
+            DiskFreeText.Text = data.DiskFree >= 0
+                ? FormatBytes(data.DiskFree) + " / " + FormatBytes(data.DiskTotal)
+                : "-";
+
+            StorageBarGrid.ColumnDefinitions.Clear();
+            StorageBarGrid.Children.Clear();
+            StorageLegend.Children.Clear();
+
+            long total = 0;
+
+            for (int i = 0; i < data.Items.Count; i++)
+            {
+                var it = data.Items[i];
+                it.Label = i < names.Length ? names[i] : "";
+                it.ColorHex = i < colors.Length ? colors[i] : "#999999";
+                total += it.Bytes;
+
+                Brush brush;
+                try { brush = (Brush)new BrushConverter().ConvertFromString(it.ColorHex); }
+                catch { brush = Brushes.Gray; }
+
+                var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var dot = new Border
+                {
+                    Width = 10,
+                    Height = 10,
+                    CornerRadius = new CornerRadius(5),
+                    Background = brush,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                row.Children.Add(dot);
+
+                var nameText = new TextBlock
+                {
+                    Text = it.Label,
+                    FontSize = 12,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55)),
+                    Margin = new Thickness(8, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                Grid.SetColumn(nameText, 1);
+                row.Children.Add(nameText);
+
+                var sizeText = new TextBlock
+                {
+                    Text = FormatBytes(it.Bytes),
+                    FontSize = 12,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x66, 0x66, 0x66)),
+                    Margin = new Thickness(8, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                Grid.SetColumn(sizeText, 2);
+                row.Children.Add(sizeText);
+
+                StorageLegend.Children.Add(row);
+
+                if (it.Bytes > 0)
+                {
+                    StorageBarGrid.ColumnDefinitions.Add(new ColumnDefinition
+                    {
+                        Width = new GridLength((double)it.Bytes, GridUnitType.Star),
+                    });
+                    var seg = new Border { Background = brush };
+                    Grid.SetColumn(seg, StorageBarGrid.ColumnDefinitions.Count - 1);
+                    StorageBarGrid.Children.Add(seg);
+                }
+            }
+
+            StorageUsedText.Text = string.Format(
+                LanguageManager.Get("Settings.Storage.Used"), FormatBytes(total));
+        }
+
+        private static long GetDirectorySize(string dir)
+        {
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return 0;
+
+            long total = 0;
+
+            try
+            {
+                foreach (var file in Directory.GetFiles(dir))
+                {
+                    try { total += new FileInfo(file).Length; } catch { }
+                }
+            }
+            catch { }
+
+            try
+            {
+                foreach (var sub in Directory.GetDirectories(dir))
+                    total += GetDirectorySize(sub);
+            }
+            catch { }
+
+            return total;
+        }
+
+        private static string FormatBytes(long bytes)
+        {
+            if (bytes < 0) return "-";
+
+            string[] units = { "B", "KB", "MB", "GB", "TB" };
+            double v = bytes;
+            int i = 0;
+
+            while (v >= 1024 && i < units.Length - 1)
+            {
+                v /= 1024;
+                i++;
+            }
+
+            return i == 0 ? ((long)v) + " " + units[i] : v.ToString("0.##") + " " + units[i];
+        }
+
+        // ============================================================
+        //  压缩游戏
+        // ============================================================
+
+        private bool _gameCompressBusy;
+
+        private void RefreshCompressGameCheck()
+        {
+            if (CompressGameCheck == null) return;
+
+            _suppressEvents = true;
+            try { CompressGameCheck.IsChecked = SettingsManager.GetCompressGameAssets(); }
+            finally { _suppressEvents = false; }
+        }
+
+        private async void CompressGameCheck_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_suppressEvents || _gameCompressBusy) return;
+            if (CompressGameCheck == null) return;
+
+            if (CompressGameCheck.IsChecked == true)
+            {
+                SettingsManager.SetCompressGameAssets(true);
+                await RunCompressGameAsync();
+            }
+            else
+            {
+                if (!EmbeddedDialogHost.Confirm(
+                    LanguageManager.Get("Settings.Storage.RestoreConfirmTitle"),
+                    LanguageManager.Get("Settings.Storage.RestoreConfirm")))
+                {
+                    _suppressEvents = true;
+                    try { CompressGameCheck.IsChecked = true; }
+                    finally { _suppressEvents = false; }
+                    return;
+                }
+
+                SettingsManager.SetCompressGameAssets(false);
+                await RunRestoreGameAsync();
+            }
+        }
+
+        private async Task RunCompressGameAsync()
+        {
+            if (_gameCompressBusy) return;
+            _gameCompressBusy = true;
+            if (CompressGameCheck != null) CompressGameCheck.IsEnabled = false;
+            if (StorageUsedText != null)
+                StorageUsedText.Text = LanguageManager.Get("Settings.Storage.CompressRunning");
+
+            try
+            {
+                var r = await Task.Run(() => GameAssetCompressor.OptimizeExisting(App.minecraftPath));
+                await RefreshStorageAsync();
+
+                string msg = string.Format(LanguageManager.Get("Settings.Storage.CompressDone"),
+                    r.RemappedObjects, r.UpdatedIndexes, r.UpdatedVersionFiles);
+                if (r.Errors.Count > 0)
+                    msg += "\n" + string.Join("\n", r.Errors.Take(3).ToArray());
+
+                EmbeddedDialogHost.ShowMessage(
+                    LanguageManager.Get("Settings.Storage.CompressTitle"), msg);
+            }
+            catch (Exception ex)
+            {
+                await RefreshStorageAsync();
+                EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Dialog.Error"),
+                    LanguageManager.Get("Settings.Storage.CompressFailed") + "\n" + ex.Message);
+            }
+            finally
+            {
+                _gameCompressBusy = false;
+                if (CompressGameCheck != null) CompressGameCheck.IsEnabled = true;
+            }
+        }
+
+        private async Task RunRestoreGameAsync()
+        {
+            if (_gameCompressBusy) return;
+            _gameCompressBusy = true;
+            if (CompressGameCheck != null) CompressGameCheck.IsEnabled = false;
+            if (StorageUsedText != null)
+                StorageUsedText.Text = LanguageManager.Get("Settings.Storage.RestoreRunning");
+
+            try
+            {
+                var r = await Task.Run(() =>
+                    GameAssetCompressor.RestoreOriginalFromNetwork(App.minecraftPath));
+                await RefreshStorageAsync();
+
+                string msg = string.Format(LanguageManager.Get("Settings.Storage.RestoreDone"),
+                    r.ScannedVersions, r.DownloadedFiles, r.FailedDownloads);
+                if (r.Errors.Count > 0)
+                    msg += "\n" + string.Join("\n", r.Errors.Take(3).ToArray());
+
+                EmbeddedDialogHost.ShowMessage(
+                    LanguageManager.Get("Settings.Storage.RestoreDoneTitle"), msg);
+            }
+            catch (Exception ex)
+            {
+                await RefreshStorageAsync();
+                EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Dialog.Error"),
+                    LanguageManager.Get("Settings.Storage.RestoreFailed") + "\n" + ex.Message);
+            }
+            finally
+            {
+                _gameCompressBusy = false;
+                if (CompressGameCheck != null) CompressGameCheck.IsEnabled = true;
+            }
+        }
+
+        private async void ClearLogs_Click(object sender, RoutedEventArgs e)
+        {
+            await ClearStorageFolderAsync(App.logPath);
+        }
+
+        private async void ClearCache_Click(object sender, RoutedEventArgs e)
+        {
+            await ClearStorageFolderAsync(App.cachePath);
+        }
+
+        private async void ClearTemp_Click(object sender, RoutedEventArgs e)
+        {
+            await ClearStorageFolderAsync(App.tempPath);
+        }
+
+        private async Task ClearStorageFolderAsync(string dir)
+        {
+            long deleted = await Task.Run(() => App.ClearFolderContents(dir));
+
+            await RefreshStorageAsync();
+
+            EmbeddedDialogHost.ShowMessage(
+                LanguageManager.Get("Settings.Storage.ClearedTitle"),
+                string.Format(LanguageManager.Get("Settings.Storage.Cleared"), FormatBytes(deleted)));
+        }
+
+        private async void ClearGameFiles_Click(object sender, RoutedEventArgs e)
+        {
+            if (!EmbeddedDialogHost.Confirm(
+                LanguageManager.Get("Settings.Storage.ClearGameFilesTitle"),
+                LanguageManager.Get("Settings.Storage.ClearGameConfirm")))
+                return;
+
+            try
+            {
+                var result = await Task.Run(() => GameFileCleaner.Clean(App.minecraftPath));
+                await RefreshStorageAsync();
+
+                EmbeddedDialogHost.ShowMessage(
+                    LanguageManager.Get("Settings.Storage.ClearedTitle"),
+                    string.Format(LanguageManager.Get("Settings.Storage.GameFilesCleared"),
+                        result.DeletedFiles, FormatBytes(result.DeletedBytes)));
+            }
+            catch (Exception ex)
+            {
+                EmbeddedDialogHost.ShowMessage(
+                    LanguageManager.Get("Dialog.Error"),
+                    LanguageManager.Get("Settings.Storage.ClearGameFailed") + "\n" + ex.Message);
+            }
+        }
+
+        // ============================================================
         //   Java 管理
         // ============================================================
 
@@ -307,6 +827,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             private bool _isInstalled;
             private Visibility _progressVisibility = Visibility.Collapsed;
             private Visibility _verifyVisibility = Visibility.Collapsed;
+            private Visibility _uninstallVisibility = Visibility.Collapsed;
 
             public int Major { get; set; }
             public string Title { get; set; }
@@ -339,6 +860,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 get { return _verifyVisibility; }
                 set { Set(ref _verifyVisibility, value); }
+            }
+
+            public Visibility UninstallVisibility
+            {
+                get { return _uninstallVisibility; }
+                set { Set(ref _uninstallVisibility, value); }
             }
 
             public bool CanDownload
@@ -390,6 +917,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 item.CanDownload = true;
                 item.ProgressVisibility = Visibility.Collapsed;
                 item.VerifyVisibility = installed ? Visibility.Visible : Visibility.Collapsed;
+                item.UninstallVisibility = installed ? Visibility.Visible : Visibility.Collapsed;
                 item.ButtonText = installed
                     ? LanguageManager.Get("Settings.Java.RuntimeRedownload")
                     : LanguageManager.Get("Settings.Java.RuntimeDownload");
@@ -415,6 +943,55 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private void DownloadJavaRuntime_Click(object sender, RoutedEventArgs e)
         {
             StartJavaRuntimeTask(sender, verifyMode: false);
+        }
+
+        /// <summary>
+        /// 卸载下载到启动器 Java 目录里的运行时。只允许删除 App.javaPath 下的该版本子目录，
+        /// 不会动用户自己导入的外部 Java。
+        /// </summary>
+        private async void UninstallJavaRuntime_Click(object sender, RoutedEventArgs e)
+        {
+            var btn = sender as Button;
+            var item = btn != null ? btn.Tag as JavaRuntimeItem : null;
+            if (item == null || item.IsBusy) return;
+
+            string rootFull = Path.GetFullPath(App.javaPath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            string target = Path.GetFullPath(Path.Combine(App.javaPath, item.Major.ToString()));
+
+            // 严格限制：目标必须是 javaPath 里面的子目录
+            if (!target.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase)
+                || !Directory.Exists(target))
+            {
+                RefreshJavaRuntimeList();
+                return;
+            }
+
+            if (!EmbeddedDialogHost.Confirm(
+                LanguageManager.Get("Settings.Java.UninstallTitle"),
+                string.Format(LanguageManager.Get("Settings.Java.UninstallConfirm"), item.Title)))
+                return;
+
+            item.IsBusy = true;
+            item.CanDownload = false;
+
+            try
+            {
+                await Task.Run(() =>
+                {
+                    try { Directory.Delete(target, true); } catch { }
+                });
+
+                RefreshJavaRuntimeList();
+                RefreshJavaList();
+            }
+            finally
+            {
+                item.IsBusy = false;
+                item.CanDownload = true;
+                RefreshJavaRuntimeList();
+            }
         }
 
         private void VerifyJavaRuntime_Click(object sender, RoutedEventArgs e)
@@ -799,9 +1376,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string javawExe = System.IO.Path.Combine(root, "bin", "javaw.exe");
             if (!System.IO.File.Exists(javaExe) || !System.IO.File.Exists(javawExe))
             {
-                MessageBox.Show(
-                    "所选目录不是有效的 Java 根目录\n（缺少 bin\\java.exe 或 bin\\javaw.exe）。",
-                    "导入失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                EmbeddedDialogHost.ShowMessage("导入失败",
+                    "所选目录不是有效的 Java 根目录\n（缺少 bin\\java.exe 或 bin\\javaw.exe）。");
                 return;
             }
 
@@ -809,8 +1385,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (paths.Any(p => string.Equals(p.TrimEnd('\\'), root,
                 StringComparison.OrdinalIgnoreCase)))
             {
-                MessageBox.Show("该 Java 已导入。", "提示",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
+                EmbeddedDialogHost.ShowMessage("提示", "该 Java 已导入。");
                 return;
             }
 
@@ -828,10 +1403,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             if (!item.IsImported)
             {
-                MessageBox.Show(
+                EmbeddedDialogHost.ShowMessage("提示",
                     "这是自动扫描到的 Java，无法从导入列表中移除。\n" +
-                    "如需排除，请卸载对应 Java 或清理其注册表项。",
-                    "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    "如需排除，请卸载对应 Java 或清理其注册表项。");
                 return;
             }
 
@@ -862,24 +1436,23 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             // 非管理员 → 三按钮询问
-            var choice = MessageBox.Show(
-                LanguageManager.Get("Settings.Java.RegisterNeedAdmin"),
+            string choice = EmbeddedDialogHost.ShowThreeWay(
                 LanguageManager.Get("Settings.Java.RegisterTitle"),
-                MessageBoxButton.YesNoCancel,
-                MessageBoxImage.Question,
-                MessageBoxResult.Yes);
+                LanguageManager.Get("Settings.Java.RegisterNeedAdmin"),
+                LanguageManager.Get("Settings.Java.RegisterElevatedButton"),
+                LanguageManager.Get("Settings.Java.RegisterUserButton"),
+                LanguageManager.Get("Dialog.Cancel"));
 
             switch (choice)
             {
-                case MessageBoxResult.Yes:
+                case "primary":
                     TryLaunchElevatedRegistration(javaHome);
                     break;
 
-                case MessageBoxResult.No:
+                case "secondary":
                     await WriteRegistryAsync(javaHome, forCurrentUser: true, btn: btn);
                     break;
 
-                case MessageBoxResult.Cancel:
                 default:
                     return;
             }
@@ -908,25 +1481,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 if (error is UnauthorizedAccessException)
                 {
-                    MessageBox.Show(
-                        LanguageManager.Get("Settings.Java.RegisterNeedAdmin"),
-                        title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                    EmbeddedDialogHost.ShowMessage(title,
+                        LanguageManager.Get("Settings.Java.RegisterNeedAdmin"));
                 }
                 else if (error != null)
                 {
-                    MessageBox.Show(
+                    EmbeddedDialogHost.ShowMessage(title,
                         string.Format(LanguageManager.Get("Settings.Java.RegisterFailed"),
-                            error.Message),
-                        title, MessageBoxButton.OK, MessageBoxImage.Error);
+                            error.Message));
                 }
                 else
                 {
                     string key = forCurrentUser
                         ? "Settings.Java.RegisterSuccessUser"
                         : "Settings.Java.RegisterSuccess";
-                    MessageBox.Show(
-                        string.Format(LanguageManager.Get(key), regPath),
-                        title, MessageBoxButton.OK, MessageBoxImage.Information);
+                    EmbeddedDialogHost.ShowMessage(title,
+                        string.Format(LanguageManager.Get(key), regPath));
                 }
             }
             finally
@@ -972,11 +1542,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    string.Format(
-                        LanguageManager.Get("Settings.Java.RegisterFailed"), ex.Message),
+                EmbeddedDialogHost.ShowMessage(
                     LanguageManager.Get("Settings.Java.RegisterTitle"),
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                    string.Format(
+                        LanguageManager.Get("Settings.Java.RegisterFailed"), ex.Message));
             }
         }
     }

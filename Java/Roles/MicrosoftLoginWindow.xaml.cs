@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.ComponentModel;
 using System.IO;
@@ -26,7 +26,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string cacheFile = GetCacheFilePath();
             if (File.Exists(cacheFile))
             {
-                if (LanguageManager.Confirm("MSLogin.CacheDetected"))
+                if (LanguageManager.ConfirmWithButtons("MSLogin.CacheDetected",
+                    LanguageManager.Get("MSLogin.CacheUseButton"),
+                    LanguageManager.Get("MSLogin.CacheSkipButton")))
                     TryCacheLogin(cacheFile);
             }
         }

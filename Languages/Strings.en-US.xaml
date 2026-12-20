@@ -234,14 +234,17 @@
     <s:String x:Key="Server.DeleteConfirm">Delete server "{0}"?\n\nThis will delete the entire folder:\n{1}\n  Your saves will be lost!\n\nThis cannot be undone!</s:String>
     <s:String x:Key="Server.DeleteFailed">Delete failed: {0}</s:String>
     <s:String x:Key="Server.StartFailed">Failed to start server: {0}</s:String>
-    <s:String x:Key="Server.EulaPrompt">Server "{0}" requires you to accept the Minecraft EULA before it can start.\n\nOfficial EULA:\nhttps://aka.ms/MinecraftEULA\n\nClicking "Yes" means you have read and accepted the EULA.\nThe launcher will set eula=true in eula.txt automatically.</s:String>
+    <s:String x:Key="Server.EulaPrompt">Server "{0}" requires you to accept the Minecraft EULA before it can start.\n\nOfficial EULA:\nhttps://aka.ms/MinecraftEULA\n\nAfter you accept, the launcher will set eula=true in eula.txt automatically.</s:String>
+    <s:String x:Key="Server.EulaAcceptButton">Accept and start</s:String>
 
     <s:String x:Key="Role.Invalid">Invalid username:\n· Must be 4-16 characters\n· No CJK characters or spaces</s:String>
     <s:String x:Key="Role.CreateFailed">Create failed: {0}</s:String>
     <s:String x:Key="Role.NeedFirst">No account yet. You must create one before launching the game.\nSkip anyway?</s:String>
 
     <s:String x:Key="MSLogin.LoginFailed">Login failed:\n{0}</s:String>
-    <s:String x:Key="MSLogin.CacheDetected">Cached Microsoft credentials detected.\n\nTry logging in with the cache (no browser needed)?\n\n· Yes → Try cached login\n· No → Use device code login</s:String>
+    <s:String x:Key="MSLogin.CacheDetected">Cached Microsoft credentials detected.\n\nTry logging in with the cache (no browser needed)?</s:String>
+    <s:String x:Key="MSLogin.CacheUseButton">Use cached login</s:String>
+    <s:String x:Key="MSLogin.CacheSkipButton">Do not use cache</s:String>
     <s:String x:Key="MSLogin.CacheSuccess">Microsoft credentials cached successfully.\n\nAfter Mojang approval, reopen this window and choose "Use cached login" — no browser needed.</s:String>
     <s:String x:Key="MSLogin.LoginSuccess">Login successful!\n\nAccount saved.</s:String>
 
@@ -252,6 +255,8 @@
     <s:String x:Key="Launch.NoRoleConfirm">No account created yet. Create one now?</s:String>
     <s:String x:Key="Launch.FailedWithCode">Launch failed, exit code: {0}</s:String>
     <s:String x:Key="Launch.Error">Launch error: {0}</s:String>
+    <s:String x:Key="Launch.ErrorAnalysis.Button">Error analysis</s:String>
+    <s:String x:Key="Launch.ErrorAnalysis.Title">Launch failure analysis</s:String>
     <s:String x:Key="Launch.RefreshingToken">Refreshing login token...</s:String>
     <s:String x:Key="Launch.RefreshFailed">Token refresh failed. Please sign in to your premium account again.</s:String>
     <s:String x:Key="Launch.RefreshRoles">Refresh Accounts</s:String>
@@ -338,7 +343,7 @@
 
     <s:String x:Key="Role.EmptyUsername">Username cannot be empty</s:String>
 
-    <s:String x:Key="Auth.ChildAccount">Child accounts require parental approval.</s:String>
+    <s:String x:Key="Auth.ChildAccount">This account is underage and not linked to a Microsoft family group. Join or create a family group with a guardian account and grant online play permission, then try again.</s:String>
     <s:String x:Key="Auth.RegionUnsupported">Region is not supported.</s:String>
     <s:String x:Key="Auth.XstsError">XSTS error: {0}</s:String>
     <s:String x:Key="Auth.Timeout">User login timed out.</s:String>
@@ -347,6 +352,22 @@
     <s:String x:Key="Auth.RefreshFailed">Refresh failed: {0} - {1}</s:String>
     <s:String x:Key="Auth.CacheCorrupted">Cache file cannot be decrypted or is corrupted. Please log in again.</s:String>
     <s:String x:Key="Auth.CacheMissing">Cache file does not exist</s:String>
+    <s:String x:Key="Auth.NotOwned">This Microsoft account does not own Minecraft: Java Edition, or its Xbox profile has no Java Edition game entitlement. Make sure you are signing in with the account that owns the game.</s:String>
+    <s:String x:Key="Auth.NotOwnedCacheSaved">Your sign-in token has been saved temporarily. If you just purchased the game or the profile is still being created, sign in once with the official launcher and launch the game, then retry the cached sign-in later.</s:String>
+    <s:String x:Key="Auth.PasswordChanged">Your saved Microsoft sign-in credentials are no longer valid: the account password may have changed, or the sign-in token expired or was revoked. Please sign in to this Microsoft account again.</s:String>
+    <s:String x:Key="Auth.RateLimited">Microsoft or Minecraft temporarily blocked the sign-in request because of too many attempts. Please wait a while and try again.</s:String>
+    <s:String x:Key="Auth.ServiceUnavailable">The Microsoft or Minecraft sign-in service is temporarily unavailable. Please try again later.</s:String>
+    <s:String x:Key="Auth.NetworkFailed">Could not connect to the Microsoft, Xbox, or Minecraft sign-in service. Check your network connection, DNS, proxy, VPN, firewall, and hosts settings.</s:String>
+    <s:String x:Key="Auth.ProfileForbidden">The Minecraft profile request was rejected. The sign-in token may have expired or lack permission; please sign in to this account again.</s:String>
+    <s:String x:Key="Auth.XboxNoProfileOrNotOwned">This account does not have an Xbox profile set up or does not own Minecraft: Java Edition. Make sure Minecraft is purchased on this account and complete Xbox profile setup.</s:String>
+    <s:String x:Key="Auth.AgeVerification">This account must complete age verification under UK regulations before signing in. Visit the Minecraft login page and follow the instructions.</s:String>
+    <s:String x:Key="Auth.TermsNotAccepted">This account has not accepted Xbox's Terms of Service. Sign in to Xbox and accept the terms, then try again.</s:String>
+    <s:String x:Key="Auth.AdultVerify">This account requires adult identity verification under South Korean regulations before signing in. Sign in to Xbox and complete the verification.</s:String>
+    <s:String x:Key="Auth.AccountSuspended">This Xbox account was suspended for violating Xbox Community Standards. Review the enforcement details or appeal on Xbox Support.</s:String>
+    <s:String x:Key="Auth.OnlineRestricted">This account is restricted and cannot play online. Have a guardian update the online play permissions in Microsoft Family, then try again.</s:String>
+    <s:String x:Key="Auth.ProfileNotOwned">This account does not own Minecraft, or the Minecraft: Java Edition profile has not been created yet.</s:String>
+    <s:String x:Key="Auth.LoginDeclined">You declined the Microsoft sign-in authorization.</s:String>
+    <s:String x:Key="Auth.CodeExpired">The sign-in code has expired. Click Sign in again to get a new code.</s:String>
 
     <s:String x:Key="Api.TooManyRequests">Too many requests. Please try again later.</s:String>
     <s:String x:Key="Api.BadRequest">Bad request parameters. Check your search criteria.</s:String>
@@ -486,5 +507,130 @@
     <s:String x:Key="Task.Stage.ServerLoader">Install server loader</s:String>
 
     <s:String x:Key="ClientInstall.AlreadyInstalling">"{0}" is already being installed. Wait for that task to finish.</s:String>
+
+    <s:String x:Key="Settings.TempClean.Title">Temp cleanup interval</s:String>
+    <s:String x:Key="Settings.TempClean.Desc">How often (minutes) to clean the launcher temp folder (default 10; enter -1 to never clean)</s:String>
+    <s:String x:Key="Settings.TempClean.Unit">min</s:String>
+
+    <s:String x:Key="Settings.Storage">Storage</s:String>
+    <s:String x:Key="Settings.Storage.Title">Storage</s:String>
+    <s:String x:Key="Settings.Storage.DiskFree">Free disk space</s:String>
+    <s:String x:Key="Settings.Storage.Calculating">Calculating…</s:String>
+    <s:String x:Key="Settings.Storage.Minecraft">Minecraft game</s:String>
+    <s:String x:Key="Settings.Storage.Natives">Launcher natives</s:String>
+    <s:String x:Key="Settings.Storage.Logs">Launcher logs</s:String>
+    <s:String x:Key="Settings.Storage.Java">Java runtimes</s:String>
+    <s:String x:Key="Settings.Storage.Cache">Launcher cache</s:String>
+    <s:String x:Key="Settings.Storage.Roles">Roles &amp; credentials</s:String>
+    <s:String x:Key="Settings.Storage.Temp">Temporary files</s:String>
+    <s:String x:Key="Settings.Storage.Used">Listed total: {0}</s:String>
+    <s:String x:Key="Settings.Storage.CleanTitle">Clean up</s:String>
+    <s:String x:Key="Settings.Storage.CleanDesc">Empties folder contents but keeps the folders; files in use are skipped.</s:String>
+    <s:String x:Key="Settings.Storage.ClearLogs">Clear logs</s:String>
+    <s:String x:Key="Settings.Storage.ClearCache">Clear cache</s:String>
+    <s:String x:Key="Settings.Storage.ClearTemp">Clean temp files</s:String>
+    <s:String x:Key="Settings.Storage.ClearedTitle">Cleanup complete</s:String>
+    <s:String x:Key="Settings.Storage.Cleared">Total size of deleted files: {0}</s:String>
+    <s:String x:Key="Settings.Java.RegisterNeedAdmin">This instance is not running as administrator. Administrator permission is required to write the registry.\n\nChoose where to write the registry entry:</s:String>
+    <s:String x:Key="Settings.Java.RegisterElevatedButton">Run as administrator (write HKLM)</s:String>
+    <s:String x:Key="Settings.Java.RegisterUserButton">Write to current user registry (HKCU)</s:String>
+    <s:String x:Key="Settings.Java.Uninstall">Uninstall</s:String>
+    <s:String x:Key="Settings.Java.UninstallTitle">Uninstall Java runtime</s:String>
+    <s:String x:Key="Settings.Java.UninstallConfirm">Uninstall {0}? This only removes that runtime from the launcher Java folder and will not touch imported Java installations.</s:String>
+
+    <s:String x:Key="Settings.Game.JvmArgs">Additional JVM arguments</s:String>
+    <s:String x:Key="Settings.Game.JvmArgsDesc">Arguments appended to the Java command line when launching the game, separated by spaces. Example: -XX:+UseG1GC -XX:MaxGCPauseMillis=50</s:String>
+    <s:String x:Key="Settings.Game.Priority">Game process priority</s:String>
+    <s:String x:Key="Settings.Game.PriorityDesc">CPU scheduling priority for the game's Java process. Default is Normal. Failures are ignored safely.</s:String>
+    <s:String x:Key="Settings.Game.Priority.Low">Low</s:String>
+    <s:String x:Key="Settings.Game.Priority.BelowNormal">Below normal</s:String>
+    <s:String x:Key="Settings.Game.Priority.Normal">Normal</s:String>
+    <s:String x:Key="Settings.Game.Priority.AboveNormal">Above normal</s:String>
+    <s:String x:Key="Settings.Game.Priority.High">High</s:String>
+    <s:String x:Key="Settings.Game.AutoLanguage">Set game language automatically</s:String>
+    <s:String x:Key="Settings.Game.AutoLanguageDesc">If options.txt does not exist in the game directory (or the instance directory when isolated) at launch, create it and write lang:&lt;launcher language&gt;. Existing options.txt is never modified.</s:String>
+    <s:String x:Key="Settings.Game.WindowSize">Game window size</s:String>
+    <s:String x:Key="Settings.Game.WindowSizeDesc">Initial window width × height (pixels) when launching the game.</s:String>
+    <s:String x:Key="Settings.Game.WindowWidth">Width</s:String>
+    <s:String x:Key="Settings.Game.WindowHeight">Height</s:String>
+    <s:String x:Key="Settings.Storage.CompressTitle">Compress game</s:String>
+    <s:String x:Key="Settings.Storage.CompressDesc">Deduplicates asset files by file name across instances: only the smallest copy with the same file name is kept; other assetIndex entries are rewritten to its hash/size, then assetIndex and version JSON hashes are recomputed. Enabling runs optimization once; disabling re-fetches version JSON / assetIndex from the network and downloads missing files.</s:String>
+    <s:String x:Key="Settings.Storage.CompressRunning">Compressing game assets…</s:String>
+    <s:String x:Key="Settings.Storage.CompressDone">Compression complete: remapped {0} asset entries, updated {1} asset indexes and {2} version JSON files.</s:String>
+    <s:String x:Key="Settings.Storage.CompressFailed">Failed to compress game files: </s:String>
+    <s:String x:Key="Settings.Storage.RestoreConfirmTitle">Disable game compression</s:String>
+    <s:String x:Key="Settings.Storage.RestoreConfirm">Disabling will re-fetch existing instances' version JSON and assetIndex from the network and download missing asset files. Continue?</s:String>
+    <s:String x:Key="Settings.Storage.RestoreRunning">Restoring official asset indexes and filling missing files…</s:String>
+    <s:String x:Key="Settings.Storage.RestoreDoneTitle">Restore complete</s:String>
+    <s:String x:Key="Settings.Storage.RestoreDone">Restore complete: checked {0} instances, downloaded {1} asset files, failed {2}.</s:String>
+    <s:String x:Key="Settings.Storage.RestoreFailed">Failed to restore game files: </s:String>
+    <s:String x:Key="Settings.Storage.ClearGameFiles">Clean game files</s:String>
+    <s:String x:Key="Settings.Storage.ClearGameFilesDesc">Reads every version JSON and deletes files in libraries and assets that are not referenced by any instance; files in use are skipped.</s:String>
+    <s:String x:Key="Settings.Storage.ClearGameFilesTitle">Clean game files</s:String>
+    <s:String x:Key="Settings.Storage.ClearGameConfirm">All instance version JSON files will be read, then files in .minecraft\libraries and .minecraft\assets that are not referenced by any instance will be deleted.\n\nFiles in use are skipped; this cannot be undone. Continue?</s:String>
+    <s:String x:Key="Settings.Storage.GameFilesCleared">Deleted {0} unreferenced game files, freed {1}.</s:String>
+    <s:String x:Key="Settings.Storage.ClearGameFailed">Failed to clean game files: </s:String>
+
+    <s:String x:Key="Nav.Toolbox">Toolbox</s:String>
+    <s:String x:Key="Toolbox.Title">Toolbox</s:String>
+    <s:String x:Key="Toolbox.Subtitle">Utilities</s:String>
+    <s:String x:Key="Toolbox.ExtractResources">Extract resources</s:String>
+    <s:String x:Key="Toolbox.Extract.Title">Extract resources</s:String>
+    <s:String x:Key="Toolbox.Extract.Desc">Search sound assets from the game asset indexes and convert selected sounds to MP3 (192 kbps).</s:String>
+    <s:String x:Key="Toolbox.Search">Search sounds (e.g. menu, music)</s:String>
+    <s:String x:Key="Toolbox.Category">Category</s:String>
+    <s:String x:Key="Toolbox.Category.All">All sounds</s:String>
+    <s:String x:Key="Toolbox.Category.Records">Music discs</s:String>
+    <s:String x:Key="Toolbox.Category.Music">Game music</s:String>
+    <s:String x:Key="Toolbox.Category.Other">Other sounds</s:String>
+    <s:String x:Key="Toolbox.Loading">Scanning asset indexes…</s:String>
+    <s:String x:Key="Toolbox.Empty">No matching sounds</s:String>
+    <s:String x:Key="Toolbox.Count">Sounds: {0}, selected: {1}</s:String>
+    <s:String x:Key="Toolbox.Exists">Available</s:String>
+    <s:String x:Key="Toolbox.Missing">File missing</s:String>
+    <s:String x:Key="Toolbox.Export">Export to MP3</s:String>
+    <s:String x:Key="Toolbox.Exporting">Exporting…</s:String>
+    <s:String x:Key="Toolbox.SelectAll">Select all shown</s:String>
+    <s:String x:Key="Toolbox.ClearSelection">Clear selection</s:String>
+    <s:String x:Key="Toolbox.NoSelection">Select the sounds to export first (hold Ctrl / Shift for multiple selection).</s:String>
+    <s:String x:Key="Toolbox.ChooseFolder">Choose a folder for the MP3 files</s:String>
+    <s:String x:Key="Toolbox.ExportTaskName">Export MP3 audio ({0} files)</s:String>
+    <s:String x:Key="Toolbox.ExportedTitle">Export complete</s:String>
+    <s:String x:Key="Toolbox.Exported">Export complete: {0} succeeded, {1} failed.</s:String>
+    <s:String x:Key="Toolbox.ExportErrors">Error details:\n{0}</s:String>
+    <s:String x:Key="Toolbox.ScanFailed">Failed to read asset indexes: </s:String>
+
+    <s:String x:Key="Toolbox.OfficialResources">Official launcher tools</s:String>
+    <s:String x:Key="Toolbox.Official.Title">Official launcher tools</s:String>
+    <s:String x:Key="Toolbox.Official.Desc">Migrate game data, import/export the official launcher folder, and repair missing version entries. Close the official launcher before using these tools.</s:String>
+    <s:String x:Key="Toolbox.Official.CloseOfficialFirst">The official launcher is running. Please close it before using these tools.</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Title">Data migration</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Desc">Move your game data out of the C-drive user folder.</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Button">Migrate data</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Choose">Choose where the migrated .minecraft should live (a .minecraft folder will be used inside it)</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Title">Import into official launcher</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Desc">Import the current launcher's .minecraft into the official launcher and add launch profiles for the imported versions. Do not run the official launcher while importing.</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Button">Import to official</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Title">Export official launcher folder</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Desc">Copy the official launcher's .minecraft to a chosen location and remove files that are not Minecraft runtime/game data (launcher_* files, logs, account credentials, caches, etc.).</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Button">Export official folder</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Choose">Choose the export location (a .minecraft folder will be created inside it)</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Title">Repair version display</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Desc">Restore game versions that exist on disk but are not shown by the official launcher.</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Button">Repair versions</s:String>
+    <s:String x:Key="Toolbox.Official.Busy">Working, please wait…</s:String>
+    <s:String x:Key="Toolbox.Official.TaskMigrate">Migrate official launcher game data</s:String>
+    <s:String x:Key="Toolbox.Official.TaskImport">Import .minecraft into official launcher</s:String>
+    <s:String x:Key="Toolbox.Official.TaskExport">Export official launcher .minecraft</s:String>
+    <s:String x:Key="Toolbox.Official.TaskFix">Repair official launcher version display</s:String>
+    <s:String x:Key="Toolbox.Official.NotExists">Official launcher folder not found:</s:String>
+    <s:String x:Key="Toolbox.Official.AlreadyMigrated">This folder is already a directory junction (or symbolic link); no need to migrate again.</s:String>
+    <s:String x:Key="Toolbox.Official.DestNotEmpty">Target folder already exists and is not empty:</s:String>
+    <s:String x:Key="Toolbox.Official.MigrateDone">Migration complete:\nNew location: {0}\nJunction: {1}</s:String>
+    <s:String x:Key="Toolbox.Official.ImportDone">Import complete: copied {0} files, checked {1} official versions, added {2} launch profiles.</s:String>
+    <s:String x:Key="Toolbox.Official.ExportDone">Export complete: kept {0} runtime/game-data files and filtered out the official launcher's private files.</s:String>
+    <s:String x:Key="Toolbox.Official.FixDone">Repair complete: checked {0} versions, added {1} launch profiles.</s:String>
+    <s:String x:Key="Toolbox.Official.Error">Operation failed:</s:String>
+    <s:String x:Key="Toolbox.Official.PartialErrors">Some files failed:\n{0}</s:String>
 
 </ResourceDictionary>

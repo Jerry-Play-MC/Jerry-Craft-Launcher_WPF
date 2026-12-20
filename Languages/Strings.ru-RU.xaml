@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:s="clr-namespace:System;assembly=mscorlib">
 
@@ -316,5 +316,66 @@
 
     <s:String x:Key="Settings.Language">Язык</s:String>
     <s:String x:Key="Settings.LanguageDesc">Изменить язык интерфейса лаунчера. Применяется сразу.</s:String>
+
+    <s:String x:Key="Nav.Toolbox">Панель инструментов</s:String>
+    <s:String x:Key="Toolbox.Title">Панель инструментов</s:String>
+    <s:String x:Key="Toolbox.Subtitle">Утилиты</s:String>
+    <s:String x:Key="Toolbox.ExtractResources">Извлечение ресурсов</s:String>
+    <s:String x:Key="Toolbox.Extract.Title">Извлечение ресурсов</s:String>
+    <s:String x:Key="Toolbox.Extract.Desc">Ищите звуковые эффекты в индексах ресурсов игры и конвертируйте выбранные звуки в MP3 (192 кбит/с).</s:String>
+    <s:String x:Key="Toolbox.Search">Поиск звуков (например, menu, music)</s:String>
+    <s:String x:Key="Toolbox.Category">Категория</s:String>
+    <s:String x:Key="Toolbox.Category.All">Все звуки</s:String>
+    <s:String x:Key="Toolbox.Category.Records">Музыка с пластинок</s:String>
+    <s:String x:Key="Toolbox.Category.Music">Музыка игры</s:String>
+    <s:String x:Key="Toolbox.Category.Other">Другие звуки</s:String>
+    <s:String x:Key="Toolbox.Loading">Сканирование индексов ресурсов…</s:String>
+    <s:String x:Key="Toolbox.Empty">Подходящие звуки не найдены</s:String>
+    <s:String x:Key="Toolbox.Count">Звуков: {0}, выбрано: {1}</s:String>
+    <s:String x:Key="Toolbox.Exists">Доступен</s:String>
+    <s:String x:Key="Toolbox.Missing">Файл отсутствует</s:String>
+    <s:String x:Key="Toolbox.Export">Экспортировать в MP3</s:String>
+    <s:String x:Key="Toolbox.Exporting">Экспорт…</s:String>
+    <s:String x:Key="Toolbox.SelectAll">Выбрать все показанные</s:String>
+    <s:String x:Key="Toolbox.ClearSelection">Снять выделение</s:String>
+    <s:String x:Key="Toolbox.NoSelection">Сначала выберите звуки для экспорта (удерживайте Ctrl / Shift для множественного выбора).</s:String>
+    <s:String x:Key="Toolbox.ChooseFolder">Выберите папку для файлов MP3</s:String>
+    <s:String x:Key="Toolbox.ExportTaskName">Экспорт аудио MP3 ({0} файлов)</s:String>
+    <s:String x:Key="Toolbox.ExportedTitle">Экспорт завершён</s:String>
+    <s:String x:Key="Toolbox.Exported">Экспорт завершён: успешно {0}, с ошибкой {1}.</s:String>
+    <s:String x:Key="Toolbox.ExportErrors">Подробности ошибок:\n{0}</s:String>
+    <s:String x:Key="Toolbox.ScanFailed">Не удалось прочитать индексы ресурсов: </s:String>
+    <s:String x:Key="Toolbox.OfficialResources">Инструменты официального лаунчера</s:String>
+    <s:String x:Key="Toolbox.Official.Title">Инструменты официального лаунчера</s:String>
+    <s:String x:Key="Toolbox.Official.Desc">Перенос данных игры, импорт/экспорт папки официального лаунчера и восстановление отсутствующих версий. Перед использованием этих инструментов закройте официальный лаунчер.</s:String>
+    <s:String x:Key="Toolbox.Official.CloseOfficialFirst">Официальный лаунчер запущен. Пожалуйста, закройте его перед использованием этих инструментов.</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Title">Перенос данных</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Desc">Переместите данные игры из папки пользователя на диске C.</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Button">Перенести данные</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Choose">Выберите, где будет находиться перенесённая папка .minecraft (внутри будет использоваться папка .minecraft)</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Title">Импорт в официальный лаунчер</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Desc">Импортируйте папку .minecraft текущего лаунчера в официальный лаунчер и добавьте профили запуска для импортированных версий. Не запускайте официальный лаунчер во время импорта.</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Button">Импортировать в официальный</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Title">Экспорт папки официального лаунчера</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Desc">Скопируйте .minecraft официального лаунчера в выбранное место и удалите файлы, не относящиеся к среде выполнения Minecraft или данным игры (файлы launcher_*, журналы, учётные данные, кеши и т. п.).</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Button">Экспортировать папку</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Choose">Выберите место экспорта (внутри будет создана папка .minecraft)</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Title">Восстановить отображение версий</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Desc">Восстановите отображение версий игры, которые есть на диске, но не показываются в официальном лаунчере.</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Button">Восстановить версии</s:String>
+    <s:String x:Key="Toolbox.Official.Busy">Выполняется обработка, подождите…</s:String>
+    <s:String x:Key="Toolbox.Official.TaskMigrate">Перенос данных игры официального лаунчера</s:String>
+    <s:String x:Key="Toolbox.Official.TaskImport">Импорт .minecraft в официальный лаунчер</s:String>
+    <s:String x:Key="Toolbox.Official.TaskExport">Экспорт .minecraft официального лаунчера</s:String>
+    <s:String x:Key="Toolbox.Official.TaskFix">Восстановление отображения версий официального лаунчера</s:String>
+    <s:String x:Key="Toolbox.Official.NotExists">Папка официального лаунчера не найдена:</s:String>
+    <s:String x:Key="Toolbox.Official.AlreadyMigrated">Эта папка уже является соединением каталогов (или символической ссылкой); повторный перенос не требуется.</s:String>
+    <s:String x:Key="Toolbox.Official.DestNotEmpty">Папка назначения уже существует и не пуста:</s:String>
+    <s:String x:Key="Toolbox.Official.MigrateDone">Перенос завершён:\nНовое расположение: {0}\nСоединение: {1}</s:String>
+    <s:String x:Key="Toolbox.Official.ImportDone">Импорт завершён: скопировано файлов: {0}, проверено официальных версий: {1}, добавлено профилей запуска: {2}.</s:String>
+    <s:String x:Key="Toolbox.Official.ExportDone">Экспорт завершён: сохранено файлов среды/данных игры: {0}, приватные файлы официального лаунчера отфильтрованы.</s:String>
+    <s:String x:Key="Toolbox.Official.FixDone">Восстановление завершено: проверено версий: {0}, добавлено профилей запуска: {1}.</s:String>
+    <s:String x:Key="Toolbox.Official.Error">Операция не выполнена:</s:String>
+    <s:String x:Key="Toolbox.Official.PartialErrors">Не удалось обработать часть файлов:\n{0}</s:String>
 
 </ResourceDictionary>

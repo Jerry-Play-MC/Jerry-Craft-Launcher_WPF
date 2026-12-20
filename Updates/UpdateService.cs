@@ -208,7 +208,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
                 throw new InvalidOperationException(
                     "更新信息里 " + Platform + " 的 url 字段为空");
 
-            string tempDir = Path.Combine(Path.GetTempPath(),
+            string tempDir = Path.Combine(App.tempPath,
                 "JerryCraftLauncherUpdate");
             Directory.CreateDirectory(tempDir);
 
@@ -231,7 +231,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
                     bool smartOk = await SmartDownloader.DownloadAsync(
                         url, destPath,
                         p => { if (progress != null) progress.Report(p); },
-                        ct).ConfigureAwait(false);
+                        ct, file.sha256).ConfigureAwait(false);
 
                     if (!smartOk)
                     {
@@ -492,7 +492,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
                 throw new FileNotFoundException("更新包不存在", downloadedFile);
 
             string ext = Path.GetExtension(downloadedFile).ToLowerInvariant();
-            string batPath = Path.Combine(Path.GetTempPath(),
+            string batPath = Path.Combine(App.tempPath,
                 "jerry_launcher_apply_update.bat");
             int pid = Process.GetCurrentProcess().Id;
 
@@ -517,7 +517,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
             else if (ext == ".zip")
             {
                 // 解压到 staging，再整体覆盖
-                string stagingDir = Path.Combine(Path.GetTempPath(),
+                string stagingDir = Path.Combine(App.tempPath,
                     "JerryCraftLauncherUpdate", "staging");
                 if (Directory.Exists(stagingDir))
                 {

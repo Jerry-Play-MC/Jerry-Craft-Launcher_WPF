@@ -18,6 +18,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// <summary>true = 确定，false = 取消（对话框被宿主直接移除时保持 null）。</summary>
         public bool? Result { get; private set; }
 
+        /// <summary>三按钮模式的选项："primary" / "secondary" / "cancel"。</summary>
+        public string Choice { get; private set; }
+
         public EmbeddedDialog()
         {
             InitializeComponent();
@@ -61,20 +64,45 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             set { if (!string.IsNullOrEmpty(value)) CancelButton.Content = value; }
         }
 
+        /// <summary>显示第二个操作按钮（三选一模式用），放在取消按钮左侧。</summary>
+        public void ShowSecondaryButton(string text)
+        {
+            if (!string.IsNullOrEmpty(text)) SecondaryButton.Content = text;
+            SecondaryButton.Visibility = Visibility.Visible;
+        }
+
         private void Ok_Click(object sender, RoutedEventArgs e)
         {
             Close(true);
         }
 
+        private void Secondary_Click(object sender, RoutedEventArgs e)
+        {
+            CloseChoice("secondary");
+        }
+
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
-            Close(false);
+            CloseChoice("cancel");
         }
 
         private void Close(bool result)
         {
             Result = result;
+            Choice = result ? "primary" : "cancel";
+            NotifyClosed();
+        }
 
+        private void CloseChoice(string choice)
+        {
+            Choice = choice;
+            if (choice == "primary") Result = true;
+            else if (choice == "cancel") Result = false;
+            NotifyClosed();
+        }
+
+        private void NotifyClosed()
+        {
             var handler = Closed;
             if (handler != null) handler(this, EventArgs.Empty);
         }

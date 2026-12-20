@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:s="clr-namespace:System;assembly=mscorlib">
 
@@ -316,5 +316,66 @@
 
     <s:String x:Key="Settings.Language">ভাষা</s:String>
     <s:String x:Key="Settings.LanguageDesc">লঞ্চার ইন্টারফেস ভাষা পরিবর্তন করুন। পরিবর্তনটি সাথে সাথে কার্যকর হবে।</s:String>
+
+    <s:String x:Key="Nav.Toolbox">টুলবক্স</s:String>
+    <s:String x:Key="Toolbox.Title">টুলবক্স</s:String>
+    <s:String x:Key="Toolbox.Subtitle">ইউটিলিটি</s:String>
+    <s:String x:Key="Toolbox.ExtractResources">রিসোর্স এক্সট্র্যাক্ট করুন</s:String>
+    <s:String x:Key="Toolbox.Extract.Title">রিসোর্স এক্সট্র্যাক্ট করুন</s:String>
+    <s:String x:Key="Toolbox.Extract.Desc">গেমের রিসোর্স ইনডেক্স থেকে সাউন্ড ইফেক্ট খুঁজুন এবং নির্বাচিত সাউন্ডগুলোকে MP3 (192 kbps)-এ রূপান্তর করুন।</s:String>
+    <s:String x:Key="Toolbox.Search">সাউন্ড খুঁজুন (যেমন menu, music)</s:String>
+    <s:String x:Key="Toolbox.Category">বিভাগ</s:String>
+    <s:String x:Key="Toolbox.Category.All">সব সাউন্ড</s:String>
+    <s:String x:Key="Toolbox.Category.Records">রেকর্ডের সংগীত</s:String>
+    <s:String x:Key="Toolbox.Category.Music">গেমের সংগীত</s:String>
+    <s:String x:Key="Toolbox.Category.Other">অন্যান্য সাউন্ড</s:String>
+    <s:String x:Key="Toolbox.Loading">রিসোর্স ইনডেক্স স্ক্যান হচ্ছে…</s:String>
+    <s:String x:Key="Toolbox.Empty">কোনো মিল নেই</s:String>
+    <s:String x:Key="Toolbox.Count">সাউন্ড: {0}, নির্বাচিত: {1}</s:String>
+    <s:String x:Key="Toolbox.Exists">উপলব্ধ</s:String>
+    <s:String x:Key="Toolbox.Missing">ফাইল অনুপস্থিত</s:String>
+    <s:String x:Key="Toolbox.Export">MP3-এ এক্সপোর্ট করুন</s:String>
+    <s:String x:Key="Toolbox.Exporting">এক্সপোর্ট হচ্ছে…</s:String>
+    <s:String x:Key="Toolbox.SelectAll">দেখানো সবগুলো নির্বাচন করুন</s:String>
+    <s:String x:Key="Toolbox.ClearSelection">নির্বাচন মুছুন</s:String>
+    <s:String x:Key="Toolbox.NoSelection">আগে এক্সপোর্ট করার জন্য সাউন্ড নির্বাচন করুন (একাধিক নির্বাচনের জন্য Ctrl / Shift চেপে ধরুন)।</s:String>
+    <s:String x:Key="Toolbox.ChooseFolder">MP3 ফাইলের জন্য একটি ফোল্ডার বেছে নিন</s:String>
+    <s:String x:Key="Toolbox.ExportTaskName">MP3 অডিও এক্সপোর্ট ({0} ফাইল)</s:String>
+    <s:String x:Key="Toolbox.ExportedTitle">এক্সপোর্ট সম্পন্ন</s:String>
+    <s:String x:Key="Toolbox.Exported">এক্সপোর্ট সম্পন্ন: {0} সফল, {1} ব্যর্থ।</s:String>
+    <s:String x:Key="Toolbox.ExportErrors">ত্রুটির বিবরণ:\n{0}</s:String>
+    <s:String x:Key="Toolbox.ScanFailed">রিসোর্স ইনডেক্স পড়তে ব্যর্থ: </s:String>
+    <s:String x:Key="Toolbox.OfficialResources">অফিশিয়াল লঞ্চার টুল</s:String>
+    <s:String x:Key="Toolbox.Official.Title">অফিশিয়াল লঞ্চার টুল</s:String>
+    <s:String x:Key="Toolbox.Official.Desc">গেম ডেটা মাইগ্রেট করুন, অফিশিয়াল লঞ্চারের ফোল্ডার ইমপোর্ট/এক্সপোর্ট করুন এবং অনুপস্থিত ভার্সন ঠিক করুন। এই টুল ব্যবহারের আগে অফিশিয়াল লঞ্চার বন্ধ করুন।</s:String>
+    <s:String x:Key="Toolbox.Official.CloseOfficialFirst">অফিশিয়াল লঞ্চার চলছে। এই টুল ব্যবহারের আগে অনুগ্রহ করে তা বন্ধ করুন।</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Title">ডেটা মাইগ্রেশন</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Desc">আপনার গেম ডেটা C ড্রাইভের ব্যবহারকারী ফোল্ডার থেকে সরিয়ে নিন।</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Button">ডেটা মাইগ্রেট করুন</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Choose">মাইগ্রেট করা .minecraft কোথায় থাকবে তা বেছে নিন (এর ভেতরে একটি .minecraft ফোল্ডার ব্যবহার হবে)</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Title">অফিশিয়াল লঞ্চারে ইমপোর্ট করুন</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Desc">বর্তমান লঞ্চারের .minecraft অফিশিয়াল লঞ্চারে ইমপোর্ট করুন এবং ইমপোর্ট করা ভার্সনগুলোর জন্য লঞ্চ প্রোফাইল যোগ করুন। ইমপোর্টের সময় অফিশিয়াল লঞ্চার চালাবেন না।</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Button">অফিশিয়ালে ইমপোর্ট করুন</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Title">অফিশিয়াল লঞ্চার ফোল্ডার এক্সপোর্ট করুন</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Desc">অফিশিয়াল লঞ্চারের .minecraft নির্বাচিত স্থানে কপি করুন এবং Minecraft রানটাইম/গেম ডেটার অন্তর্ভুক্ত নয় এমন ফাইল মুছে ফেলুন (launcher_* ফাইল, লগ, অ্যাকাউন্ট ক্রেডেনশিয়াল, ক্যাশ ইত্যাদি)।</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Button">অফিশিয়াল ফোল্ডার এক্সপোর্ট করুন</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Choose">এক্সপোর্টের স্থান বেছে নিন (এর ভেতরে একটি .minecraft ফোল্ডার তৈরি হবে)</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Title">ভার্সন প্রদর্শন ঠিক করুন</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Desc">ডিস্কে থাকা কিন্তু অফিশিয়াল লঞ্চারে দেখানো হয় না এমন গেম ভার্সন আবার দেখান।</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Button">ভার্সন ঠিক করুন</s:String>
+    <s:String x:Key="Toolbox.Official.Busy">প্রক্রিয়া চলছে, অপেক্ষা করুন…</s:String>
+    <s:String x:Key="Toolbox.Official.TaskMigrate">অফিশিয়াল লঞ্চারের গেম ডেটা মাইগ্রেট করুন</s:String>
+    <s:String x:Key="Toolbox.Official.TaskImport">.minecraft অফিশিয়াল লঞ্চারে ইমপোর্ট করুন</s:String>
+    <s:String x:Key="Toolbox.Official.TaskExport">অফিশিয়াল লঞ্চার .minecraft এক্সপোর্ট করুন</s:String>
+    <s:String x:Key="Toolbox.Official.TaskFix">অফিশিয়াল লঞ্চার ভার্সন প্রদর্শন ঠিক করুন</s:String>
+    <s:String x:Key="Toolbox.Official.NotExists">অফিশিয়াল লঞ্চার ফোল্ডার পাওয়া যায়নি:</s:String>
+    <s:String x:Key="Toolbox.Official.AlreadyMigrated">এই ফোল্ডারটি ইতিমধ্যে একটি ডিরেক্টরি জাংশন (বা সিম্বলিক লিংক); আবার মাইগ্রেট করার প্রয়োজন নেই।</s:String>
+    <s:String x:Key="Toolbox.Official.DestNotEmpty">গন্তব্য ফোল্ডার ইতিমধ্যে বিদ্যমান এবং খালি নয়:</s:String>
+    <s:String x:Key="Toolbox.Official.MigrateDone">মাইগ্রেশন সম্পন্ন:\nনতুন অবস্থান: {0}\nজাংশন: {1}</s:String>
+    <s:String x:Key="Toolbox.Official.ImportDone">ইমপোর্ট সম্পন্ন: {0} ফাইল কপি হয়েছে, {1} অফিশিয়াল ভার্সন পরীক্ষা হয়েছে, {2} লঞ্চ প্রোফাইল যোগ হয়েছে।</s:String>
+    <s:String x:Key="Toolbox.Official.ExportDone">এক্সপোর্ট সম্পন্ন: {0} রানটাইম/গেম-ডেটা ফাইল রাখা হয়েছে এবং অফিশিয়াল লঞ্চারের ব্যক্তিগত ফাইল ফিল্টার করা হয়েছে।</s:String>
+    <s:String x:Key="Toolbox.Official.FixDone">মেরামত সম্পন্ন: {0} ভার্সন পরীক্ষা হয়েছে, {1} লঞ্চ প্রোফাইল যোগ হয়েছে।</s:String>
+    <s:String x:Key="Toolbox.Official.Error">অপারেশন ব্যর্থ:</s:String>
+    <s:String x:Key="Toolbox.Official.PartialErrors">কিছু ফাইল ব্যর্থ হয়েছে:\n{0}</s:String>
 
 </ResourceDictionary>

@@ -72,6 +72,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             if (ServerInstallPanel == null) return;
             ServerInstallPanel.Visibility = Visibility.Visible;
+            UiTransition.Play(ServerInstallPanel);
         }
 
         private void ServerInstallPanel_BackRequested(object sender, EventArgs e)
@@ -217,7 +218,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private bool AskAcceptEula(string serverName)
         {
-            return LanguageManager.ConfirmWarning("Server.EulaPrompt", serverName);
+            return LanguageManager.ConfirmWarningWithButtons("Server.EulaPrompt",
+                LanguageManager.Get("Server.EulaAcceptButton"),
+                LanguageManager.Get("Dialog.Cancel"),
+                serverName);
         }
     }
 }

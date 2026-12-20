@@ -60,6 +60,23 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             WriteString("Launcher", "VersionListSource", value);
         }
 
+        // ---------- Launcher.TempCleanIntervalMinutes ----------
+        // 启动器临时目录清理间隔（分钟）：默认 10；-1 表示永不清理
+
+        public static int GetTempCleanInterval()
+        {
+            int v = ReadInt("Launcher", "TempCleanIntervalMinutes", 10);
+            if (v == -1) return -1;
+            if (v <= 0) return 10;
+            return v;
+        }
+
+        public static void SetTempCleanInterval(int minutes)
+        {
+            if (minutes != -1 && minutes <= 0) minutes = 10;
+            WriteInt("Launcher", "TempCleanIntervalMinutes", minutes);
+        }
+
         // ---------- 通用读写 ----------
 
         private static void Load()
@@ -114,6 +131,29 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 recordLog(LogLevel.Error, "设置保存失败: " + ex.Message);
             }
+        }
+
+        private static int ReadInt(string section, string key, int def)
+        {
+            var sec = JsonHelper.GetObject(_root, section);
+            if (sec == null) return def;
+            return JsonHelper.GetInt(sec, key, def);
+        }
+
+        private static void WriteInt(string section, string key, int value)
+        {
+            var sec = JsonHelper.GetObject(_root, section);
+            if (sec == null)
+            {
+                sec = new Dictionary<string, object>();
+                _root[section] = sec;
+            }
+
+            recordLog(LogLevel.Info, "修改设置: " + section + "." + key + " = " + value);
+
+            sec[key] = value;
+            Save();
+            RaiseChanged();
         }
 
         private static bool ReadBool(string section, string key, bool def)
@@ -289,6 +329,73 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public static void SetFont(string value)
         {
             WriteString("Launcher", "Font", value);
+        }
+
+        // ---------- Game 游戏启动设置 ----------
+
+        public static string GetExtraJvmArgs()
+        {
+            return ReadString("Game", "ExtraJvmArgs", "");
+        }
+
+        public static void SetExtraJvmArgs(string value)
+        {
+            WriteString("Game", "ExtraJvmArgs", value ?? "");
+        }
+
+        public static string GetProcessPriority()
+        {
+            return ReadString("Game", "ProcessPriority", "normal");
+        }
+
+        public static void SetProcessPriority(string value)
+        {
+            if (string.IsNullOrEmpty(value)) value = "normal";
+            WriteString("Game", "ProcessPriority", value);
+        }
+
+        public static bool GetAutoSetLanguage()
+        {
+            return ReadBool("Game", "AutoSetLanguage", true);
+        }
+
+        public static void SetAutoSetLanguage(bool value)
+        {
+            WriteBool("Game", "AutoSetLanguage", value);
+        }
+
+        public static bool GetCompressGameAssets()
+        {
+            return ReadBool("Game", "CompressGameAssets", false);
+        }
+
+        public static void SetCompressGameAssets(bool value)
+        {
+            WriteBool("Game", "CompressGameAssets", value);
+        }
+
+        public static int GetWindowWidth()
+        {
+            int v = ReadInt("Game", "WindowWidth", 854);
+            return v > 0 ? v : 854;
+        }
+
+        public static void SetWindowWidth(int value)
+        {
+            if (value <= 0) value = 854;
+            WriteInt("Game", "WindowWidth", value);
+        }
+
+        public static int GetWindowHeight()
+        {
+            int v = ReadInt("Game", "WindowHeight", 480);
+            return v > 0 ? v : 480;
+        }
+
+        public static void SetWindowHeight(int value)
+        {
+            if (value <= 0) value = 480;
+            WriteInt("Game", "WindowHeight", value);
         }
 
         // ---------- Game.CurrentVersion ----------

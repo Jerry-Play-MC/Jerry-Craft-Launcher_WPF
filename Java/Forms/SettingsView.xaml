@@ -35,9 +35,9 @@
                              Checked="SubNav_Checked"
                              Margin="0,2,0,0"/>
                 <RadioButton GroupName="SettingsSubNav"
-                             Content="{DynamicResource Settings.Versions}"
+                             Content="{DynamicResource Settings.Storage}"
                              Style="{StaticResource SubNavButtonStyle}"
-                             Tag="About"
+                             Tag="Storage"
                              Checked="SubNav_Checked"
                              Margin="0,2,0,0"/>
             </StackPanel>
@@ -167,6 +167,45 @@
                         </Grid>
                     </Border>
 
+                    <!-- 临时目录清理间隔卡片 -->
+                    <Border Background="#F7F7F7"
+                            CornerRadius="8"
+                            Padding="16"
+                            Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0"
+                                        VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Settings.TempClean.Title}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Settings.TempClean.Desc}"
+                                           FontSize="11" Foreground="#999999"
+                                           Margin="0,4,0,0"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center">
+                                <TextBox x:Name="TempCleanIntervalBox"
+                                         Style="{StaticResource InputTextBoxStyle}"
+                                         Width="80" Height="34"
+                                         VerticalContentAlignment="Center"
+                                         KeyDown="TempCleanIntervalBox_KeyDown"
+                                         LostFocus="TempCleanIntervalBox_LostFocus"/>
+                                <TextBlock Text="{DynamicResource Settings.TempClean.Unit}"
+                                           FontSize="12" Foreground="#666666"
+                                           VerticalAlignment="Center"
+                                           Margin="6,0,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
                 </StackPanel>
             </Grid>
 
@@ -286,6 +325,16 @@
                                                         IsEnabled="{Binding CanDownload}"
                                                         Tag="{Binding}"
                                                         Click="DownloadJavaRuntime_Click"/>
+                                                <Button Content="{DynamicResource Settings.Java.Uninstall}"
+                                                        Style="{StaticResource SecondaryButtonStyle}"
+                                                        Height="30" Padding="12,0"
+                                                        FontSize="12"
+                                                        Margin="6,0,0,0"
+                                                        VerticalAlignment="Center"
+                                                        Visibility="{Binding UninstallVisibility}"
+                                                        IsEnabled="{Binding CanDownload}"
+                                                        Tag="{Binding}"
+                                                        Click="UninstallJavaRuntime_Click"/>
                                             </StackPanel>
                                         </Grid>
                                     </DataTemplate>
@@ -465,16 +514,281 @@
                         </Grid>
                     </Border>
 
+                    <!-- 附加 JVM 参数 -->
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Settings.Game.JvmArgs}"
+                                       FontSize="14" FontWeight="SemiBold"
+                                       Foreground="#333333"/>
+                            <TextBlock Text="{DynamicResource Settings.Game.JvmArgsDesc}"
+                                       FontSize="11" Foreground="#999999"
+                                       Margin="0,4,0,8"
+                                       TextWrapping="Wrap"/>
+                            <TextBox x:Name="ExtraJvmArgsBox"
+                                     Style="{StaticResource InputTextBoxStyle}"
+                                     Height="64"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     VerticalContentAlignment="Top"
+                                     LostFocus="GameSetting_LostFocus"
+                                     KeyDown="GameSetting_KeyDown"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 进程优先级 -->
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="{DynamicResource Settings.Game.Priority}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Settings.Game.PriorityDesc}"
+                                           FontSize="11" Foreground="#999999"
+                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ComboBox Grid.Column="1"
+                                      x:Name="ProcessPriorityBox"
+                                      Style="{StaticResource ModernComboBoxStyle}"
+                                      Width="180"
+                                      VerticalAlignment="Center"
+                                      SelectionChanged="ProcessPriorityBox_SelectionChanged"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- 自动设置游戏语言 -->
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{DynamicResource Settings.Game.AutoLanguage}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Settings.Game.AutoLanguageDesc}"
+                                           FontSize="11" Foreground="#999999"
+                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1"
+                                      x:Name="AutoLanguageCheck"
+                                      VerticalAlignment="Center"
+                                      Width="44" Height="24"
+                                      Checked="AutoLanguageCheck_Changed"
+                                      Unchecked="AutoLanguageCheck_Changed">
+                                <CheckBox.Template>
+                                    <ControlTemplate TargetType="CheckBox">
+                                        <Border x:Name="track"
+                                                Width="44" Height="24"
+                                                CornerRadius="12"
+                                                Background="#DDDDDD">
+                                            <Border x:Name="thumb"
+                                                    Width="18" Height="18"
+                                                    CornerRadius="9"
+                                                    Background="White"
+                                                    HorizontalAlignment="Left"
+                                                    Margin="3,0,0,0">
+                                                <Border.Effect>
+                                                    <DropShadowEffect Color="Black"
+                                                                      BlurRadius="4"
+                                                                      ShadowDepth="0"
+                                                                      Opacity="0.2"/>
+                                                </Border.Effect>
+                                            </Border>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="track" Property="Background" Value="#4F46E5"/>
+                                                <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
+                                                <Setter TargetName="thumb" Property="Margin" Value="0,0,3,0"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="track" Property="Opacity" Value="0.9"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </CheckBox.Template>
+                            </CheckBox>
+                        </Grid>
+                    </Border>
+
+                    <!-- 游戏窗口大小 -->
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Settings.Game.WindowSize}"
+                                       FontSize="14" FontWeight="SemiBold"
+                                       Foreground="#333333"/>
+                            <TextBlock Text="{DynamicResource Settings.Game.WindowSizeDesc}"
+                                       FontSize="11" Foreground="#999999"
+                                       Margin="0,4,0,8" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{DynamicResource Settings.Game.WindowWidth}"
+                                           FontSize="12" Foreground="#666666"
+                                           VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBox x:Name="WindowWidthBox"
+                                         Style="{StaticResource InputTextBoxStyle}"
+                                         Width="90" Height="34"
+                                         LostFocus="GameSetting_LostFocus"
+                                         KeyDown="GameSetting_KeyDown"/>
+                                <TextBlock Text="×"
+                                           FontSize="14" Foreground="#999999"
+                                           VerticalAlignment="Center" Margin="10,0,10,0"/>
+                                <TextBlock Text="{DynamicResource Settings.Game.WindowHeight}"
+                                           FontSize="12" Foreground="#666666"
+                                           VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <TextBox x:Name="WindowHeightBox"
+                                         Style="{StaticResource InputTextBoxStyle}"
+                                         Width="90" Height="34"
+                                         LostFocus="GameSetting_LostFocus"
+                                         KeyDown="GameSetting_KeyDown"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+            </Grid>
+            <!-- 存储 -->
+            <Grid x:Name="StoragePanel" Visibility="Collapsed">
+                <StackPanel Margin="32,24,32,24">
+                    <TextBlock Text="{DynamicResource Settings.Storage.Title}"
+                               FontSize="22" FontWeight="SemiBold"
+                               Foreground="#333333"
+                               Margin="0,0,0,20"/>
+
+                    <Border Background="#F7F7F7"
+                            CornerRadius="8"
+                            Padding="16">
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="{DynamicResource Settings.Storage.DiskFree}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#333333"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="DiskFreeText"
+                                           FontSize="12" Foreground="#666666"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"/>
+                            </Grid>
+
+                            <!-- 分段彩色存储条 -->
+                            <Border Height="18" CornerRadius="6"
+                                    Background="#E8E8E8"
+                                    Margin="0,14,0,0"
+                                    ClipToBounds="True">
+                                <Grid x:Name="StorageBarGrid"/>
+                            </Border>
+
+                            <StackPanel x:Name="StorageLegend" Margin="0,12,0,0"/>
+                            <TextBlock x:Name="StorageUsedText"
+                                       FontSize="11" Foreground="#999999"
+                                       Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 压缩游戏 -->
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{DynamicResource Settings.Storage.CompressTitle}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Settings.Storage.CompressDesc}"
+                                           FontSize="11" Foreground="#999999"
+                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1"
+                                      x:Name="CompressGameCheck"
+                                      VerticalAlignment="Center"
+                                      Width="44" Height="24"
+                                      Checked="CompressGameCheck_Changed"
+                                      Unchecked="CompressGameCheck_Changed">
+                                <CheckBox.Template>
+                                    <ControlTemplate TargetType="CheckBox">
+                                        <Border x:Name="track"
+                                                Width="44" Height="24"
+                                                CornerRadius="12"
+                                                Background="#DDDDDD">
+                                            <Border x:Name="thumb"
+                                                    Width="18" Height="18"
+                                                    CornerRadius="9"
+                                                    Background="White"
+                                                    HorizontalAlignment="Left"
+                                                    Margin="3,0,0,0">
+                                                <Border.Effect>
+                                                    <DropShadowEffect Color="Black"
+                                                                      BlurRadius="4"
+                                                                      ShadowDepth="0"
+                                                                      Opacity="0.2"/>
+                                                </Border.Effect>
+                                            </Border>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="track" Property="Background" Value="#4F46E5"/>
+                                                <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
+                                                <Setter TargetName="thumb" Property="Margin" Value="0,0,3,0"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="track" Property="Opacity" Value="0.9"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </CheckBox.Template>
+                            </CheckBox>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="#F7F7F7"
+                            CornerRadius="8"
+                            Padding="16"
+                            Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Settings.Storage.CleanTitle}"
+                                       FontSize="14" FontWeight="SemiBold"
+                                       Foreground="#333333"/>
+                            <TextBlock Text="{DynamicResource Settings.Storage.CleanDesc}"
+                                       FontSize="11" Foreground="#999999"
+                                       Margin="0,4,0,12"
+                                       TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="{DynamicResource Settings.Storage.ClearLogs}"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="34" Padding="14,0"
+                                        Margin="0,0,8,0"
+                                        Click="ClearLogs_Click"/>
+                                <Button Content="{DynamicResource Settings.Storage.ClearCache}"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="34" Padding="14,0"
+                                        Margin="0,0,8,0"
+                                        Click="ClearCache_Click"/>
+                                <Button Content="{DynamicResource Settings.Storage.ClearTemp}"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="34" Padding="14,0"
+                                        Margin="0,0,8,0"
+                                        Click="ClearTemp_Click"/>
+                                <Button Content="{DynamicResource Settings.Storage.ClearGameFiles}"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="34" Padding="14,0"
+                                        Click="ClearGameFiles_Click"/>
+                            </StackPanel>
+                            <TextBlock Text="{DynamicResource Settings.Storage.ClearGameFilesDesc}"
+                                       FontSize="11" Foreground="#999999"
+                                       Margin="0,10,0,0"
+                                       TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </Grid>
 
             <!-- 关于（占位） -->
-            <TextBlock x:Name="AboutPanel"
-                       Text="{DynamicResource Settings.About}"
-                       FontSize="20" Foreground="#DDDDDD"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                       Margin="0,200,0,0"
-                       Visibility="Collapsed"/>
                 </Grid>
             </ScrollViewer>
         </Grid>

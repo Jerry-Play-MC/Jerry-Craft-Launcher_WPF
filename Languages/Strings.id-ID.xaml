@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:s="clr-namespace:System;assembly=mscorlib">
 
@@ -316,5 +316,66 @@
 
     <s:String x:Key="Settings.Language">Bahasa</s:String>
     <s:String x:Key="Settings.LanguageDesc">Ganti bahasa antarmuka launcher. Berlaku segera.</s:String>
+
+    <s:String x:Key="Nav.Toolbox">Kotak alat</s:String>
+    <s:String x:Key="Toolbox.Title">Kotak alat</s:String>
+    <s:String x:Key="Toolbox.Subtitle">Utilitas</s:String>
+    <s:String x:Key="Toolbox.ExtractResources">Ekstrak sumber daya</s:String>
+    <s:String x:Key="Toolbox.Extract.Title">Ekstrak sumber daya</s:String>
+    <s:String x:Key="Toolbox.Extract.Desc">Cari efek suara dari indeks sumber daya game dan konversi suara yang dipilih ke MP3 (192 kbps).</s:String>
+    <s:String x:Key="Toolbox.Search">Cari suara (mis. menu, music)</s:String>
+    <s:String x:Key="Toolbox.Category">Kategori</s:String>
+    <s:String x:Key="Toolbox.Category.All">Semua suara</s:String>
+    <s:String x:Key="Toolbox.Category.Records">Musik piringan</s:String>
+    <s:String x:Key="Toolbox.Category.Music">Musik game</s:String>
+    <s:String x:Key="Toolbox.Category.Other">Suara lainnya</s:String>
+    <s:String x:Key="Toolbox.Loading">Memindai indeks sumber daya…</s:String>
+    <s:String x:Key="Toolbox.Empty">Tidak ada suara yang cocok</s:String>
+    <s:String x:Key="Toolbox.Count">Suara: {0}, dipilih: {1}</s:String>
+    <s:String x:Key="Toolbox.Exists">Tersedia</s:String>
+    <s:String x:Key="Toolbox.Missing">File hilang</s:String>
+    <s:String x:Key="Toolbox.Export">Ekspor ke MP3</s:String>
+    <s:String x:Key="Toolbox.Exporting">Mengekspor…</s:String>
+    <s:String x:Key="Toolbox.SelectAll">Pilih semua yang tampil</s:String>
+    <s:String x:Key="Toolbox.ClearSelection">Hapus pilihan</s:String>
+    <s:String x:Key="Toolbox.NoSelection">Pilih suara yang akan diekspor terlebih dahulu (tahan Ctrl / Shift untuk memilih beberapa).</s:String>
+    <s:String x:Key="Toolbox.ChooseFolder">Pilih folder untuk file MP3</s:String>
+    <s:String x:Key="Toolbox.ExportTaskName">Ekspor audio MP3 ({0} file)</s:String>
+    <s:String x:Key="Toolbox.ExportedTitle">Ekspor selesai</s:String>
+    <s:String x:Key="Toolbox.Exported">Ekspor selesai: {0} berhasil, {1} gagal.</s:String>
+    <s:String x:Key="Toolbox.ExportErrors">Detail kesalahan:\n{0}</s:String>
+    <s:String x:Key="Toolbox.ScanFailed">Gagal membaca indeks sumber daya: </s:String>
+    <s:String x:Key="Toolbox.OfficialResources">Alat peluncur resmi</s:String>
+    <s:String x:Key="Toolbox.Official.Title">Alat peluncur resmi</s:String>
+    <s:String x:Key="Toolbox.Official.Desc">Pindahkan data game, impor/ekspor folder peluncur resmi, dan perbaiki versi yang hilang. Tutup peluncur resmi sebelum menggunakan alat ini.</s:String>
+    <s:String x:Key="Toolbox.Official.CloseOfficialFirst">Peluncur resmi sedang berjalan. Tutup terlebih dahulu sebelum menggunakan alat ini.</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Title">Migrasi data</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Desc">Pindahkan data game Anda keluar dari folder pengguna drive C.</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Button">Migrasi data</s:String>
+    <s:String x:Key="Toolbox.Official.Migrate.Choose">Pilih lokasi .minecraft hasil migrasi (akan digunakan folder .minecraft di dalamnya)</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Title">Impor ke peluncur resmi</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Desc">Impor .minecraft dari peluncur saat ini ke peluncur resmi dan tambahkan profil peluncuran untuk versi yang diimpor. Jangan jalankan peluncur resmi selama impor.</s:String>
+    <s:String x:Key="Toolbox.Official.Import.Button">Impor ke resmi</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Title">Ekspor folder peluncur resmi</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Desc">Salin .minecraft peluncur resmi ke lokasi yang dipilih dan hapus file yang bukan bagian dari lingkungan Minecraft atau data game (file launcher_*, log, kredensial akun, cache, dll.).</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Button">Ekspor folder resmi</s:String>
+    <s:String x:Key="Toolbox.Official.Export.Choose">Pilih lokasi ekspor (folder .minecraft akan dibuat di dalamnya)</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Title">Perbaiki tampilan versi</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Desc">Pulihkan versi game yang ada di disk tetapi tidak ditampilkan oleh peluncur resmi.</s:String>
+    <s:String x:Key="Toolbox.Official.Fix.Button">Perbaiki versi</s:String>
+    <s:String x:Key="Toolbox.Official.Busy">Sedang memproses, mohon tunggu…</s:String>
+    <s:String x:Key="Toolbox.Official.TaskMigrate">Migrasi data game peluncur resmi</s:String>
+    <s:String x:Key="Toolbox.Official.TaskImport">Impor .minecraft ke peluncur resmi</s:String>
+    <s:String x:Key="Toolbox.Official.TaskExport">Ekspor .minecraft peluncur resmi</s:String>
+    <s:String x:Key="Toolbox.Official.TaskFix">Perbaiki tampilan versi peluncur resmi</s:String>
+    <s:String x:Key="Toolbox.Official.NotExists">Folder peluncur resmi tidak ditemukan:</s:String>
+    <s:String x:Key="Toolbox.Official.AlreadyMigrated">Folder ini sudah merupakan junction direktori (atau tautan simbolik); tidak perlu migrasi ulang.</s:String>
+    <s:String x:Key="Toolbox.Official.DestNotEmpty">Folder tujuan sudah ada dan tidak kosong:</s:String>
+    <s:String x:Key="Toolbox.Official.MigrateDone">Migrasi selesai:\nLokasi baru: {0}\nJunction: {1}</s:String>
+    <s:String x:Key="Toolbox.Official.ImportDone">Impor selesai: {0} file disalin, {1} versi resmi diperiksa, {2} profil peluncuran ditambahkan.</s:String>
+    <s:String x:Key="Toolbox.Official.ExportDone">Ekspor selesai: {0} file lingkungan/data game dipertahankan dan file privat peluncur resmi difilter.</s:String>
+    <s:String x:Key="Toolbox.Official.FixDone">Perbaikan selesai: {0} versi diperiksa, {1} profil peluncuran ditambahkan.</s:String>
+    <s:String x:Key="Toolbox.Official.Error">Operasi gagal:</s:String>
+    <s:String x:Key="Toolbox.Official.PartialErrors">Beberapa file gagal:\n{0}</s:String>
 
 </ResourceDictionary>

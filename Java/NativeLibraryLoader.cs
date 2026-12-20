@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -15,8 +15,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         public static void LoadEmbeddedDll(string resourceName, string outputFileName)
         {
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            string targetDir = Path.Combine(Path.Combine(baseDir, "Launcher Setting"), "Natives");
+            string targetDir = App.nativePath;
 
             if (!Directory.Exists(targetDir))
                 Directory.CreateDirectory(targetDir);

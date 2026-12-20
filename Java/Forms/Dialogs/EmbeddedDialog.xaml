@@ -26,6 +26,13 @@
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Margin="0,18,0,0">
+                <Button x:Name="SecondaryButton"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Height="32" Padding="18,0"
+                        FontSize="12"
+                        Margin="0,0,8,0"
+                        Visibility="Collapsed"
+                        Click="Secondary_Click"/>
                 <Button x:Name="CancelButton"
                         Style="{StaticResource SecondaryButtonStyle}"
                         Height="32" Padding="18,0"

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -333,7 +333,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static string DownloadInstaller(OptiFineVersion target)
         {
             string launcherDir = AppDomain.CurrentDomain.BaseDirectory;
-            string cacheDir = Path.Combine(launcherDir, "Launcher Setting", "Mode Loader Installer");
+            string cacheDir = Path.Combine(App.cachePath, "Mode Loader Installer");
             if (!Directory.Exists(cacheDir)) Directory.CreateDirectory(cacheDir);
 
             string fileName = target.FileName;
@@ -992,7 +992,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 try
                 {
-                    SingleDownloadStream(url, tmpPath);
+                    // 加载器安装器/库优先走 SmartDownloader（分段并行 + 重试），失败再回退旧单流
+                    if (!SmartDownloader.DownloadSync(url, tmpPath, tempNamePrefix: "optifine"))
+                        SingleDownloadStream(url, tmpPath);
 
                     try { ValidateJarFile(tmpPath); }
                     catch (Exception ex)

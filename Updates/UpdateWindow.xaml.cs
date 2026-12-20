@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -74,10 +74,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
             catch (Exception ex)
             {
                 StatusText.Text = LanguageManager.Get("Update.Failed");
-                MessageBox.Show(
-                    LanguageManager.Get("Update.Failed") + "\n" + ex.Message,
-                    LanguageManager.Get("Dialog.Error"),
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                EmbeddedDialogHost.ShowMessage(
+                    LanguageManager.Get("Update.Failed"),
+                    ex.Message);
                 ResetButtons();
             }
         }

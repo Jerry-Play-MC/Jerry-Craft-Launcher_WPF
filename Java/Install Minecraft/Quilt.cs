@@ -650,7 +650,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             if (stage != null)
                                 group?.UpdateStage(stage, (double)n / total, $"{n}/{total}");
                         }
-                        catch (OperationCanceledException) { throw; }
+                        catch (OperationCanceledException) { return; }
                         catch (Exception ex)
                         {
                             lock (statLock)
@@ -860,7 +860,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     try
                     {
-                        SingleDownload(u, tmpPath, showProgress, ct);
+                        // 加载器库优先走 SmartDownloader（分段并行 + 重试），失败再回退旧单流
+                        if (!SmartDownloader.DownloadSync(u, tmpPath, null, ct, tempNamePrefix: "quilt"))
+                            SingleDownload(u, tmpPath, showProgress, ct);
 
                         if (isJar)
                         {
