@@ -40,16 +40,68 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (!_installing) DragMove();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Server/ServerInstallWindow.xaml.cs:41 TitleBar_MouseLeftButtonDown");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Server/ServerInstallWindow.xaml.cs:41 TitleBar_MouseLeftButtonDown");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Server/ServerInstallWindow.xaml.cs:41 TitleBar_MouseLeftButtonDown");
+        }
+    }
+}
 
         private void RefreshVersions_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (!_installing) RefreshVersions();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Server/ServerInstallWindow.xaml.cs:46 RefreshVersions_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Server/ServerInstallWindow.xaml.cs:46 RefreshVersions_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Server/ServerInstallWindow.xaml.cs:46 RefreshVersions_Click");
+        }
+    }
+}
 
         private async void RefreshVersions()
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             VersionStatusText.Text = LanguageManager.Get("ServerInstall.LoadingManifest");
             GameVersionBox.IsEnabled = false;
 
@@ -71,6 +123,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Server/ServerInstallWindow.xaml.cs:72");
+
                 VersionStatusText.Text = LanguageManager.Get("ServerInstall.LoadFailed")
                     + "：" + ex.Message;
             }
@@ -78,10 +132,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 GameVersionBox.IsEnabled = true;
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Server/ServerInstallWindow.xaml.cs:51 RefreshVersions");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Server/ServerInstallWindow.xaml.cs:51 RefreshVersions");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Server/ServerInstallWindow.xaml.cs:51 RefreshVersions");
+        }
+    }
+}
 
         private async void Install_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_installing) return;
 
             string serverName = (ServerNameBox.Text ?? "").Trim();
@@ -168,7 +246,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     VersionInstaller.Run(
                         "server", loaderType, gameVersion, serverDir, "none"));
 
-                if (_uiWriter != null) { try { _uiWriter.Flush(); } catch { } }
+                if (_uiWriter != null) { try { _uiWriter.Flush(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerInstallWindow.xaml.cs:171");
+ } }
                 await Dispatcher.Yield(DispatcherPriority.Background);
 
                 if (rc == 0)
@@ -198,7 +278,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
-                if (_uiWriter != null) { try { _uiWriter.Flush(); } catch { } }
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Server/ServerInstallWindow.xaml.cs:199");
+
+                if (_uiWriter != null) { try { _uiWriter.Flush(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerInstallWindow.xaml.cs:201");
+ } }
 
                 AppendLogLines(new System.Collections.Generic.List<string> {
                     "",
@@ -211,16 +295,42 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             finally
             {
-                if (_uiWriter != null) { try { _uiWriter.Flush(); } catch { } }
-                if (_originalOut != null) { try { Console.SetOut(_originalOut); } catch { } }
-                if (_originalErr != null) { try { Console.SetError(_originalErr); } catch { } }
+                if (_uiWriter != null) { try { _uiWriter.Flush(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerInstallWindow.xaml.cs:214");
+ } }
+                if (_originalOut != null) { try { Console.SetOut(_originalOut); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerInstallWindow.xaml.cs:215");
+ } }
+                if (_originalErr != null) { try { Console.SetError(_originalErr); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerInstallWindow.xaml.cs:216");
+ } }
                 _uiWriter = null;
 
                 _installing = false;
                 InstallButton.IsEnabled = true;
                 SetFormEnabled(true);
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Server/ServerInstallWindow.xaml.cs:85 Install_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Server/ServerInstallWindow.xaml.cs:85 Install_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Server/ServerInstallWindow.xaml.cs:85 Install_Click");
+        }
+    }
+}
 
         private void SetFormEnabled(bool enabled)
         {
@@ -296,16 +406,64 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_installing) return;
             DialogResult = false;
             Close();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Server/ServerInstallWindow.xaml.cs:311 Cancel_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Server/ServerInstallWindow.xaml.cs:311 Cancel_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Server/ServerInstallWindow.xaml.cs:311 Cancel_Click");
+        }
+    }
+}
 
         private void Close_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_installing) return;
             DialogResult = false;
             Close();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Server/ServerInstallWindow.xaml.cs:318 Close_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Server/ServerInstallWindow.xaml.cs:318 Close_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Server/ServerInstallWindow.xaml.cs:318 Close_Click");
+        }
+    }
+}
     }
 }

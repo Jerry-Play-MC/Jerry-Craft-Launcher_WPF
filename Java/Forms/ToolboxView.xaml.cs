@@ -28,20 +28,28 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             InitializeComponent();
 
-            // 官启工具：持续检测官方启动器进程，运行中时给本页按钮上功能锁。
+            // 官启工具：只有官启工具页面可见时才启动检测定时器，离开页面立即停止遍历。
             _officialWatchTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromMilliseconds(1000)
             };
-            _officialWatchTimer.Tick += (s, e) => RefreshOfficialLauncherState();
-            _officialWatchTimer.Start();
-            RefreshOfficialLauncherState();
+            _officialWatchTimer.Tick += (s, e) =>
+            {
+                try { RefreshOfficialLauncherState(); }
+                catch (Exception ex)
+                {
+                    App.AppLog.RecordCaught(ex, "ToolboxView: 官启监测定时器回调异常");
+                }
+            };
 
             Loaded += (s, e) =>
             {
+                UpdateOfficialWatchTimer();
                 if (!_scanned && !_loading)
                     _ = LoadSoundsAsync();
             };
+            Unloaded += (s, e) => UpdateOfficialWatchTimer();
+            IsVisibleChanged += (s, e) => UpdateOfficialWatchTimer();
             LanguageManager.LanguageChanged += OnLanguageChanged;
         }
 
@@ -55,6 +63,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void ToolboxNav_Checked(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var rb = sender as RadioButton;
             if (rb == null || ExtractPanel == null) return;
 
@@ -64,7 +76,28 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             ExtractPanel.Visibility = showOfficial ? Visibility.Collapsed : Visibility.Visible;
             if (OfficialPanel != null)
                 OfficialPanel.Visibility = showOfficial ? Visibility.Visible : Visibility.Collapsed;
+            UpdateOfficialWatchTimer();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/ToolboxView.xaml.cs:56 ToolboxNav_Checked");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/ToolboxView.xaml.cs:56 ToolboxNav_Checked");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/ToolboxView.xaml.cs:56 ToolboxNav_Checked");
+        }
+    }
+}
 
         // ============================================================
         //  扫描 assets/indexes 下的音效资源
@@ -103,6 +136,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/ToolboxView.xaml.cs:104");
+
                 if (LoadingPanel != null) LoadingPanel.Visibility = Visibility.Collapsed;
                 EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Toolbox.Title"),
                     LanguageManager.Get("Toolbox.ScanFailed") + "\n" + ex.Message);
@@ -131,7 +166,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 Dictionary<string, object> root;
                 try { root = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(indexFile)); }
-                catch { continue; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/ToolboxView.xaml.cs:134");
+ continue; }
 
                 var objects = JsonHelper.GetObject(root, "objects");
                 if (objects == null) continue;
@@ -152,7 +189,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     string objectPath = System.IO.Path.Combine(App.minecraftPath, "assets", "objects",
                         hash.Substring(0, 2), hash);
                     bool exists = false;
-                    try { exists = File.Exists(objectPath) && new FileInfo(objectPath).Length > 0; } catch { }
+                    try { exists = File.Exists(objectPath) && new FileInfo(objectPath).Length > 0; } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/ToolboxView.xaml.cs:155");
+ }
 
                     string baseName = GetBaseName(key);
                     string display = baseName.Length > 0
@@ -238,13 +277,61 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void CategoryBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             ApplyFilter();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/ToolboxView.xaml.cs:245 CategoryBox_SelectionChanged");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/ToolboxView.xaml.cs:245 CategoryBox_SelectionChanged");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/ToolboxView.xaml.cs:245 CategoryBox_SelectionChanged");
+        }
+    }
+}
 
         private void SoundList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             UpdateSelectionCount();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/ToolboxView.xaml.cs:250 SoundList_SelectionChanged");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/ToolboxView.xaml.cs:250 SoundList_SelectionChanged");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/ToolboxView.xaml.cs:250 SoundList_SelectionChanged");
+        }
+    }
+}
 
         private void UpdateSelectionCount()
         {
@@ -256,15 +343,63 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void SelectAll_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (SoundList != null) SoundList.SelectAll();
             UpdateSelectionCount();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/ToolboxView.xaml.cs:263 SelectAll_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/ToolboxView.xaml.cs:263 SelectAll_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/ToolboxView.xaml.cs:263 SelectAll_Click");
+        }
+    }
+}
 
         private void ClearSelection_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (SoundList != null) SoundList.UnselectAll();
             UpdateSelectionCount();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/ToolboxView.xaml.cs:269 ClearSelection_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/ToolboxView.xaml.cs:269 ClearSelection_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/ToolboxView.xaml.cs:269 ClearSelection_Click");
+        }
+    }
+}
 
         // ============================================================
         //  导出 MP3
@@ -272,6 +407,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private async void ExportButton_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_exporting) return;
 
             var selected = new List<AudioAssetItem>();
@@ -301,7 +440,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             await ExportAsync(selected, saveFolder);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/ToolboxView.xaml.cs:279 ExportButton_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/ToolboxView.xaml.cs:279 ExportButton_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/ToolboxView.xaml.cs:279 ExportButton_Click");
+        }
+    }
+}
 
         private async Task ExportAsync(List<AudioAssetItem> selected, string saveFolder)
         {
@@ -363,6 +522,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         catch (OperationCanceledException) { throw; }
                         catch (Exception ex)
                         {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/ToolboxView.xaml.cs:364");
+
                             Interlocked.Increment(ref failedCount);
                             group.FailStage(stage, ex.Message);
                             lock (errors) errors.Add(item.DisplayName + ": " + ex.Message);
@@ -371,12 +532,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 });
             }
-            catch (OperationCanceledException)
-            {
+            catch (OperationCanceledException __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/ToolboxView.xaml.cs:374");
+
                 return; // TaskGroup.Cancel 已经把任务标成取消
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/ToolboxView.xaml.cs:378");
+
                 Interlocked.Increment(ref failedCount);
                 errors.Add(ex.Message);
             }
@@ -423,12 +587,48 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (FixOfficialButton != null) FixOfficialButton.IsEnabled = enabled;
         }
 
-        /// <summary>每秒刷新：官启运行中则显示提示横幅并禁用本页全部操作按钮。</summary>
+        /// <summary>
+        /// 只有「百宝箱 → 官启工具」页面实际显示时才启动每秒监测，切换到百宝箱其他工具
+        /// 或离开百宝箱页面都会停止定时器，不再枚举进程/检查文件锁。
+        /// </summary>
+        private void UpdateOfficialWatchTimer()
+        {
+            try
+            {
+                if (_officialWatchTimer == null) return; // InitializeComponent 期间可能提前触发 Checked/Loaded
+                bool officialPageVisible = OfficialPanel != null &&
+                    OfficialPanel.Visibility == Visibility.Visible;
+                bool pageLoaded = IsLoaded && IsVisible;
+                bool shouldWatch = officialPageVisible && pageLoaded;
+
+                if (shouldWatch)
+                {
+                    if (!_officialWatchTimer.IsEnabled)
+                    {
+                        _officialWatchTimer.Start();
+                        // 打开页面立即检查一次，不等第一个 1 秒 tick。
+                        RefreshOfficialLauncherState();
+                    }
+                }
+                else if (_officialWatchTimer.IsEnabled)
+                {
+                    _officialWatchTimer.Stop();
+                }
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "ToolboxView.UpdateOfficialWatchTimer");
+            }
+        }
+
+        /// <summary>仅在官启工具页面可见期间每秒刷新：官启运行中则显示提示横幅并禁用本页操作按钮。</summary>
         private void RefreshOfficialLauncherState()
         {
             bool running = false;
             try { running = OfficialLauncherTools.IsOfficialLauncherRunning(); }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/ToolboxView.xaml.cs:431");
+ }
 
             if (_officialRunning != running)
             {
@@ -509,6 +709,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/ToolboxView.xaml.cs:510");
+
                 group.FailStage(stage, ex.Message);
                 group.IsIndeterminate = false;
                 group.State = TaskState.Failed;
@@ -528,11 +730,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static bool IsOfficialDirectoryMigrated(string officialDir)
         {
             try { return (File.GetAttributes(officialDir) & FileAttributes.ReparsePoint) != 0; }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/ToolboxView.xaml.cs:531");
+ return false; }
         }
 
         private async void MigrateDataSource_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_officialBusy) return;
             if (!EnsureOfficialLauncherClosed()) return;
 
@@ -576,10 +784,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 log => OfficialLauncherTools.MigrateGameData(officialDir, target, log),
                 r => string.Format(LanguageManager.Get("Toolbox.Official.MigrateDone"),
                     r.TargetPath, officialDir));
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/ToolboxView.xaml.cs:551 MigrateDataSource_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/ToolboxView.xaml.cs:551 MigrateDataSource_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/ToolboxView.xaml.cs:551 MigrateDataSource_Click");
+        }
+    }
+}
 
         private async void ImportOfficial_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_officialBusy) return;
             if (!EnsureOfficialLauncherClosed()) return;
             string officialDir = OfficialLauncherTools.GetOfficialDir();
@@ -589,10 +821,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 log => OfficialLauncherTools.ImportCurrentMinecraft(officialDir, log),
                 r => string.Format(LanguageManager.Get("Toolbox.Official.ImportDone"),
                     r.FilesCopied, r.VersionsChecked, r.ProfilesAdded));
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/ToolboxView.xaml.cs:598 ImportOfficial_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/ToolboxView.xaml.cs:598 ImportOfficial_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/ToolboxView.xaml.cs:598 ImportOfficial_Click");
+        }
+    }
+}
 
         private async void ExportOfficial_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_officialBusy) return;
             if (!EnsureOfficialLauncherClosed()) return;
 
@@ -629,10 +885,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 LanguageManager.Get("Toolbox.Official.TaskExport"),
                 log => OfficialLauncherTools.ExportOfficialMinecraft(officialDir, target, log),
                 r => string.Format(LanguageManager.Get("Toolbox.Official.ExportDone"), r.FilesCopied));
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/ToolboxView.xaml.cs:611 ExportOfficial_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/ToolboxView.xaml.cs:611 ExportOfficial_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/ToolboxView.xaml.cs:611 ExportOfficial_Click");
+        }
+    }
+}
 
         private async void FixOfficial_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_officialBusy) return;
             if (!EnsureOfficialLauncherClosed()) return;
             string officialDir = OfficialLauncherTools.GetOfficialDir();
@@ -642,7 +922,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 log => OfficialLauncherTools.FixVersionDisplay(officialDir, log),
                 r => string.Format(LanguageManager.Get("Toolbox.Official.FixDone"),
                     r.VersionsChecked, r.ProfilesAdded));
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/ToolboxView.xaml.cs:651 FixOfficial_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/ToolboxView.xaml.cs:651 FixOfficial_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/ToolboxView.xaml.cs:651 FixOfficial_Click");
+        }
+    }
+}
 
         public class AudioAssetItem
         {

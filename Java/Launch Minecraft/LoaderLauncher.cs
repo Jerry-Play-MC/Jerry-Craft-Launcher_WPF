@@ -130,7 +130,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (w > 0) ctx.Width = w;
                 if (h > 0) ctx.Height = h;
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:133");
+ }
 
             return ctx;
         }
@@ -176,7 +178,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     string useJava = "auto";
                     try { useJava = SettingsManager.GetJavaUse(); }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:179");
+ }
 
                     if (!string.IsNullOrEmpty(useJava) &&
                         !string.Equals(useJava, "auto", StringComparison.OrdinalIgnoreCase))
@@ -209,7 +213,19 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 recordLog(LogLevel.Info, $"[{LoaderName}] 库数量: {libs.Count}");
 
                 string assetIndexId = GetAssetIndexId(root, context.MinecraftDir);
-                CheckAndDownloadFiles(context, os, libs, assetIndexId);
+                bool skipFileIntegrityCheck = false;
+                try { skipFileIntegrityCheck = SettingsManager.GetSkipFileIntegrityCheck(); }
+                catch (Exception ex) { App.AppLog.RecordCaught(ex, "读取设置 Game.SkipFileIntegrityCheck 失败"); }
+
+                if (skipFileIntegrityCheck)
+                {
+                    recordLog(LogLevel.Info, $"[{LoaderName}] 已按设置跳过启动时的文件资源完整性检查（libraries/assets）");
+                    Report(context, LaunchPhase.CheckingFiles, "已跳过文件资源完整性检查（设置）");
+                }
+                else
+                {
+                    CheckAndDownloadFiles(context, os, libs, assetIndexId);
+                }
 
                 string nativesDir = null;
                 if (!context.IsServer)
@@ -251,15 +267,20 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 cmd.RemoveAll(a => a == "--demo");
                 RemoveQuickPlayArgs(cmd);
 
-                Console.WriteLine($"[{LoaderName}] 完整命令行:");
-                Console.WriteLine(string.Join(" ",
-                    cmd.ConvertAll(a => a.Contains(" ") ? "\"" + a + "\"" : a).ToArray()));
+                string maskedCommandLine = MaskSensitiveCommandLine(cmd, context);
+                string commandLineLog = $"[{LoaderName}] 完整命令行: {maskedCommandLine}";
+                Console.WriteLine(commandLineLog);
+                recordLog(LogLevel.Info, commandLineLog);
+                Report(context, LaunchPhase.LogOutput, "[启动] 完整命令行: " + maskedCommandLine);
 
                 EnsureAutoLanguage(context);
                 StartProcess(cmd, context);
             }
             catch (Exception ex)
             {
+                App.AppLog.RecordCaught(ex,
+                    "BaseLoaderLauncher.Launch failed: loader=" + LoaderName +
+                    ", version=" + context.VersionName + ", gameDir=" + context.GetGameDir());
                 Report(context, LaunchPhase.Failed, "启动失败：" + ex.Message);
                 throw;
             }
@@ -273,6 +294,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             Report(context, LaunchPhase.CheckingFiles, "检查文件资源完整性...");
             recordLog(LogLevel.Info, $"[{LoaderName}] 检查文件资源完整性...");
+            bool skipSha1 = false;
+            try { skipSha1 = SettingsManager.GetSkipFileSha1Check(); }
+            catch (Exception ex) { App.AppLog.RecordCaught(ex, "读取设置 Game.SkipFileSha1Check 失败"); }
+            if (skipSha1)
+                recordLog(LogLevel.Info, $"[{LoaderName}] 已按设置跳过已有 library 文件的 SHA-1 校验（仅检查存在与大小）");
 
             // ────────────────────────────────────────────────────────
             // 1. 检查 Libraries（原有的逻辑）
@@ -285,6 +311,28 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 string relPath = ResolveLibraryPath(lib);
                 if (string.IsNullOrEmpty(relPath)) continue;
+
+                string expectedLibSha1 = null;
+                long expectedLibSize = -1;
+                try
+                {
+                    if (lib.ContainsKey("downloads"))
+                    {
+                        var dlMeta = lib["downloads"] as Dictionary<string, object>;
+                        if (dlMeta != null && dlMeta.ContainsKey("artifact"))
+                        {
+                            var artMeta = dlMeta["artifact"] as Dictionary<string, object>;
+                            if (artMeta != null)
+                            {
+                                expectedLibSha1 = JsonHelper.GetString(artMeta, "sha1");
+                                expectedLibSize = JsonHelper.GetLong(artMeta, "size", -1);
+                            }
+                        }
+                    }
+                    if (string.IsNullOrEmpty(expectedLibSha1) && lib.ContainsKey("sha1"))
+                        expectedLibSha1 = Convert.ToString(lib["sha1"]);
+                }
+                catch (Exception ex) { App.AppLog.RecordCaught(ex, "读取 library SHA-1/大小字段失败: " + relPath); }
 
                 string url = null;
                 if (lib.ContainsKey("downloads"))
@@ -311,10 +359,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 bool exists = false;
                 try
                 {
-                    if (File.Exists(full) && new FileInfo(full).Length > 0)
-                        exists = true;
+                    if (File.Exists(full))
+                    {
+                        long actualSize = new FileInfo(full).Length;
+                        bool sizeOk = actualSize > 0 && (expectedLibSize <= 0 || actualSize == expectedLibSize);
+                        if (!sizeOk)
+                        {
+                            if (actualSize > 0)
+                                recordLog(LogLevel.Warn,
+                                    $"[{LoaderName}] [Files] 大小不符，重新检查/下载: {relPath}（{actualSize}/{expectedLibSize}）");
+                        }
+                        else if (!skipSha1 && !string.IsNullOrEmpty(expectedLibSha1))
+                        {
+                            string actualSha1 = ComputeFileSha1(full);
+                            if (!string.Equals(actualSha1, expectedLibSha1, StringComparison.OrdinalIgnoreCase))
+                                recordLog(LogLevel.Warn,
+                                    $"[{LoaderName}] [Files] SHA-1 不符，重新下载: {relPath}（期望 {expectedLibSha1}，实际 {actualSha1}）");
+                            else
+                                exists = true;
+                        }
+                        else
+                        {
+                            exists = true;
+                        }
+                    }
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:320");
+ }
 
                 if (exists) continue;
 
@@ -342,6 +414,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     recordLog(LogLevel.Info, $"[{LoaderName}] [Files] 补全 Lib：{relPath}");
                     DownloadFileSimple(url, full);
+                    if (!string.IsNullOrEmpty(expectedLibSha1) || expectedLibSize > 0)
+                    {
+                        long actualSize = new FileInfo(full).Length;
+                        string actualSha1 = ComputeFileSha1(full);
+                        if ((expectedLibSize > 0 && actualSize != expectedLibSize) ||
+                            (!string.IsNullOrEmpty(expectedLibSha1) &&
+                             !string.Equals(actualSha1, expectedLibSha1, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            try { File.Delete(full); } catch (Exception delEx) { App.AppLog.RecordCaught(delEx, "删除校验失败的 library 失败: " + full); }
+                            throw new Exception($"SHA1/大小校验失败：期望 {expectedLibSha1}/{expectedLibSize}，实际 {actualSha1}/{actualSize}");
+                        }
+                    }
                     downloaded++;
                 }
                 catch (Exception ex)
@@ -382,6 +466,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 recordLog(LogLevel.Warn, $"[{LoaderName}] [Assets] 找不到资源索引文件，跳过 Assets 检查：{indexFile}");
                 return;
             }
+
+            bool skipSha1 = false;
+            try { skipSha1 = SettingsManager.GetSkipFileSha1Check(); }
+            catch (Exception ex) { App.AppLog.RecordCaught(ex, "读取设置 Game.SkipFileSha1Check 失败"); }
+            if (skipSha1)
+                recordLog(LogLevel.Info, $"[{LoaderName}] [Assets] 已按设置跳过已有资源的 SHA-1 校验（仅检查存在与大小）");
 
             // 压缩游戏开启时，补全资源前先重新应用一次同名资源优化
             if (GameAssetCompressor.IsEnabled())
@@ -439,13 +529,29 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         long actualSize = new FileInfo(full).Length;
                         if (actualSize > 0 && (expectedSize <= 0 || actualSize == expectedSize))
-                            exists = true;
+                        {
+                            if (!skipSha1)
+                            {
+                                string actualSha1 = ComputeFileSha1(full);
+                                if (!string.Equals(actualSha1, hash, StringComparison.OrdinalIgnoreCase))
+                                    recordLog(LogLevel.Warn,
+                                        $"[{LoaderName}] [Assets] SHA-1 不符，重新下载: {kv.Key}（期望 {hash}，实际 {actualSha1}）");
+                                else
+                                    exists = true;
+                            }
+                            else
+                            {
+                                exists = true;
+                            }
+                        }
                         else if (actualSize > 0)
                             recordLog(LogLevel.Warn,
                                 $"[{LoaderName}] [Assets] 大小不符，重新下载: {kv.Key}（{actualSize}/{expectedSize}）");
                     }
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:451");
+ }
 
                 if (exists) continue;
                 missing++;
@@ -455,7 +561,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     if (File.Exists(full))
                     {
-                        try { File.Delete(full); } catch { }
+                        try { File.Delete(full); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:461");
+ }
                     }
 
                     DownloadFileSimple(url, full);
@@ -465,7 +573,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     if (!string.Equals(actualSha1, hash, StringComparison.OrdinalIgnoreCase) ||
                         (expectedSize > 0 && actualSize != expectedSize))
                     {
-                        try { File.Delete(full); } catch { }
+                        try { File.Delete(full); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:471");
+ }
                         throw new Exception($"SHA1/大小校验失败：期望 {hash}/{expectedSize}，实际 {actualSha1}/{actualSize}");
                     }
 
@@ -532,7 +642,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private void Report(LaunchContext ctx, LaunchPhase phase, string message)
         {
             try { Console.WriteLine($"[{LoaderName}] [{phase}] {message}"); }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:538");
+ }
 
             if (phase == LaunchPhase.Failed)
                 GameLauncher.LastLaunchFailed = true;
@@ -548,7 +660,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     ExitCode = ctx != null ? ctx.ExitCode : null
                 });
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:554");
+ }
         }
 
         private static bool IsRunningSignal(string line)
@@ -794,7 +908,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         protected static int CompareVersionStrings(string v1, string v2)
         {
             try { return new Version(v1).CompareTo(new Version(v2)); }
-            catch { return string.Compare(v1, v2, StringComparison.Ordinal); }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:800");
+ return string.Compare(v1, v2, StringComparison.Ordinal); }
         }
 
         protected Dictionary<string, object> LoadVersionJsonWithInheritance(
@@ -1106,20 +1222,36 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             if (Directory.Exists(nativesDir))
             {
-                try { Directory.Delete(nativesDir, true); } catch { }
+                try { Directory.Delete(nativesDir, true); }
+                catch (Exception ex)
+                {
+                    App.AppLog.RecordCaught(ex, "PrepareNatives 清理旧 natives 目录失败: " + nativesDir);
+                    recordLog(LogLevel.Warn,
+                        $"[Natives] 无法清理旧 natives 目录（可能文件被占用），将继续尝试覆盖解压：{nativesDir}");
+                }
             }
-            Directory.CreateDirectory(nativesDir);
-
-            Directory.CreateDirectory(Path.Combine(nativesDir, "java"));
-            Directory.CreateDirectory(Path.Combine(nativesDir, "jna"));
-            Directory.CreateDirectory(Path.Combine(nativesDir, "lwjgl"));
-            Directory.CreateDirectory(Path.Combine(nativesDir, "netty"));
+            try
+            {
+                Directory.CreateDirectory(nativesDir);
+                Directory.CreateDirectory(Path.Combine(nativesDir, "java"));
+                Directory.CreateDirectory(Path.Combine(nativesDir, "jna"));
+                Directory.CreateDirectory(Path.Combine(nativesDir, "lwjgl"));
+                Directory.CreateDirectory(Path.Combine(nativesDir, "netty"));
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "PrepareNatives 创建 natives 目录失败: " + nativesDir);
+                throw new IOException("创建 natives 目录失败：" + nativesDir + " — " + ex.Message, ex);
+            }
 
             int extracted = 0;
             string libDir = Path.Combine(minecraftDir, "libraries");
 
             foreach (var lib in libs)
             {
+                string libName = lib.ContainsKey("name") ? Convert.ToString(lib["name"]) : "(未命名库)";
+                try
+                {
                 if (lib.ContainsKey("downloads"))
                 {
                     var dl = lib["downloads"] as Dictionary<string, object>;
@@ -1159,13 +1291,29 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         extracted += ExtractNativeJar(full, nativesDir);
                     }
                 }
+                }
+                catch (Exception ex)
+                {
+                    App.AppLog.RecordCaught(ex, "PrepareNatives 处理库失败: " + libName);
+                    throw new IOException("解压 natives 失败（库: " + libName + "）：" + ex.Message, ex);
+                }
             }
             recordLog(LogLevel.Info, $"[Natives] 已解压 {extracted} 个文件到 {nativesDir}");
+            if (extracted == 0)
+            {
+                string message = "没有从任何 native 库中解压出文件（natives 为空）：" + nativesDir;
+                recordLog(LogLevel.Error, "[Natives] " + message);
+                throw new InvalidOperationException(message + "。请检查版本 JSON 的 native 库和 libraries 文件是否完整。");
+            }
         }
 
         private int ExtractNativeJar(string jarPath, string nativesDir)
         {
-            if (!File.Exists(jarPath)) return 0;
+            if (!File.Exists(jarPath))
+            {
+                recordLog(LogLevel.Warn, "[Natives] native 库文件不存在，跳过: " + jarPath);
+                return 0;
+            }
 
             int count = 0;
             try
@@ -1189,7 +1337,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "ExtractNativeJar 解压失败: " + jarPath + " -> " + nativesDir);
+                throw new IOException("解压 native 库失败：" + jarPath + " — " + ex.Message, ex);
+            }
             return count;
         }
 
@@ -1595,8 +1747,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.GetEncoding(936),
-                StandardErrorEncoding = Encoding.GetEncoding(936),
+                StandardOutputEncoding = GetGameOutputEncoding(),
+                StandardErrorEncoding = GetGameOutputEncoding(),
             };
 
             var proc = new Process { StartInfo = psi };
@@ -1661,6 +1813,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                App.AppLog.RecordCaught(ex, "StartProcess failed: loader=" + LoaderName +
+                    ", java=" + (cmd != null && cmd.Count > 0 ? cmd[0] : "(none)") +
+                    ", gameDir=" + context.GetGameDir());
                 Report(context, LaunchPhase.Failed, "启动失败：" + ex.Message);
                 throw new Exception($"启动进程失败：{ex.Message}", ex);
             }
@@ -1678,6 +1833,55 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 sb.Append(a);
             }
             return sb.ToString();
+        }
+
+        /// <summary>游戏输出按 GBK 解码；系统缺少 936 代码页时回退 UTF-8 并记录异常，不能因此启动失败。</summary>
+        private static Encoding GetGameOutputEncoding()
+        {
+            try { return Encoding.GetEncoding(936); }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "GetGameOutputEncoding: 无法获取 GBK(936) 编码，回退 UTF-8");
+                return Encoding.UTF8;
+            }
+        }
+
+        /// <summary>
+        /// 生成可写入日志的完整命令行。正版（Microsoft/msa）账号的 --uuid 与 --accessToken
+        /// 的值替换为 xxx；accessToken 无论何种账号都替换，避免意外泄露登录令牌。
+        /// </summary>
+        private static string MaskSensitiveCommandLine(List<string> cmd, LaunchContext context)
+        {
+            if (cmd == null) return "";
+            bool licensed = context != null && !string.IsNullOrEmpty(context.UserType) &&
+                (string.Equals(context.UserType, "msa", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(context.UserType, "microsoft", StringComparison.OrdinalIgnoreCase));
+            var masked = new List<string>(cmd.Count);
+            for (int i = 0; i < cmd.Count; i++)
+            {
+                string a = cmd[i] ?? "";
+                bool isUuid = string.Equals(a, "--uuid", StringComparison.OrdinalIgnoreCase);
+                bool isToken = string.Equals(a, "--accessToken", StringComparison.OrdinalIgnoreCase);
+                if ((isUuid && licensed) || isToken)
+                {
+                    masked.Add(a);
+                    if (i + 1 < cmd.Count) { masked.Add("xxx"); i++; }
+                    else masked.Add("xxx");
+                    continue;
+                }
+                if (licensed && a.StartsWith("--uuid=", StringComparison.OrdinalIgnoreCase))
+                {
+                    masked.Add("--uuid=xxx");
+                    continue;
+                }
+                if (a.StartsWith("--accessToken=", StringComparison.OrdinalIgnoreCase))
+                {
+                    masked.Add("--accessToken=xxx");
+                    continue;
+                }
+                masked.Add(a.Contains(" ") ? "\"" + a + "\"" : a);
+            }
+            return string.Join(" ", masked.ToArray());
         }
 
         protected static void RemoveQuickPlayArgs(List<string> cmd)
@@ -1763,7 +1967,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         return Path.Combine(sub, "bin");
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:1808");
+ }
 
             return null;
         }
@@ -1787,8 +1993,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 return hasUserJvm && hasForgeOrNeo;
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:1832");
+
                 return false;
             }
         }
@@ -1843,7 +2050,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private void DownloadJavaRuntime(int major)
         {
             string installPath = null;
-            try { installPath = App.javaPath; } catch { }
+            try { installPath = App.javaPath; } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:1888");
+ }
             if (string.IsNullOrEmpty(installPath))
                 installPath = App.javaPath;
 
@@ -1926,7 +2135,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static List<string> LoadImportedJavaHomes()
         {
             try { return SettingsManager.GetJavaPaths(); }
-            catch { return new List<string>(); }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:1971");
+ return new List<string>(); }
         }
 
         /// <summary>
@@ -1953,7 +2164,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:1998");
+ }
 
             // 2) 用户指定目录
             if (!string.IsNullOrEmpty(javaBaseDir) && Directory.Exists(javaBaseDir))
@@ -2006,7 +2219,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         return exe;
                     }
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2051");
+ }
             }
 
             // 2) Settings.json 导入的
@@ -2078,7 +2293,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             if (GetJavaMajorVersion(exe) == requiredMajor) return true;
                         }
                     }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2123");
+ }
                 }
 
                 // 2) Settings.json 导入的
@@ -2102,7 +2319,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 return false;
             }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2147");
+ return false; }
         }
 
         /// <summary>
@@ -2141,7 +2360,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 candidates.Add(new JavaCandidate { Path = exe, Major = actual });
                         }
                     }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2186");
+ }
                 }
 
                 // 1.5) Settings.json 导入的
@@ -2315,7 +2536,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             @"HKEY_LOCAL_MACHINE\" + basePath);
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2360");
+ }
 
             // HKLM 32 位视图：regedit 里显示为 HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\...
             try
@@ -2329,7 +2552,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\" + StripSoftwarePrefix(basePath));
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2374");
+ }
 
             // HKCU
             try
@@ -2341,7 +2566,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             @"HKEY_CURRENT_USER\" + basePath);
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2386");
+ }
         }
 
         private static void ScanSubKeysForJavaHome(
@@ -2356,7 +2583,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     return;
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2401");
+ }
 
             foreach (var subName in rootKey.GetSubKeyNames())
             {
@@ -2369,7 +2598,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             displayPath + "\\" + subName);
                     }
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2414");
+ }
             }
         }
 
@@ -2387,7 +2618,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         ScanMsiSubKeys(rootKey, list, @"HKEY_LOCAL_MACHINE\" + basePath);
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2432");
+ }
 
             // HKLM 32 → WOW6432Node
             try
@@ -2401,7 +2634,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\" + StripSoftwarePrefix(basePath));
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2446");
+ }
 
             // HKCU
             try
@@ -2412,7 +2647,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         ScanMsiSubKeys(rootKey, list, @"HKEY_CURRENT_USER\" + basePath);
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2457");
+ }
         }
 
         private static void ScanMsiSubKeys(
@@ -2472,7 +2709,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         }
                     }
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2517");
+ }
             }
         }
 
@@ -2496,7 +2735,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string full;
             try { full = Path.GetFullPath(exe); }
-            catch { return; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2541");
+ return; }
 
             foreach (var c in list)
                 if (string.Equals(c.Path, full, StringComparison.OrdinalIgnoreCase))
@@ -2581,7 +2822,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2626");
+ }
 
             try
             {
@@ -2609,7 +2852,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:2654");
+ }
             return 0;
         }
 

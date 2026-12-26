@@ -374,6 +374,28 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             WriteBool("Game", "CompressGameAssets", value);
         }
 
+        /// <summary>启动时是否跳过 libraries/assets 的文件资源完整性检查。</summary>
+        public static bool GetSkipFileIntegrityCheck()
+        {
+            return ReadBool("Game", "SkipFileIntegrityCheck", false);
+        }
+
+        public static void SetSkipFileIntegrityCheck(bool value)
+        {
+            WriteBool("Game", "SkipFileIntegrityCheck", value);
+        }
+
+        /// <summary>检查文件时是否跳过 SHA-1 校验（仍检查文件存在与大小）。</summary>
+        public static bool GetSkipFileSha1Check()
+        {
+            return ReadBool("Game", "SkipFileSha1Check", false);
+        }
+
+        public static void SetSkipFileSha1Check(bool value)
+        {
+            WriteBool("Game", "SkipFileSha1Check", value);
+        }
+
         public static int GetWindowWidth()
         {
             int v = ReadInt("Game", "WindowWidth", 854);

@@ -33,40 +33,160 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void SearchBox_KeyDown(object sender, KeyEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (e.Key == Key.Enter)
             {
                 _currentKeyword = (SearchBox.Text ?? "").Trim();
                 _currentPage = 1;
                 _ = SearchAsync();
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModSearchView.xaml.cs:34 SearchBox_KeyDown");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModSearchView.xaml.cs:34 SearchBox_KeyDown");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModSearchView.xaml.cs:34 SearchBox_KeyDown");
+        }
+    }
+}
 
         private void Search_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             _currentKeyword = (SearchBox.Text ?? "").Trim();
             _currentPage = 1;
             _ = SearchAsync();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModSearchView.xaml.cs:44 Search_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModSearchView.xaml.cs:44 Search_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModSearchView.xaml.cs:44 Search_Click");
+        }
+    }
+}
 
         private void TypeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (TypeBox == null) return;
             _currentType = (ModProjectType)Math.Max(0, TypeBox.SelectedIndex);
             _currentPage = 1;
             if (IsLoaded) _ = SearchAsync();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModSearchView.xaml.cs:51 TypeBox_SelectionChanged");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModSearchView.xaml.cs:51 TypeBox_SelectionChanged");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModSearchView.xaml.cs:51 TypeBox_SelectionChanged");
+        }
+    }
+}
 
         private void Prev_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_currentPage > 1) { _currentPage--; _ = SearchAsync(); }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModSearchView.xaml.cs:59 Prev_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModSearchView.xaml.cs:59 Prev_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModSearchView.xaml.cs:59 Prev_Click");
+        }
+    }
+}
 
         private void Next_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             int totalPages = _totalHits == 0
                 ? 1 : (int)Math.Ceiling((double)_totalHits / PageSize);
             if (_currentPage < totalPages) { _currentPage++; _ = SearchAsync(); }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModSearchView.xaml.cs:64 Next_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModSearchView.xaml.cs:64 Next_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModSearchView.xaml.cs:64 Next_Click");
+        }
+    }
+}
 
         /// <summary>
         /// 单击列表项直接打开版本列表（不用双击）。
@@ -74,6 +194,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// </summary>
         private void ModItem_Click(object sender, MouseButtonEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var fe = sender as FrameworkElement;
             var mod = fe != null ? fe.DataContext as ModrinthMod : null;
             if (mod == null || string.IsNullOrEmpty(mod.Id)) return;
@@ -90,7 +214,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 Type = _currentType,
             });
             ShowModPage(_modStack[_modStack.Count - 1]);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModSearchView.xaml.cs:75 ModItem_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModSearchView.xaml.cs:75 ModItem_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModSearchView.xaml.cs:75 ModItem_Click");
+        }
+    }
+}
 
         private void ShowModPage(ModPageState state)
         {
@@ -206,6 +350,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Mod/ModSearchView.xaml.cs:207");
+
                 ModList.ItemsSource = new List<ModrinthMod> {
                     new ModrinthMod { Title = LanguageManager.Get("Download.Failure") + "：" + ex.Message }
                 };
@@ -247,6 +393,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Mod/ModSearchView.xaml.cs:248");
+
                 System.Diagnostics.Debug.WriteLine("[ModSearch] 图标失败：" + ex.Message);
             }
         }

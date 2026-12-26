@@ -121,7 +121,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             try
             {
-                try { Console.OutputEncoding = Encoding.GetEncoding(936); } catch { }
+                try { Console.OutputEncoding = Encoding.GetEncoding(936); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:124");
+ }
 
                 ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
                 ServicePointManager.DefaultConnectionLimit = 64;
@@ -161,7 +163,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 result.Error = ex.Message;
                 result.Success = false;
                 try { recordLog(LogLevel.Error, $"[错误] {ex.GetType().Name}: {ex.Message}"); }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:164");
+ }
                 return result;
             }
         }
@@ -258,7 +262,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 if (type == "directory")
                 {
-                    try { Directory.CreateDirectory(dest); } catch { }
+                    try { Directory.CreateDirectory(dest); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:261");
+ }
                     continue;
                 }
 
@@ -358,7 +364,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         recordLog(LogLevel.Warn,
                             $"[Java] manifest sha1 不一致（期望 {manifestSha1}，实际 {actual}），仍继续使用");
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:361");
+ }
             }
 
             TryWriteText(ManifestCachePath(javaMajor), manifestJson);
@@ -388,13 +396,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 TryWriteText(MetaCachePath(javaMajor),
                     new JavaScriptSerializer().Serialize(meta));
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:391");
+ }
         }
 
         private static string TryReadText(string path)
         {
             try { return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : null; }
-            catch { return null; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:397");
+ return null; }
         }
 
         private static string ReadMetaField(int javaMajor, string key)
@@ -419,14 +431,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 if (File.Exists(path))
                 {
-                    try { File.Delete(path); } catch { }
+                    try { File.Delete(path); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:422");
+ }
                 }
                 File.Move(tmp, path);
             }
             catch (Exception ex)
             {
                 recordLog(LogLevel.Warn, "[Java] 写清单缓存失败: " + path + " → " + ex.Message);
-                try { if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp"); } catch { }
+                try { if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp"); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:429");
+ }
             }
         }
 
@@ -434,7 +450,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             if (value == null) return null;
             try { return Convert.ToInt64(value); }
-            catch { return null; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:437");
+ return null; }
         }
 
         private static string ComputeSha1OfText(string text)
@@ -543,7 +561,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (total == 0)
             {
                 recordLog(LogLevel.Info, "[Java] 清单中没有需要下载的文件");
-                if (onProgress != null) { try { onProgress(0, 0); } catch { } }
+                if (onProgress != null) { try { onProgress(0, 0); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:546");
+ } }
                 return stats;
             }
 
@@ -561,7 +581,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (done < tot && now - lastReportMs < 100) return;
 
                 lastReportMs = now;
-                try { onProgress(done, tot); } catch { }   // UI 回调异常不能拖垮下载
+                try { onProgress(done, tot); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:564");
+ }   // UI 回调异常不能拖垮下载
             };
 
             reportProgress();
@@ -592,6 +614,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         }
                         catch (Exception ex)
                         {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Java/Program.cs:593");
+
                             lock (statLock)
                             {
                                 failed++;
@@ -606,7 +630,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         lock (_consoleLock)
                         {
                             recordLog(LogLevel.Info, $"\r[Java] 进度 {completed}/{total} | 跳过 {skipped} | 失败 {failed}   ");
-                            try { Console.Out.Flush(); } catch { }
+                            try { Console.Out.Flush(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:609");
+ }
                         }
                     }
                 });
@@ -630,7 +656,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
             }
 
-            if (onProgress != null) { try { onProgress(total, total); } catch { } }
+            if (onProgress != null) { try { onProgress(total, total); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:633");
+ } }
 
             stats.Downloaded = downloaded;
             stats.Skipped = skipped;
@@ -659,7 +687,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             return true;
                     }
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:662");
+ }
             }
 
             string dir = Path.GetDirectoryName(task.Dest);
@@ -685,15 +715,21 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                     if (File.Exists(task.Dest))
                     {
-                        try { File.Delete(task.Dest); } catch { }
+                        try { File.Delete(task.Dest); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:688");
+ }
                     }
                     File.Move(tmpPath, task.Dest);
                     return false;
                 }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Java/Program.cs:693");
+
                     lastEx = ex;
-                    try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+                    try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:696");
+ }
                     if (retry < RETRY_COUNT - 1)
                         Thread.Sleep(500 * (retry + 1));
                 }
@@ -745,6 +781,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Java/Program.cs:746");
+
                     lastEx = ex;
                     if (i < RETRY_COUNT - 1)
                         Thread.Sleep(500 * (i + 1));
@@ -771,7 +809,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 return new JavaScriptSerializer()
                     .Deserialize<Dictionary<string, object>>(json);
             }
-            catch { return null; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/Program.cs:774");
+ return null; }
         }
 
         private class FileTask

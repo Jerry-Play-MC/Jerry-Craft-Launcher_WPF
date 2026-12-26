@@ -20,6 +20,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Java.Forms.View
 
         private void TaskMenu_Opened(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var menu = sender as ContextMenu;
             var group = menu != null ? menu.DataContext as TaskGroup : null;
             if (menu == null || group == null) return;
@@ -38,7 +42,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Java.Forms.View
                     item.IsEnabled = !running;
                 }
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/View/TaskProgressView.xaml.cs:21 TaskMenu_Opened");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/View/TaskProgressView.xaml.cs:21 TaskMenu_Opened");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/View/TaskProgressView.xaml.cs:21 TaskMenu_Opened");
+        }
+    }
+}
 
         private void TaskMenu_CancelClick(object sender, RoutedEventArgs e)
         {

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using static Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog;
 
@@ -109,14 +110,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 MinecraftAuthResult mcResult = ExchangeToMinecraft(newAccessToken);
                 string userPath = GetDefaultAccountPath(mcResult.Uuid, mcResult.Username);
                 SaveAccount(userPath, mcResult, newRefreshToken);
-                try { File.Delete(cacheFilePath); } catch { }
+                try { File.Delete(cacheFilePath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Roles/MinecraftAuthenticator.cs:112");
+ }
                 recordLog(LogLevel.Info, "[缓存登录] 完成，账号路径: " + userPath);
                 return userPath;
             }
             catch (MinecraftAuthReLoginException)
             {
                 // 缓存的刷新令牌已失效（例如账户改密码），删除过期缓存避免每次启动都被提示重试。
-                try { File.Delete(cacheFilePath); } catch { }
+                try { File.Delete(cacheFilePath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Roles/MinecraftAuthenticator.cs:119");
+ }
                 throw;
             }
         }
@@ -282,7 +287,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             recordLog(LogLevel.Info, "[设备代码] 获取成功，UserCode: " + userCode);
 
-            try { System.Diagnostics.Process.Start(verificationUri); } catch { }
+            try { System.Diagnostics.Process.Start(verificationUri); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Roles/MinecraftAuthenticator.cs:285");
+ }
 
             if (OnUserCodeReceived != null)
                 OnUserCodeReceived(userCode, verificationUri);
@@ -345,7 +352,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private MinecraftAuthResult ExchangeToMinecraft(string azureAccessToken)
         {
             recordLog(LogLevel.Info, "[交换] 开始 Xbox Live -> XSTS -> Minecraft 令牌交换");
-            recordLog(LogLevel.Info, "[交换] Azure Token: " + azureAccessToken);
+            recordLog(LogLevel.Info, "[交换] Azure Token 已获取（已隐藏）");
 
             string xblToken = GetXboxLiveToken(azureAccessToken, out string xuid);
             recordLog(LogLevel.Info, "[交换] XBL Token 获取成功, XUID: " + (xuid ?? "(无)"));
@@ -358,7 +365,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             var profile = GetMinecraftProfile(mcToken);
             profile.Xuid = xuid;
-            recordLog(LogLevel.Info, "[交换] Minecraft 档案获取成功: " + profile.Username + " (" + profile.Uuid + ")");
+            recordLog(LogLevel.Info, "[交换] Minecraft 档案获取成功: " + profile.Username + " (xxx)");
             return profile;
         }
 
@@ -381,7 +388,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             // ★ 用接口版辅助方法提取 XUID（XBL 响应里通常没有 xid，返回 null 也无妨）
             xuid = ExtractFromDisplayClaims(result, "xid");
 
-            recordLog(LogLevel.Info, "[XBL] 响应成功, XUID: " + (xuid ?? "(无)"));
+            recordLog(LogLevel.Info, "[XBL] 响应成功, XUID: xxx");
             return result["Token"].ToString();
         }
 
@@ -434,7 +441,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(userHash))
                 recordLog(LogLevel.Warn, "[XSTS] 警告：未能解析到 UserHash！原始响应: " + json);
 
-            recordLog(LogLevel.Info, "[XSTS] 响应成功，Token 已获取，UserHash: " + (userHash ?? "(无)"));
+            recordLog(LogLevel.Info, "[XSTS] 响应成功，Token 已获取，UserHash: xxx");
             return result["Token"].ToString();
         }
 
@@ -444,7 +451,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             // ★ 正确格式：XBL3.0 x=<UserHash>;<XSTS_Token>
             payload.Add("identityToken", "XBL3.0 x=" + userHash + ";" + xstsToken);
 
-            recordLog(LogLevel.Info, "[MC登录] 请求 Minecraft Token，UserHash: " + (userHash ?? "(无)"));
+            recordLog(LogLevel.Info, "[MC登录] 请求 Minecraft Token，UserHash: xxx");
             string json = PostJson("https://api.minecraftservices.com/authentication/login_with_xbox", payload);
             var result = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
 
@@ -470,7 +477,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             request.ReadWriteTimeout = HTTP_TIMEOUT_MS;
 
             recordLog(LogLevel.Info, "[HTTP GET] GET https://api.minecraftservices.com/minecraft/profile");
-            recordLog(LogLevel.Info, "[HTTP GET] 请求头 Authorization: Bearer " + mcToken);
+            recordLog(LogLevel.Info, "[HTTP GET] 请求头 Authorization: Bearer xxx");
 
             try
             {
@@ -480,7 +487,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     string json = reader.ReadToEnd();
                     recordLog(LogLevel.Info, "[HTTP GET] 响应成功，状态码: " + (int)response.StatusCode);
-                    recordLog(LogLevel.Info, "[HTTP GET] 响应体: " + json);
+                    recordLog(LogLevel.Info, "[HTTP GET] 响应体: " + MaskSecretsForLog(json));
                     var data = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
                     return new MinecraftAuthResult
                     {
@@ -503,7 +510,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         using (var reader = new StreamReader(stream))
                             responseBody = reader.ReadToEnd();
                     }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Roles/MinecraftAuthenticator.cs:506");
+ }
                 }
                 recordLog(LogLevel.Error, "[档案] 获取失败，HTTP " + statusCode + ": " + (responseBody ?? ex.Message));
 
@@ -544,7 +553,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private string PostForm(string url, string formData)
         {
             recordLog(LogLevel.Info, "[HTTP Form] POST " + url);
-            recordLog(LogLevel.Info, "[HTTP Form] 请求体: " + formData);
+            recordLog(LogLevel.Info, "[HTTP Form] 请求体: " + MaskSecretsForLog(formData));
 
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.Method = "POST";
@@ -564,7 +573,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     string resp = reader.ReadToEnd();
                     recordLog(LogLevel.Info, "[HTTP Form] 响应成功，状态码: " + (int)response.StatusCode);
-                    recordLog(LogLevel.Info, "[HTTP Form] 响应体: " + resp);
+                    recordLog(LogLevel.Info, "[HTTP Form] 响应体: " + MaskSecretsForLog(resp));
                     return resp;
                 }
             }
@@ -582,10 +591,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 using (var reader = new StreamReader(stream))
                                     responseBody = reader.ReadToEnd();
                     }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Roles/MinecraftAuthenticator.cs:585");
+ }
                 }
                 recordLog(LogLevel.Info, "[HTTP Form] 请求失败! HTTP " + statusCode);
-                recordLog(LogLevel.Info, "[HTTP Form] 失败响应体: " + (responseBody ?? "(无)"));
+                recordLog(LogLevel.Info, "[HTTP Form] 失败响应体: " + MaskSecretsForLog(responseBody ?? "(无)"));
                 if (statusCode == 0) throw new Exception(LanguageManager.Get("Auth.NetworkFailed"), ex);
                 if (statusCode == 429) throw new Exception(LanguageManager.Get("Auth.RateLimited"), ex);
                 if (statusCode >= 500) throw new Exception(LanguageManager.Get("Auth.ServiceUnavailable"), ex);
@@ -600,7 +611,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             string jsonData = new JavaScriptSerializer().Serialize(payload);
             recordLog(LogLevel.Info, "[HTTP JSON] POST " + url);
-            recordLog(LogLevel.Info, "[HTTP JSON] 请求体: " + jsonData);
+            recordLog(LogLevel.Info, "[HTTP JSON] 请求体: " + MaskSecretsForLog(jsonData));
 
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.Method = "POST";
@@ -620,7 +631,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     string resp = reader.ReadToEnd();
                     recordLog(LogLevel.Info, "[HTTP JSON] 响应成功，状态码: " + (int)response.StatusCode);
-                    recordLog(LogLevel.Info, "[HTTP JSON] 响应体: " + resp);
+                    recordLog(LogLevel.Info, "[HTTP JSON] 响应体: " + MaskSecretsForLog(resp));
                     return resp;
                 }
             }
@@ -638,10 +649,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 using (var reader = new StreamReader(stream))
                                     responseBody = reader.ReadToEnd();
                     }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Roles/MinecraftAuthenticator.cs:641");
+ }
                 }
                 recordLog(LogLevel.Error, "[HTTP JSON] 请求失败! HTTP " + statusCode);
-                recordLog(LogLevel.Error, "[HTTP JSON] 失败响应体: " + (responseBody ?? "(无)"));
+                recordLog(LogLevel.Error, "[HTTP JSON] 失败响应体: " + MaskSecretsForLog(responseBody ?? "(无)"));
                 // XSTS 的账号限制信息通过 HTTP 401 响应体的 XErr 返回，不能直接当成普通网络错误。
                 if (url.IndexOf("xsts.auth.xboxlive.com", StringComparison.OrdinalIgnoreCase) >= 0 &&
                     responseBody != null &&
@@ -654,6 +667,29 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     string.Format(LanguageManager.Get("Auth.PostFailed"), url, statusCode) +
                     (responseBody != null ? ": " + responseBody : ""), ex);
             }
+        }
+
+        /// <summary>日志脱敏：替换 JSON/form 中的 access_token、refresh_token、identityToken 等。</summary>
+        private static string MaskSecretsForLog(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            try
+            {
+                string[] keys = { "access_token", "refresh_token", "id_token", "identityToken",
+                                  "RpsTicket", "UserTokens", "Token", "client_secret" };
+                foreach (string key in keys)
+                {
+                    string arrayPattern = "\"?" + Regex.Escape(key) + "\"?\\s*:\\s*\\[[^\\]]*\\]";
+                    text = Regex.Replace(text, arrayPattern, "\"" + key + "\":[xxx]", RegexOptions.IgnoreCase);
+                    string stringPattern = "\"?" + Regex.Escape(key) + "\"?\\s*:\\s*\"[^\"]*\"";
+                    text = Regex.Replace(text, stringPattern, "\"" + key + "\":\"xxx\"", RegexOptions.IgnoreCase);
+                }
+                text = Regex.Replace(text, @"(?i)\b(refresh_token|access_token|id_token|device_code|client_secret)=([^&\s]+)",
+                    "$1=xxx");
+                text = Regex.Replace(text, @"(?i)Bearer\s+[A-Za-z0-9._\-]+", "Bearer xxx");
+                return text;
+            }
+            catch (Exception ex) { return "[日志脱敏失败: " + ex.Message + "]"; }
         }
 
         // ----- 内部类 -----

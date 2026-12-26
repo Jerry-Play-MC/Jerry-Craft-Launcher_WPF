@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:Jerry_Craft_Launcher.NET_Framework_4._5_WPF"
              mc:Ignorable="d" 
              d:DesignHeight="600" d:DesignWidth="700">
 
@@ -48,6 +49,7 @@
         </Grid>
 
         <ListBox x:Name="ModList"
+                 local:SmoothScroll.IsEnabled="True"
                  Grid.Row="1"
                  Margin="24,16,24,0"
                  BorderThickness="0"

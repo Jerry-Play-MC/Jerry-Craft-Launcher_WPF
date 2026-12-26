@@ -31,7 +31,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 string p = GetJavaExePath(javaMajor);
                 return File.Exists(p) && new FileInfo(p).Length > 0;
             }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/JavaRuntimeHelper.cs:34");
+ return false; }
         }
 
         /// <summary>

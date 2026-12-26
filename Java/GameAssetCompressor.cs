@@ -62,7 +62,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public static bool IsEnabled()
         {
             try { return SettingsManager.GetCompressGameAssets(); }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameAssetCompressor.cs:65");
+ return false; }
         }
 
         // ============================================================
@@ -108,7 +110,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         string sub = hash.Length >= 2 ? hash.Substring(0, 2) : "00";
                         string full = System.IO.Path.Combine(minecraftDir, "assets", "objects", sub, hash);
-                        try { if (File.Exists(full)) size = new FileInfo(full).Length; } catch { }
+                        try { if (File.Exists(full)) size = new FileInfo(full).Length; } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameAssetCompressor.cs:111");
+ }
                     }
 
                     entries.Add(new AssetEntry
@@ -210,7 +214,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         string full = ObjectPath(minecraftDir, best.Hash);
                         if (File.Exists(full)) bestSize = new FileInfo(full).Length;
                     }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameAssetCompressor.cs:213");
+ }
                 }
 
                 foreach (var e in list)
@@ -250,6 +256,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/GameAssetCompressor.cs:251");
+
                     result.Errors.Add("写入 assetIndex 失败 " + idx.Id + ": " + ex.Message);
                 }
             }
@@ -264,6 +272,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/GameAssetCompressor.cs:265");
+
                     result.Errors.Add("写入版本 JSON 失败 " + v.Path + ": " + ex.Message);
                 }
             }
@@ -296,7 +306,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     var ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
                     root = ser.Deserialize<Dictionary<string, object>>(File.ReadAllText(jsonPath));
                 }
-                catch { continue; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameAssetCompressor.cs:299");
+ continue; }
 
                 if (root == null) continue;
 
@@ -336,7 +348,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 };
                             }
                         }
-                        catch { }
+                        catch (Exception __jclEx) {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameAssetCompressor.cs:339");
+ }
                     }
                 }
             }
@@ -359,7 +373,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static bool ObjectFileExists(string minecraftDir, string hash)
         {
             try { return File.Exists(ObjectPath(minecraftDir, hash)); }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameAssetCompressor.cs:362");
+ return false; }
         }
 
         private static string Serialize(Dictionary<string, object> root)
@@ -446,7 +462,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 result.ScannedVersions++;
                 Dictionary<string, object> root = null;
                 Dictionary<string, object> existingRoot = null;
-                try { existingRoot = Deserialize(File.ReadAllText(jsonPath)); } catch { }
+                try { existingRoot = Deserialize(File.ReadAllText(jsonPath)); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameAssetCompressor.cs:449");
+ }
                 bool existingIsLoader = IsLoaderModified(existingRoot);
 
                 string officialUrl;
@@ -466,6 +484,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                     catch (Exception ex)
                     {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/GameAssetCompressor.cs:467");
+
                         result.Errors.Add(versionName + " 版本 JSON 获取失败: " + ex.Message);
                         if (log != null) log("版本 JSON 获取失败：" + versionName + " - " + ex.Message);
                     }
@@ -512,6 +532,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                     catch (Exception ex)
                     {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/GameAssetCompressor.cs:513");
+
                         result.Errors.Add(versionName + " assetIndex 获取失败: " + ex.Message);
                         if (log != null) log("assetIndex 获取失败：" + id + " - " + ex.Message);
                     }
@@ -545,13 +567,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/GameAssetCompressor.cs:546");
+
                     result.Errors.Add(versionName + " 版本 JSON 更新失败: " + ex.Message);
                 }
 
                 // 补全缺失的 asset 对象
                 Dictionary<string, object> idxRoot;
                 try { idxRoot = Deserialize(File.ReadAllText(idxPath)); }
-                catch { continue; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameAssetCompressor.cs:554");
+ continue; }
 
                 var objects = JsonHelper.GetObject(idxRoot, "objects");
                 if (objects == null) continue;
@@ -577,6 +603,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                     catch (Exception ex)
                     {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/GameAssetCompressor.cs:578");
+
                         result.FailedDownloads++;
                         result.Errors.Add(versionName + " 补全资源失败 " + hash + ": " + ex.Message);
                         if (log != null) log("补全资源失败：" + hash + " - " + ex.Message);
@@ -634,12 +662,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 var ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
                 return ser.Deserialize<Dictionary<string, object>>(json);
             }
-            catch { return null; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameAssetCompressor.cs:637");
+ return null; }
         }
 
         private static HttpWebRequest CreateRequest(string url)
         {
-            try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
+            try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameAssetCompressor.cs:642");
+ }
 
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) JerryCraftLauncher/1.0";
@@ -684,7 +716,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch
             {
-                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameAssetCompressor.cs:687");
+ }
                 throw;
             }
         }

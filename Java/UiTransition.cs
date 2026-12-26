@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -25,6 +26,105 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             PlayCore(element, offsetX, 0, durationMs, fade: false);
         }
 
+        private sealed class TransitionToken { public int Version; }
+        private static readonly ConditionalWeakTable<FrameworkElement, TransitionToken> Tokens =
+            new ConditionalWeakTable<FrameworkElement, TransitionToken>();
+
+        private static TransitionToken GetToken(FrameworkElement element)
+        {
+            return Tokens.GetValue(element, e => new TransitionToken());
+        }
+
+        /// <summary>面板/子页面进入：淡入 + 轻微位移，适合版本中心、版本设置、存档 NBT 编辑等覆盖页。</summary>
+        public static void PlaySlideIn(FrameworkElement element, double fromX = 24, double fromY = 6,
+            double durationMs = 220)
+        {
+            if (element == null) return;
+            var token = GetToken(element);
+            int version = ++token.Version;
+            try
+            {
+                element.Visibility = Visibility.Visible;
+                element.BeginAnimation(UIElement.OpacityProperty, null);
+                var translate = new TranslateTransform(fromX, fromY);
+                element.RenderTransform = translate;
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                var duration = TimeSpan.FromMilliseconds(durationMs);
+                element.Opacity = 1;
+                var fade = new DoubleAnimation(0, 1, duration) { EasingFunction = ease };
+                fade.Completed += (s, e) =>
+                {
+                    if (token.Version != version) return;
+                    try { element.BeginAnimation(UIElement.OpacityProperty, null); } catch { }
+                };
+                element.BeginAnimation(UIElement.OpacityProperty, fade);
+                if (fromX != 0)
+                    translate.BeginAnimation(TranslateTransform.XProperty,
+                        new DoubleAnimation(fromX, 0, duration) { EasingFunction = ease });
+                if (fromY != 0)
+                    translate.BeginAnimation(TranslateTransform.YProperty,
+                        new DoubleAnimation(fromY, 0, duration) { EasingFunction = ease });
+            }
+            catch (Exception ex) { App.AppLog.RecordCaught(ex, "UiTransition.PlaySlideIn"); }
+        }
+
+        /// <summary>覆盖页退出：淡出 + 位移，动画结束后折叠；快速重复点击时只让最后一次回调生效。</summary>
+        public static void CollapseAnimated(FrameworkElement element, double toX = 24, double toY = 0,
+            double durationMs = 180, Action completed = null)
+        {
+            if (element == null) return;
+            var token = GetToken(element);
+            int version = ++token.Version;
+            if (element.Visibility != Visibility.Visible)
+            {
+                try { completed?.Invoke(); } catch { }
+                return;
+            }
+            try
+            {
+                var translate = element.RenderTransform as TranslateTransform;
+                if (translate == null)
+                {
+                    translate = new TranslateTransform(0, 0);
+                    element.RenderTransform = translate;
+                }
+                double fromX = translate.X;
+                double fromY = translate.Y;
+                double fromOpacity = element.Opacity;
+                var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+                var duration = TimeSpan.FromMilliseconds(durationMs);
+                var fade = new DoubleAnimation(fromOpacity, 0, duration) { EasingFunction = ease };
+                fade.Completed += (s, e) =>
+                {
+                    if (token.Version != version) return;
+                    try
+                    {
+                        element.BeginAnimation(UIElement.OpacityProperty, null);
+                        translate.BeginAnimation(TranslateTransform.XProperty, null);
+                        translate.BeginAnimation(TranslateTransform.YProperty, null);
+                        element.Opacity = 1;
+                        element.RenderTransform = Transform.Identity;
+                        element.Visibility = Visibility.Collapsed;
+                    }
+                    catch (Exception ex) { App.AppLog.RecordCaught(ex, "UiTransition.CollapseAnimated 完成"); }
+                    try { completed?.Invoke(); } catch (Exception ex) { App.AppLog.RecordCaught(ex, "UiTransition.CollapseAnimated 回调"); }
+                };
+                element.BeginAnimation(UIElement.OpacityProperty, fade);
+                if (toX != fromX)
+                    translate.BeginAnimation(TranslateTransform.XProperty,
+                        new DoubleAnimation(fromX, toX, duration) { EasingFunction = ease });
+                if (toY != fromY)
+                    translate.BeginAnimation(TranslateTransform.YProperty,
+                        new DoubleAnimation(fromY, toY, duration) { EasingFunction = ease });
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "UiTransition.CollapseAnimated");
+                try { element.Visibility = Visibility.Collapsed; element.Opacity = 1; } catch { }
+                try { completed?.Invoke(); } catch { }
+            }
+        }
+
         private static void PlayCore(FrameworkElement element, double offsetX, double offsetY,
             double durationMs, bool fade)
         {
@@ -47,7 +147,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     var fadeAnim = new DoubleAnimation(0, 1, duration) { EasingFunction = ease };
                     fadeAnim.Completed += (s, e) =>
                     {
-                        try { element.BeginAnimation(UIElement.OpacityProperty, null); } catch { }
+                        try { element.BeginAnimation(UIElement.OpacityProperty, null); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/UiTransition.cs:50");
+ }
                     };
                     element.BeginAnimation(UIElement.OpacityProperty, fadeAnim);
                 }
@@ -61,7 +163,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     var slideY = new DoubleAnimation(offsetY, 0, duration) { EasingFunction = ease };
                     slideY.Completed += (s, e) =>
                     {
-                        try { translate.BeginAnimation(TranslateTransform.YProperty, null); } catch { }
+                        try { translate.BeginAnimation(TranslateTransform.YProperty, null); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/UiTransition.cs:64");
+ }
                     };
                     translate.BeginAnimation(TranslateTransform.YProperty, slideY);
                 }
@@ -71,12 +175,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     var slideX = new DoubleAnimation(offsetX, 0, duration) { EasingFunction = ease };
                     slideX.Completed += (s, e) =>
                     {
-                        try { translate.BeginAnimation(TranslateTransform.XProperty, null); } catch { }
+                        try { translate.BeginAnimation(TranslateTransform.XProperty, null); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/UiTransition.cs:74");
+ }
                     };
                     translate.BeginAnimation(TranslateTransform.XProperty, slideX);
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/UiTransition.cs:79");
+ }
         }
     }
 }

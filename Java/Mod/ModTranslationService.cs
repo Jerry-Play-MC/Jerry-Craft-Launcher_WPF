@@ -374,8 +374,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (data["enToZh"] == null || data["zhToEn"] == null) return null;
                 return data;
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModTranslationService.cs:377");
+
                 return null;
             }
         }

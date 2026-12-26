@@ -129,7 +129,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/Dialogs/EmbeddedDialogHost.cs:132");
+ }
         }
 
         private static void PlayExitAnimation(EmbeddedDialog dialog, bool fadeBackdrop, Action completed)
@@ -139,7 +141,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 if (done) return;
                 done = true;
-                try { completed(); } catch { }
+                try { completed(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/Dialogs/EmbeddedDialogHost.cs:142");
+ }
             };
 
             try
@@ -183,8 +187,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 };
                 timer.Start();
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/Dialogs/EmbeddedDialogHost.cs:186");
+
                 finish();
             }
         }
@@ -200,7 +205,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     brush.Color = BackdropColor;
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/Dialogs/EmbeddedDialogHost.cs:203");
+ }
         }
 
         /// <summary>通用弹窗：内容可以是任意 UIElement（多个控件也行）。</summary>

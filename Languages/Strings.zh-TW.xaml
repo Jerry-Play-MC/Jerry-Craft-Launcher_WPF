@@ -292,6 +292,7 @@
     <s:String x:Key="ClientInstall.LatestVersionShort">（最新）</s:String>
     <s:String x:Key="ClientInstall.WithForge">配合 Forge</s:String>
     <s:String x:Key="ClientInstall.LoadingVersions">正在載入 {0} 版本列表...</s:String>
+    <s:String x:Key="ClientInstall.LoadingVersionsDetailed">正在申請版本清單：Minecraft {0} · {1}，請稍候...</s:String>
     <s:String x:Key="ClientInstall.VanillaHint">原版不需要載入器版本。</s:String>
     <s:String x:Key="ClientInstall.ForgeHint">留空使用最新版。可從下拉列表選擇具體版本。</s:String>
     <s:String x:Key="ClientInstall.LoaderHint">留空使用最新版。不能與 OptiFine 共存。</s:String>
@@ -546,6 +547,10 @@
     <s:String x:Key="Settings.Game.Priority.High">高</s:String>
     <s:String x:Key="Settings.Game.AutoLanguage">自動設定遊戲語言</s:String>
     <s:String x:Key="Settings.Game.AutoLanguageDesc">啟動時若遊戲目錄（版本隔離時為實例目錄）下沒有 options.txt，則建立它並寫入 lang:&lt;啟動器目前語言&gt;；已有 options.txt 不會修改。</s:String>
+    <s:String x:Key="Settings.Game.SkipFileIntegrityCheck">啟動時跳過檔案資源完整性檢查</s:String>
+    <s:String x:Key="Settings.Game.SkipFileIntegrityCheckDesc">啟動時跳過 libraries 與 assets 的缺失/大小/SHA-1 檢查，直接嘗試啟動。可加快啟動，但檔案缺失或損壞時需要自行修復。</s:String>
+    <s:String x:Key="Settings.Game.SkipFileSha1Check">檢查檔案時不校驗 SHA-1 值</s:String>
+    <s:String x:Key="Settings.Game.SkipFileSha1CheckDesc">檢查既有 library / asset 檔案時只檢查存在和大小，不計算 SHA-1；下載新檔案後仍會校驗。可加快啟動檢查，但無法透過雜湊發現內容損壞。</s:String>
     <s:String x:Key="Settings.Game.WindowSize">遊戲視窗大小</s:String>
     <s:String x:Key="Settings.Game.WindowSizeDesc">啟動遊戲時的初始視窗寬度 × 高度（像素）。</s:String>
     <s:String x:Key="Settings.Game.WindowWidth">寬</s:String>

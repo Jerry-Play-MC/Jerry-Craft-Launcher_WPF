@@ -39,13 +39,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     cipher, Entropy, DataProtectionScope.CurrentUser);
                 return Encoding.UTF8.GetString(plainBytes);
             }
-            catch (CryptographicException)
-            {
+            catch (CryptographicException __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/SecureStorage.cs:42");
+
                 // 换机器、换用户、文件损坏、非本程序加密
                 return null;
             }
-            catch (IOException)
-            {
+            catch (IOException __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/SecureStorage.cs:47");
+
                 return null;
             }
         }
@@ -68,7 +70,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     return plain;
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/SecureStorage.cs:71");
+ }
 
             return null;
         }

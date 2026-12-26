@@ -80,10 +80,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void RootGrid_SizeChanged(object sender, SizeChangedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             RootGrid.Clip = new RectangleGeometry(
                 new Rect(0, 0, RootGrid.ActualWidth, RootGrid.ActualHeight),
                 CornerRadiusValue, CornerRadiusValue);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: MainWindow.xaml.cs:81 RootGrid_SizeChanged");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: MainWindow.xaml.cs:81 RootGrid_SizeChanged");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: MainWindow.xaml.cs:81 RootGrid_SizeChanged");
+        }
+    }
+}
 
         private void CloseTaskOverlay(object sender, MouseButtonEventArgs e)
         {
@@ -123,6 +147,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void TopNav_Checked(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var rb = sender as RadioButton;
             if (rb == null || MainContent == null) return;
 
@@ -158,7 +186,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 UiTransition.PlayHorizontal(MainContent, 18, 190);
             else
                 UiTransition.PlayHorizontal(MainContent, -18, 190);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: MainWindow.xaml.cs:124 TopNav_Checked");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: MainWindow.xaml.cs:124 TopNav_Checked");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: MainWindow.xaml.cs:124 TopNav_Checked");
+        }
+    }
+}
 
         private static int NavIndex(string tag)
         {
@@ -178,8 +226,32 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             DragMove();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: MainWindow.xaml.cs:179 TitleBar_MouseLeftButtonDown");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: MainWindow.xaml.cs:179 TitleBar_MouseLeftButtonDown");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: MainWindow.xaml.cs:179 TitleBar_MouseLeftButtonDown");
+        }
+    }
+}
 
         // ===================== 无边框窗口：拖动边缘缩放 =====================
 
@@ -195,6 +267,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void ResizeBorder_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var border = sender as FrameworkElement;
             string dir = border != null ? border.Tag as string : null;
             if (string.IsNullOrEmpty(dir)) return;
@@ -272,12 +348,56 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             CaptureMouse();
             MouseMove += onMove;
             MouseLeftButtonUp += onUp;
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: MainWindow.xaml.cs:196 ResizeBorder_MouseLeftButtonDown");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: MainWindow.xaml.cs:196 ResizeBorder_MouseLeftButtonDown");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: MainWindow.xaml.cs:196 ResizeBorder_MouseLeftButtonDown");
+        }
+    }
+}
 
         private void Maximize_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             ToggleMaximize();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: MainWindow.xaml.cs:277 Maximize_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: MainWindow.xaml.cs:277 Maximize_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: MainWindow.xaml.cs:277 Maximize_Click");
+        }
+    }
+}
 
         private void ToggleMaximize()
         {
@@ -287,11 +407,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     ? WindowState.Normal
                     : WindowState.Maximized;
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "MainWindow.xaml.cs:290");
+ }
         }
 
         private void Minimize_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             RootGrid.RenderTransformOrigin = new Point(0.5, 1);
             var scale = new ScaleTransform(1, 1);
             RootGrid.RenderTransform = scale;
@@ -313,7 +439,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             scale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
             scale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
             RootGrid.BeginAnimation(OpacityProperty, fade);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: MainWindow.xaml.cs:295 Minimize_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: MainWindow.xaml.cs:295 Minimize_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: MainWindow.xaml.cs:295 Minimize_Click");
+        }
+    }
+}
 
         protected override void OnStateChanged(EventArgs e)
         {
@@ -350,12 +496,36 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void Close_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(220))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
             };
             fadeOut.Completed += (s, args) => Close();
             RootGrid.BeginAnimation(OpacityProperty, fadeOut);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: MainWindow.xaml.cs:353 Close_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: MainWindow.xaml.cs:353 Close_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: MainWindow.xaml.cs:353 Close_Click");
+        }
+    }
+}
     }
 }

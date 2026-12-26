@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -72,8 +72,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     ? ServerEulaStatus.Accepted
                     : ServerEulaStatus.NeedAccept;
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:75");
+
                 return ServerEulaStatus.NoEulaFile;
             }
         }
@@ -128,6 +129,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Launch Minecraft/ServerLauncher.cs:129");
+
                 Report(onProgress, ServerStartPhase.Failed, "启动失败：" + ex.Message);
                 return ServerStartResult.Failed;
             }
@@ -148,9 +151,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (e.Data == null) return;
 
                 try { File.AppendAllText(logPath, e.Data + Environment.NewLine); }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:151");
+ }
 
-                try { Console.WriteLine(e.Data); } catch { }
+                try { Console.WriteLine(e.Data); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:153");
+ }
 
                 // ★ 检测到 EULA 提示 → 立刻置信号，主线程会 Kill 进程并返回 NeedEula
                 if (!state.EulaDetected &&
@@ -158,13 +165,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     state.EulaDetected = true;
-                    try { eulaHandle.Set(); } catch (ObjectDisposedException) { }
+                    try { eulaHandle.Set(); } catch (ObjectDisposedException __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:161");
+ }
                 }
 
                 if (!state.DoneDetected && IsDoneLine(e.Data))
                 {
                     state.DoneDetected = true;
-                    try { doneHandle.Set(); } catch (ObjectDisposedException) { }
+                    try { doneHandle.Set(); } catch (ObjectDisposedException __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:167");
+ }
                 }
             };
 
@@ -175,7 +186,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             proc.Exited += (s, e) =>
             {
                 int code = 0;
-                try { code = proc.ExitCode; } catch { }
+                try { code = proc.ExitCode; } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:178");
+ }
                 state.ExitCode = code;
 
                 lock (_running) _running.Remove(proc);
@@ -186,12 +199,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         $"已停止（退出码 {code}）", code);
                 }
 
-                try { exitHandle.Set(); } catch (ObjectDisposedException) { }
+                try { exitHandle.Set(); } catch (ObjectDisposedException __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:189");
+ }
 
-                try { eulaHandle.Close(); } catch { }
-                try { doneHandle.Close(); } catch { }
-                try { exitHandle.Close(); } catch { }
-                try { proc.Dispose(); } catch { }
+                try { eulaHandle.Close(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:191");
+ }
+                try { doneHandle.Close(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:192");
+ }
+                try { exitHandle.Close(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:193");
+ }
+                try { proc.Dispose(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:194");
+ }
             };
 
             Report(onProgress, ServerStartPhase.Starting, "启动服务器...");
@@ -204,10 +227,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Launch Minecraft/ServerLauncher.cs:205");
+
                 Report(onProgress, ServerStartPhase.Failed, "启动失败：" + ex.Message);
-                try { eulaHandle.Close(); } catch { }
-                try { doneHandle.Close(); } catch { }
-                try { exitHandle.Close(); } catch { }
+                try { eulaHandle.Close(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:208");
+ }
+                try { doneHandle.Close(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:209");
+ }
+                try { exitHandle.Close(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:210");
+ }
                 return ServerStartResult.Failed;
             }
 
@@ -224,8 +255,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 idx = WaitHandle.WaitAny(
                     new WaitHandle[] { eulaHandle, doneHandle, exitHandle }, 180000);
             }
-            catch (ObjectDisposedException)
-            {
+            catch (ObjectDisposedException __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:227");
+
                 idx = 2;
             }
 
@@ -234,7 +266,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 recordLog(LogLevel.Info, "[Server] 检测到 EULA 未同意，强制终止进程树");
                 KillProcessTree(proc);
-                try { proc.WaitForExit(5000); } catch { }
+                try { proc.WaitForExit(5000); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:237");
+ }
 
                 Report(onProgress, ServerStartPhase.Failed,
                     "需要同意 EULA", state.ExitCode);
@@ -267,7 +301,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             if (proc == null) return true;
             try { return proc.HasExited; }
-            catch { return true; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:270");
+ return true; }
         }
 
         /// <summary>
@@ -292,10 +328,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 };
                 using (var p = Process.Start(psi))
                 {
-                    try { p.WaitForExit(3000); } catch { }
+                    try { p.WaitForExit(3000); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:295");
+ }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:298");
+ }
         }
 
         private class ServerRunState
@@ -320,7 +360,19 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     ExitCode = exitCode
                 });
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:323");
+ }
+        }
+
+        private static Encoding GetServerOutputEncoding()
+        {
+            try { return Encoding.GetEncoding(936); }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "ServerLauncher: 无法获取 GBK(936) 编码，回退 UTF-8");
+                return Encoding.UTF8;
+            }
         }
 
         private static bool IsDoneLine(string line)
@@ -427,8 +479,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 WindowStyle = ProcessWindowStyle.Hidden,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.GetEncoding(936),
-                StandardErrorEncoding = Encoding.GetEncoding(936),
+                StandardOutputEncoding = GetServerOutputEncoding(),
+                StandardErrorEncoding = GetServerOutputEncoding(),
             };
 
             if (!string.IsNullOrEmpty(javaBin))
@@ -495,7 +547,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static string[] SafeGetDirectories(string path)
         {
             try { return Directory.GetDirectories(path); }
-            catch { return new string[0]; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:498");
+ return new string[0]; }
         }
 
         /// <summary>NeoForge 版号 → Minecraft 版号</summary>
@@ -542,7 +596,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string java;
             try { java = JavaLocator.Find(required, javaBaseDir); }
-            catch { java = JavaLocator.Find(required + 1, javaBaseDir); }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:545");
+ java = JavaLocator.Find(required + 1, javaBaseDir); }
 
             return new ProcessStartInfo
             {
@@ -554,8 +610,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 WindowStyle = ProcessWindowStyle.Hidden,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.GetEncoding(936),
-                StandardErrorEncoding = Encoding.GetEncoding(936),
+                StandardOutputEncoding = GetServerOutputEncoding(),
+                StandardErrorEncoding = GetServerOutputEncoding(),
             };
         }
 
@@ -573,7 +629,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     content.IndexOf("forge-", StringComparison.OrdinalIgnoreCase) >= 0;
                 return a && b;
             }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:576");
+ return false; }
         }
 
         // ============================================================
@@ -648,7 +706,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch { return null; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:651");
+ return null; }
         }
 
         private static string FindVersionUrlInManifest(string manifestJson, string versionId)
@@ -672,7 +732,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         return dict.ContainsKey("url") ? Convert.ToString(dict["url"]) : null;
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:675");
+ }
             return null;
         }
 
@@ -691,7 +753,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (int.TryParse(Convert.ToString(jv["majorVersion"]), out v) && v > 0)
                     return v;
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:694");
+ }
             return 0;
         }
 
@@ -712,6 +776,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Launch Minecraft/ServerLauncher.cs:713");
+
                 Console.WriteLine($"[Server] 网络请求失败：{url} - {ex.Message}");
                 return null;
             }
@@ -775,14 +841,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 if (major > maxClassMajor) maxClassMajor = major;
                             }
                         }
-                        catch { }
+                        catch (Exception __jclEx) {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:778");
+ }
                     }
 
                     if (maxClassMajor >= 52)
                         return maxClassMajor - 44;
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/ServerLauncher.cs:785");
+ }
             return 0;
         }
     }

@@ -190,7 +190,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Java.Install_Java
                         }
                     }
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Java/JavaRegistryRegistrar.cs:193");
+ }
             }
 
             // 2. release 缺失或没读到版本时，从目录名推断

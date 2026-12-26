@@ -95,16 +95,24 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             return WebPHelper.DecodeToBitmapSource(data, null);
                         }
                     }
-                    catch { return null; }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:98");
+ return null; }
                 });
 
                 if (bmp != null) ModIcon.Source = bmp;
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:103");
+ }
         }
 
         private void OpenWebsite_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (string.IsNullOrEmpty(_modId)) return;
 
             try
@@ -115,8 +123,30 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     UseShellExecute = true,
                 });
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:118");
+ }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:110 OpenWebsite_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:110 OpenWebsite_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:110 OpenWebsite_Click");
+        }
+    }
+}
 
         private async Task LoadVersionsAsync()
         {
@@ -382,7 +412,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 string title = null;
                 try { title = await Task.Run(() => ModApiService.GetProjectTitle(id)); }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:385");
+ }
 
                 if (!string.IsNullOrEmpty(title))
                 {
@@ -415,13 +447,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                         return WebPHelper.DecodeToBitmapSource(data, null);
                                     }
                                 }
-                                catch { return null; }
+                                catch (Exception __jclEx) {
+                                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:418");
+ return null; }
                             });
 
                             if (icon != null) _depIconCache[id] = icon;
                         }
                     }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:424");
+ }
                 }
 
                 if (icon != null)
@@ -581,7 +617,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (_depVersionsCache.TryGetValue(projectId, out list)) return list;
 
             try { list = await Task.Run(() => ModApiService.GetModVersions(projectId)); }
-            catch { list = new List<ModVersion>(); }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:584");
+ list = new List<ModVersion>(); }
 
             _depVersionsCache[projectId] = list;
             return list;
@@ -596,7 +634,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (_depVersionByIdCache.TryGetValue(versionId, out version)) return version;
 
             try { version = await Task.Run(() => ModApiService.GetVersionById(versionId)); }
-            catch { version = null; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:599");
+ version = null; }
 
             if (version != null) _depVersionByIdCache[versionId] = version;
             return version;
@@ -635,7 +675,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 string title = null;
                 try { title = await Task.Run(() => ModApiService.GetProjectTitle(id)); }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:638");
+ }
 
                 if (string.IsNullOrEmpty(title)) continue;
 
@@ -656,6 +698,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void VersionRow_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var link = (sender as Button)?.Tag as VersionLink;
             if (link == null || link.Version == null || link.Row == null) return;
 
@@ -676,10 +722,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             UiTransition.Play(VersionDetailPanel);
 
             _ = LoadDetailDependenciesAsync(_detailVersion, link.Row);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:675 VersionRow_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:675 VersionRow_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:675 VersionRow_Click");
+        }
+    }
+}
 
         private void GroupExpander_Expanded(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var expander = sender as Expander;
             var row = expander != null ? expander.DataContext as InstallRow : null;
             if (row == null) return;
@@ -690,7 +760,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (!ReferenceEquals(other, row))
                     other.IsExpanded = false;
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:699 GroupExpander_Expanded");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:699 GroupExpander_Expanded");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:699 GroupExpander_Expanded");
+        }
+    }
+}
 
         private async Task LoadDetailDependenciesAsync(ModVersion version, InstallRow row)
         {
@@ -735,13 +825,41 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void DetailBack_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             VersionDetailPanel.Visibility = Visibility.Collapsed;
             _detailRow = null;
             _detailVersion = null;
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:754 DetailBack_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:754 DetailBack_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:754 DetailBack_Click");
+        }
+    }
+}
 
         private async void DetailDownload_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_detailRow == null || _detailVersion == null) return;
 
             // Mod：先选实例，下载一次后复制到各实例
@@ -778,10 +896,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(savePath)) return;
 
             HandleSimpleDownloadToPath(version, url, savePath);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:761 DetailDownload_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:761 DetailDownload_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:761 DetailDownload_Click");
+        }
+    }
+}
 
         private async void DetailCompleteDeps_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_detailRow == null || _detailVersion == null) return;
 
             // 非 Mod 类型没有依赖概念，补全下载就等于下载本体
@@ -795,10 +937,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (dirs == null) return;
 
             await DownloadVersionFilesAsync(_detailRow, _detailVersion, true, dirs);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:801 DetailCompleteDeps_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:801 DetailCompleteDeps_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:801 DetailCompleteDeps_Click");
+        }
+    }
+}
 
         private void SaveAs_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_detailRow == null || _detailVersion == null) return;
 
             var version = _detailVersion;
@@ -818,10 +984,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(savePath)) return;
 
             HandleSimpleDownloadToPath(version, url, savePath);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:818 SaveAs_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:818 SaveAs_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:818 SaveAs_Click");
+        }
+    }
+}
 
         private async void SaveAllAs_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_detailRow == null || _detailVersion == null) return;
 
             using (var dlg = new System.Windows.Forms.FolderBrowserDialog())
@@ -835,7 +1025,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 await DownloadVersionFilesAsync(_detailRow, _detailVersion,
                     _projectType == ModProjectType.Mod, dirs);
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:841 SaveAllAs_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:841 SaveAllAs_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:841 SaveAllAs_Click");
+        }
+    }
+}
 
         /// <summary>选择要为哪些实例安装（可多选，只下载一次，之后复制）。</summary>
         private List<string> PromptInstanceTargets()
@@ -1005,7 +1215,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                     foreach (var dir in targetDirs)
                     {
-                        try { Directory.CreateDirectory(dir); } catch { continue; }
+                        try { Directory.CreateDirectory(dir); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:1008");
+ continue; }
 
                         foreach (var plan in plans)
                         {
@@ -1021,6 +1233,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             }
                             catch (Exception ex)
                             {
+                                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Mod/ModVersionsWindow.xaml.cs:1022");
+
                                 lock (errLock)
                                     errors.Add(plan.FileName + " -> " + dir + ": " + ex.Message);
                             }
@@ -1057,7 +1271,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             finally
             {
-                try { Directory.Delete(stage, true); } catch { }
+                try { Directory.Delete(stage, true); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:1060");
+ }
             }
         }
 
@@ -1085,7 +1301,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         private void Dependency_Click(object sender, RoutedEventArgs e)
-        {            var entry = (sender as Button)?.Tag as DependencyEntry;
+        {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+            var entry = (sender as Button)?.Tag as DependencyEntry;
             if (entry == null || string.IsNullOrEmpty(entry.ProjectId)) return;
 
             var handler = OpenModRequested;
@@ -1098,7 +1318,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     Type = ModProjectType.Mod,
                 });
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:1111 Dependency_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:1111 Dependency_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:1111 Dependency_Click");
+        }
+    }
+}
 
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
@@ -1109,6 +1349,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void RowInstall_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var row = (sender as Button)?.Tag as InstallRow;
             if (row == null) return;
 
@@ -1145,7 +1389,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(savePath)) return;
 
             HandleSimpleDownloadToPath(version, url, savePath);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:1134 RowInstall_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:1134 RowInstall_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:1134 RowInstall_Click");
+        }
+    }
+}
 
 
         /// <summary>
@@ -1154,10 +1418,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// </summary>
         private async void RowCompleteDeps_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var row = (sender as Button)?.Tag as InstallRow;
             if (row == null) return;
             await CompleteDependenciesAsync(row);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:1179 RowCompleteDeps_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:1179 RowCompleteDeps_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:1179 RowCompleteDeps_Click");
+        }
+    }
+}
 
         /// <summary>补全当前版本的所有前置（含子孙依赖），进度进任务页。</summary>
         private async Task CompleteDependenciesAsync(InstallRow row)
@@ -1175,7 +1463,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 return;
 
             try { if (!Directory.Exists(targetDir)) Directory.CreateDirectory(targetDir); }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:1178");
+ }
 
             var group = TaskCenter.Instance.CreateGroup(string.Format(
                 TaskText.Get("Task.CompleteDeps", "补齐前置：{0}"),
@@ -1505,7 +1795,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                     Directory.CreateDirectory(dir);
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:1508");
+ }
 
             string ext = Path.GetExtension(fileName);
             var dlg = new SaveFileDialog
@@ -1549,7 +1841,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             return Path.Combine(worlds[0], "datapacks");
                     }
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:1552");
+ }
                 return saves;
             }
 
@@ -1677,7 +1971,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             bool cached = false;
             try { cached = File.Exists(cachedFilePath) && new FileInfo(cachedFilePath).Length > 0; }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:1680");
+ }
 
             if (cached)
             {
@@ -1845,7 +2141,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
                     $"[Download] {versionNumber} 下载节点异常: {ex.Message}");
-                try { if (File.Exists(savePath)) File.Delete(savePath); } catch { }
+                try { if (File.Exists(savePath)) File.Delete(savePath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:1848");
+ }
                 return false;
             }
         }
@@ -1915,7 +2213,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                         {
                                             double frac = fileSize > 0
                                                 ? (double)totalReceived / fileSize : 0;
-                                            try { onProgress(frac); } catch { }
+                                            try { onProgress(frac); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:1918");
+ }
                                         }
 
                                         Dispatcher.BeginInvoke(new Action(() =>
@@ -1952,7 +2252,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 App.AppLog.recordLog(App.AppLog.LogLevel.Warn, $"[多线程下载] 失败，降级为单线程: {ex.Message}");
                 for (int i = 0; i < threadCount; i++)
-                    try { File.Delete(savePath + ".part" + i); } catch { }
+                    try { File.Delete(savePath + ".part" + i); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:1955");
+ }
 
                 return await DownloadWithProgressAsync(url, savePath, versionNumber);
             }
@@ -2288,7 +2590,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         await DownloadMissingDependenciesAsync(packDir, mcVersion, originalLoaderType);
                         group.CompleteStage(stageDeps);
 
-                        try { Directory.Delete(extractTemp, true); } catch { }
+                        try { Directory.Delete(extractTemp, true); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:2291");
+ }
 
                         group.AppendLogs(new[] { "[Modpack] installed: " + packDir });
                         this.Dispatcher.Invoke(() =>
@@ -2307,7 +2611,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             if (Path.GetFileName(file) != "modrinth.index.json")
                                 File.Copy(file, Path.Combine(extractTarget, Path.GetFileName(file)), true);
                         }
-                        try { Directory.Delete(extractTemp, true); } catch { }
+                        try { Directory.Delete(extractTemp, true); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:2310");
+ }
                         this.Dispatcher.Invoke(() =>
                             LanguageManager.ShowWarning("ModVersions.ExtractedNoIndex"));
                     }
@@ -2443,7 +2749,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             if (File.Exists(savePath))
             {
-                try { File.Delete(savePath); } catch { }
+                try { File.Delete(savePath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:2446");
+ }
             }
 
             for (int attempt = 0; attempt < maxRetries; attempt++)
@@ -2456,11 +2764,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                     if (ok && IsValidJarFile(savePath, expectedSha1)) return true;
 
-                    try { File.Delete(savePath); } catch { }
+                    try { File.Delete(savePath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:2459");
+ }
                 }
-                catch
-                {
-                    try { if (File.Exists(savePath)) File.Delete(savePath); } catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:2461");
+
+                    try { if (File.Exists(savePath)) File.Delete(savePath); } catch (Exception __jclInnerEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclInnerEx, "Java/Mod/ModVersionsWindow.xaml.cs:2463");
+ }
                 }
 
                 if (attempt < maxRetries - 1)
@@ -2533,7 +2846,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     string savePath = Path.Combine(modsDir, modId + "-" + mcVersion + ".jar");
                     await DownloadFileWithRetryAsync(url, savePath, null, 3);
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:2536");
+ }
             }
 
             CleanCorruptedFiles(modsDir);
@@ -2718,7 +3033,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:2721");
+ }
             return null;
         }
 
@@ -2765,7 +3082,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:2768");
+ }
             return deps;
         }
 
@@ -2792,7 +3111,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     return true;
                 }
             }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:2795");
+ return false; }
         }
 
         private void CleanCorruptedFiles(string directory)
@@ -2802,7 +3123,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 if (!IsValidJarFile(file))
                 {
-                    try { File.Delete(file); } catch { }
+                    try { File.Delete(file); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:2805");
+ }
                 }
             }
         }
@@ -2825,7 +3148,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         Directory.CreateDirectory(destDir);
 
                     try { entry.ExtractToFile(dest, true); }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModVersionsWindow.xaml.cs:2828");
+ }
                 }
             }
         }
@@ -2843,6 +3168,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void Close_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             // 在版本号页面时先返回版本列表
             if (VersionDetailPanel != null && VersionDetailPanel.Visibility == Visibility.Visible)
             {
@@ -2851,7 +3180,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             BackRequested?.Invoke(this, EventArgs.Empty);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Mod/ModVersionsWindow.xaml.cs:2905 Close_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Mod/ModVersionsWindow.xaml.cs:2905 Close_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Mod/ModVersionsWindow.xaml.cs:2905 Close_Click");
+        }
+    }
+}
 
         public class OpenModEventArgs : EventArgs
         {

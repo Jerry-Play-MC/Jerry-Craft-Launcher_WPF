@@ -139,7 +139,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch
                 {
-                    try { if (File.Exists(mp3FilePath)) File.Delete(mp3FilePath); } catch { }
+                    try { if (File.Exists(mp3FilePath)) File.Delete(mp3FilePath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/OGGToMP3.cs:142");
+ }
                     throw;
                 }
                 finally

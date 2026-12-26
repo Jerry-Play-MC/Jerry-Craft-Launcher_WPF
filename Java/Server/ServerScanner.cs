@@ -83,13 +83,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             info.Motd = ServerProperties.ReadProperty(
                                 info.PropertiesPath, "motd");
                         }
-                        catch { }
+                        catch (Exception __jclEx) {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerScanner.cs:86");
+ }
 
                         newList.Add(info);
                     }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerScanner.cs:92");
+ }
 
             newList = newList.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
 

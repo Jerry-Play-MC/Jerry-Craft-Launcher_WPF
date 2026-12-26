@@ -426,7 +426,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             sb.AppendLine(File.ReadAllText(latest, Encoding.UTF8));
                             files.Add(latest);
                         }
-                        catch { }
+                        catch (Exception __jclEx) {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/LaunchErrorAnalyzer.cs:429");
+ }
                     }
 
                     string crashDir = Path.Combine(gameDir, "crash-reports");
@@ -447,13 +449,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                     sb.AppendLine(File.ReadAllText(crash, Encoding.UTF8));
                                     files.Add(crash);
                                 }
-                                catch { }
+                                catch (Exception __jclEx) {
+                                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/LaunchErrorAnalyzer.cs:450");
+ }
                             }
                         }
                     }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/LaunchErrorAnalyzer.cs:456");
+ }
 
             return AnalyzeInternal(sb.ToString(), exitCode, files);
         }
@@ -481,12 +487,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     Match m;
                     try { m = rule.Pattern.Match(logText); }
-                    catch { continue; }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/LaunchErrorAnalyzer.cs:484");
+ continue; }
                     if (!m.Success) continue;
                     if (!ids.Add(rule.Id)) continue;
                     LaunchErrorFinding f;
                     try { f = rule.Build(m, logText); }
-                    catch { continue; }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/LaunchErrorAnalyzer.cs:489");
+ continue; }
                     if (f == null || titles.Contains(f.Title ?? "")) continue;
                     titles.Add(f.Title ?? "");
                     result.Findings.Add(f);

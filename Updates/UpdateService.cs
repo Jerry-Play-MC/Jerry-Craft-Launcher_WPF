@@ -167,9 +167,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
                 catch (Exception ex)
                 {
                     lastEx = ex;
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.recordLog(
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.LogLevel.Warn,
+                        "[更新] 检查更新源失败: " + url + " | " + ex.GetType().Name + ": " + ex.Message);
                 }
             }
 
+            if (lastEx != null)
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(lastEx, "检查更新：所有源均失败");
             result.Message = "检查更新失败："
                 + (lastEx != null ? lastEx.Message : "未知错误");
             return result;
@@ -251,9 +256,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
                 }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Updates/UpdateService.cs:252");
+
                     lastEx = ex;
                     try { if (File.Exists(destPath)) File.Delete(destPath); }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Updates/UpdateService.cs:256");
+ }
                 }
             }
 
@@ -268,7 +277,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
                 string name = Path.GetFileName(uri.AbsolutePath);
                 if (!string.IsNullOrEmpty(name)) return name;
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Updates/UpdateService.cs:271");
+ }
             return "update_" + Guid.NewGuid().ToString("N") + ".zip";
         }
 
@@ -339,7 +350,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
                 return newUri.Scheme + "://" + newUri.Host + port
                     + uri.PathAndQuery;
             }
-            catch { return null; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Updates/UpdateService.cs:342");
+ return null; }
         }
 
         /// <summary>
@@ -521,7 +534,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
                     "JerryCraftLauncherUpdate", "staging");
                 if (Directory.Exists(stagingDir))
                 {
-                    try { Directory.Delete(stagingDir, true); } catch { }
+                    try { Directory.Delete(stagingDir, true); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Updates/UpdateService.cs:524");
+ }
                 }
                 Directory.CreateDirectory(stagingDir);
                 ZipFile.ExtractToDirectory(downloadedFile, stagingDir);

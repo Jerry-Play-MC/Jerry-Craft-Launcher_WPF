@@ -103,7 +103,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 entry.Add(new NbtString("ip", ip ?? ""));
                 list.Add(entry);
 
-                try { File.Copy(path, path + ".bak", true); } catch { }
+                try { File.Copy(path, path + ".bak", true); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerListStore.cs:106");
+ }
 
                 file.SaveToFile(path, compression);
                 return true;
@@ -166,7 +168,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 action(list);
 
                 // 先备份，写失败还能还原
-                try { File.Copy(path, path + ".bak", true); } catch { }
+                try { File.Copy(path, path + ".bak", true); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerListStore.cs:169");
+ }
 
                 file.SaveToFile(path, compression);
                 return true;
@@ -215,7 +219,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         return NbtCompression.GZip;
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerListStore.cs:218");
+ }
 
             return NbtCompression.None;
         }

@@ -445,7 +445,8 @@
 
             <!-- 游戏 -->
             <Grid x:Name="GamePanel" Visibility="Collapsed">
-                <StackPanel Margin="32,24,32,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="32,24,32,24">
 
                     <TextBlock Text="{DynamicResource Settings.Game.Title}"
                                FontSize="22" FontWeight="SemiBold"
@@ -478,6 +479,120 @@
                                       Width="44" Height="24"
                                       Checked="IsolationCheck_Changed"
                                       Unchecked="IsolationCheck_Changed">
+                                <CheckBox.Template>
+                                    <ControlTemplate TargetType="CheckBox">
+                                        <Border x:Name="track"
+                                                Width="44" Height="24"
+                                                CornerRadius="12"
+                                                Background="#DDDDDD">
+                                            <Border x:Name="thumb"
+                                                    Width="18" Height="18"
+                                                    CornerRadius="9"
+                                                    Background="White"
+                                                    HorizontalAlignment="Left"
+                                                    Margin="3,0,0,0">
+                                                <Border.Effect>
+                                                    <DropShadowEffect Color="Black"
+                                                                      BlurRadius="4"
+                                                                      ShadowDepth="0"
+                                                                      Opacity="0.2"/>
+                                                </Border.Effect>
+                                            </Border>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="track" Property="Background" Value="#4F46E5"/>
+                                                <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
+                                                <Setter TargetName="thumb" Property="Margin" Value="0,0,3,0"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="track" Property="Opacity" Value="0.9"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </CheckBox.Template>
+                            </CheckBox>
+                        </Grid>
+                    </Border>
+
+                    <!-- 启动时跳过文件资源完整性检查 -->
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{DynamicResource Settings.Game.SkipFileIntegrityCheck}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Settings.Game.SkipFileIntegrityCheckDesc}"
+                                           FontSize="11" Foreground="#999999"
+                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1"
+                                      x:Name="SkipFileIntegrityCheck"
+                                      VerticalAlignment="Center"
+                                      Width="44" Height="24"
+                                      Checked="FileCheckSetting_Changed"
+                                      Unchecked="FileCheckSetting_Changed">
+                                <CheckBox.Template>
+                                    <ControlTemplate TargetType="CheckBox">
+                                        <Border x:Name="track"
+                                                Width="44" Height="24"
+                                                CornerRadius="12"
+                                                Background="#DDDDDD">
+                                            <Border x:Name="thumb"
+                                                    Width="18" Height="18"
+                                                    CornerRadius="9"
+                                                    Background="White"
+                                                    HorizontalAlignment="Left"
+                                                    Margin="3,0,0,0">
+                                                <Border.Effect>
+                                                    <DropShadowEffect Color="Black"
+                                                                      BlurRadius="4"
+                                                                      ShadowDepth="0"
+                                                                      Opacity="0.2"/>
+                                                </Border.Effect>
+                                            </Border>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="track" Property="Background" Value="#4F46E5"/>
+                                                <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
+                                                <Setter TargetName="thumb" Property="Margin" Value="0,0,3,0"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="track" Property="Opacity" Value="0.9"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </CheckBox.Template>
+                            </CheckBox>
+                        </Grid>
+                    </Border>
+
+                    <!-- 检查文件时不校验 SHA-1 -->
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{DynamicResource Settings.Game.SkipFileSha1Check}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Settings.Game.SkipFileSha1CheckDesc}"
+                                           FontSize="11" Foreground="#999999"
+                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1"
+                                      x:Name="SkipFileSha1Check"
+                                      VerticalAlignment="Center"
+                                      Width="44" Height="24"
+                                      Checked="FileCheckSetting_Changed"
+                                      Unchecked="FileCheckSetting_Changed">
                                 <CheckBox.Template>
                                     <ControlTemplate TargetType="CheckBox">
                                         <Border x:Name="track"
@@ -650,6 +765,7 @@
                     </Border>
 
                 </StackPanel>
+                </ScrollViewer>
             </Grid>
             <!-- 存储 -->
             <Grid x:Name="StoragePanel" Visibility="Collapsed">

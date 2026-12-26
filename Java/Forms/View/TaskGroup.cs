@@ -55,7 +55,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var cts = Cancellation;
             if (cts == null) return;
 
-            try { cts.Cancel(); } catch { }
+            try { cts.Cancel(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/View/TaskGroup.cs:58");
+ }
 
             Dispatch(() =>
             {

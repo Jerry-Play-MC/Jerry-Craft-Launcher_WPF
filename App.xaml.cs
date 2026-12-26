@@ -21,12 +21,62 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 try
                 {
                     var ex = args.ExceptionObject as Exception;
-                    recordLog(LogLevel.Fatal, "未处理异常，进程即将终止：" + ex);
+                    if (ex != null)
+                        RecordCaught(ex, "AppDomain 未处理异常（进程即将终止）");
+                    else
+                        recordLog(LogLevel.Fatal, "AppDomain 未处理异常（非 Exception 对象）: " + args.ExceptionObject);
                 }
-                catch { }
+                catch (Exception logEx)
+                {
+                    System.Diagnostics.Debug.WriteLine("[App] 记录未处理异常失败: " + logEx);
+                    System.Diagnostics.Trace.WriteLine("[App] 记录未处理异常失败: " + logEx);
+                    AppLog.TryEmergencyWrite(AppLog.BuildExceptionDetail(logEx, "AppDomain 异常处理器写日志失败"));
+                }
                 finally
                 {
                     CloseLogFile();
+                }
+            };
+
+            DispatcherUnhandledException += (s, args) =>
+            {
+                try
+                {
+                    RecordCaught(args.Exception, "Dispatcher 未处理异常（UI 线程）");
+                    try
+                    {
+                        MessageBox.Show("启动器界面发生未处理异常，详细信息已写入日志。\n\n" +
+                                        args.Exception.GetType().Name + ": " + args.Exception.Message,
+                            "Jerry Craft Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                    catch (Exception showEx)
+                    {
+                        System.Diagnostics.Debug.WriteLine("[App] 显示未处理异常提示失败: " + showEx);
+                        System.Diagnostics.Trace.WriteLine("[App] 显示未处理异常提示失败: " + showEx);
+                        AppLog.TryEmergencyWrite(AppLog.BuildExceptionDetail(showEx, "Dispatcher 异常提示显示失败"));
+                    }
+                    args.Handled = true; // 已记录并提示，避免 UI 线程异常直接终止进程
+                }
+                catch (Exception logEx)
+                {
+                    System.Diagnostics.Debug.WriteLine("[App] Dispatcher 异常处理器失败: " + logEx);
+                    System.Diagnostics.Trace.WriteLine("[App] Dispatcher 异常处理器失败: " + logEx);
+                    AppLog.TryEmergencyWrite(AppLog.BuildExceptionDetail(logEx, "Dispatcher 异常处理器失败"));
+                }
+            };
+
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, args) =>
+            {
+                try
+                {
+                    RecordCaught(args.Exception, "未观察到的 Task 异常");
+                    args.SetObserved();
+                }
+                catch (Exception logEx)
+                {
+                    System.Diagnostics.Debug.WriteLine("[App] 记录未观察到的 Task 异常失败: " + logEx);
+                    System.Diagnostics.Trace.WriteLine("[App] 记录未观察到的 Task 异常失败: " + logEx);
+                    AppLog.TryEmergencyWrite(AppLog.BuildExceptionDetail(logEx, "Task 异常处理器写日志失败"));
                 }
             };
         }
@@ -36,7 +86,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // --------------------------------  常量区  --------------------------------
 
         // =====程序版本信息=====
-        public const string Version = "1.6.0"; // 主程序版本号
+        public const string Version = "1.7.0"; // 主程序版本号
         // =====目录路径=====
         public static readonly string exePath = AppDomain.CurrentDomain.BaseDirectory; // 程序根目录
         public static readonly string minecraftPath = Path.Combine(exePath, ".minecraft"); // 设置目录
@@ -63,6 +113,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                AppLog.TryEmergencyWrite(AppLog.BuildExceptionDetail(ex, "创建日志文件失败: " + logPath));
                 EmbeddedDialogHost.ShowMessage("启动警告",
                     "日志文件创建失败，本次运行可能无法记录日志：\n" + ex.Message);
             }
@@ -99,42 +150,60 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             base.OnStartup(e);
+            try
+            {
+                // 前置检查：launcher_profiles.json
+                EnsureLauncherProfiles(minecraftPath);
 
-            // 前置检查：launcher_profiles.json
-            EnsureLauncherProfiles(minecraftPath);
+                // 1. 原生库
+                TryLoadWebPDll();
 
-            // 1. 原生库
-            TryLoadWebPDll();
+                // 2. 模组翻译服务
+                ModTranslationService.Initialize();
+                ModTranslationService.StartRefresh();
 
-            // 2. 模组翻译服务
-            ModTranslationService.Initialize();
-            ModTranslationService.StartRefresh();
+                // 3. 角色 / 设置
+                RoleManager.Initialize();
+                SettingsManager.Initialize();
+                SetupTempCleanup();
+                MigrateLegacyCacheFolders();
 
-            // 3. 角色 / 设置
-            RoleManager.Initialize();
-            SettingsManager.Initialize();
-            SetupTempCleanup();
-            MigrateLegacyCacheFolders();
+                // 4. 语言和字体必须在创建任何窗口之前初始化
+                LanguageManager.Initialize();
+                FontManager.Initialize();
 
-            // 4. 语言和字体必须在创建任何窗口之前初始化
-            LanguageManager.Initialize();
-            FontManager.Initialize();
+                // 5. 主窗口
+                recordLog(LogLevel.Info, "========== 开始渲染主窗体 ==========");
+                var main = new MainWindow();
+                MainWindow = main;
+                main.Show();
 
-            // 5. 主窗口
-            recordLog(LogLevel.Info, "========== 开始渲染主窗体 ==========");
-            var main = new MainWindow();
-            MainWindow = main;
-            main.Show();
+                // 6. 后台静默检查更新
+                _ = CheckUpdateAtStartupAsync(main);
 
-            // 6. 后台静默检查更新
-            _ = CheckUpdateAtStartupAsync(main);
+                // 7. 后台刷新过期令牌
+                _ = RefreshExpiredTokensAsync();
 
-            // 7. 后台刷新过期令牌
-            _ = RefreshExpiredTokensAsync();
-
-            // 8. 首次启动提示创建角色
-            if (!RoleManager.HasAnyRole())
-                PromptCreateRole(main, isFirstUse: true);
+                // 8. 首次启动提示创建角色
+                if (!RoleManager.HasAnyRole())
+                    PromptCreateRole(main, isFirstUse: true);
+            }
+            catch (Exception ex)
+            {
+                // 启动阶段任何未处理异常都必须进日志，不能静默退出。
+                AppLog.RecordCaught(ex, "App.OnStartup 主流程失败");
+                try
+                {
+                    MessageBox.Show("启动器初始化失败，详细信息已写入日志。\n\n" +
+                                    ex.GetType().Name + ": " + ex.Message,
+                        "Jerry Craft Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                catch (Exception showEx)
+                {
+                    AppLog.TryEmergencyWrite(AppLog.BuildExceptionDetail(showEx, "OnStartup 失败提示框也失败"));
+                }
+                Shutdown(1);
+            }
         }
 
         /// <summary>
@@ -168,7 +237,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 System.Threading.Tasks.Task.Run(() => ClearTempDirectory());
             }
-            catch { }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[Temp] 启动时调度清理临时文件失败: " + ex);
+            }
 
             SettingsManager.SettingsChanged += OnSettingsChangedForTempCleanup;
             UpdateTempCleanTimer();
@@ -184,7 +256,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 else
                     app.Dispatcher.BeginInvoke(new Action(UpdateTempCleanTimer));
             }
-            catch { }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[Temp] 响应临时文件清理设置变更失败: " + ex);
+            }
         }
 
         private static void UpdateTempCleanTimer()
@@ -203,7 +278,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                         System.Threading.Tasks.Task.Run(() => ClearTempDirectory());
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        recordLog(LogLevel.Warn, "[Temp] 定时清理临时文件失败: " + ex);
+                    }
                 };
             }
 
@@ -271,16 +349,23 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         File.Delete(file);
                         deleted += len;
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        recordLog(LogLevel.Warn, "[Temp] 删除临时文件失败: " + file + " — " + ex);
+                    }
                 }
 
                 foreach (var sub in Directory.GetDirectories(dir))
                 {
                     deleted += DeleteDirectoryChildren(sub);
-                    try { Directory.Delete(sub, false); } catch { }
+                    try { Directory.Delete(sub, false); }
+                    catch (Exception ex) { recordLog(LogLevel.Warn, "[Temp] 删除临时子目录失败: " + sub + " — " + ex); }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[Temp] 遍历临时目录失败: " + dir + " — " + ex);
+            }
 
             return deleted;
         }
@@ -328,7 +413,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         if (File.Exists(dest)) File.Delete(file);
                         else File.Move(file, dest);
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        recordLog(LogLevel.Warn, "[Cache] 迁移缓存文件失败: " + file + " -> " + dest + " — " + ex);
+                    }
                 }
 
                 foreach (var sub in Directory.GetDirectories(oldDir))
@@ -338,7 +426,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         if (!Directory.Exists(dest)) Directory.Move(sub, dest);
                     }
-                    catch { }
+                    catch (Exception ex)
+                    {
+                        recordLog(LogLevel.Warn, "[Cache] 迁移缓存子目录失败: " + sub + " -> " + dest + " — " + ex);
+                    }
                 }
 
                 try
@@ -346,7 +437,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     if (Directory.Exists(oldDir) && Directory.GetFileSystemEntries(oldDir).Length == 0)
                         Directory.Delete(oldDir, false);
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    recordLog(LogLevel.Warn, "[Cache] 删除旧缓存空目录失败: " + oldDir + " — " + ex);
+                }
             }
             catch (Exception ex)
             {
@@ -623,8 +717,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             _fsPath = path;
                             return;
                         }
-                        catch (IOException)
-                        {
+                        catch (IOException __jclEx) {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "App.xaml.cs:672");
+
                             i++;   // 文件名被占，换下一个序号
                         }
                     }
@@ -659,7 +754,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 lock (_fsLock)
                 {
                     if (_fs == null) return;
-                    try { _fs.Flush(); _fs.Dispose(); } catch { }
+                    try { _fs.Flush(); _fs.Dispose(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "App.xaml.cs:708");
+ }
                     _fs = null;
                     _fsPath = null;
                 }
@@ -690,7 +787,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             /// </summary>
             /// <param name="level"></param>
             /// <param name="message"></param>
-            public static void recordLog(LogLevel level, string message)
+        public static void recordLog(LogLevel level, string message)
             {
                 string logMessage = Log(level, message);
 
@@ -700,6 +797,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "App.xaml.cs:747");
+
                     System.Diagnostics.Debug.WriteLine("[AppLog] Console 输出失败: " + ex.Message);
                     System.Diagnostics.Debug.WriteLine(logMessage);
                 }
@@ -710,7 +809,91 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "App.xaml.cs:757");
+
                     System.Diagnostics.Debug.WriteLine("[AppLog] 写日志失败: " + ex.Message);
+                    TryEmergencyWrite((logMessage + "\r\n") + "[日志写入失败] " + ex + "\r\n");
+                }
+            }
+
+            /// <summary>
+            /// 统一记录被 catch 捕获的异常：完整类型、消息、内部异常、堆栈、HResult、Source、TargetSite。
+            /// 不改变原有流程，只保证异常不会被静默吞掉。
+            /// </summary>
+            public static void RecordCaught(Exception ex, string context)
+            {
+                string detail = BuildExceptionDetail(ex, context);
+                try { recordLog(LogLevel.Error, detail); }
+                catch (Exception logEx)
+                {
+                    System.Diagnostics.Debug.WriteLine("[AppLog] RecordCaught 写日志失败: " + logEx);
+                    System.Diagnostics.Trace.WriteLine("[AppLog] RecordCaught 写日志失败: " + logEx);
+                }
+
+                bool fileLogOpen;
+                lock (_fsLock) { fileLogOpen = _fs != null; }
+                if (!fileLogOpen)
+                    TryEmergencyWrite(detail + "\r\n");
+
+                try { Console.Error.WriteLine(detail); } catch (Exception consoleEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(consoleEx, "App.xaml.cs:783");
+ System.Diagnostics.Debug.WriteLine(consoleEx); }
+                try { System.Diagnostics.Trace.WriteLine(detail); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "App.xaml.cs:784");
+ }
+            }
+
+            public static string BuildExceptionDetail(Exception ex, string context)
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine("[CAUGHT] " + (context ?? "(未知位置)"));
+                if (ex == null)
+                {
+                    sb.AppendLine("异常对象为 null");
+                    return sb.ToString();
+                }
+
+                Exception cur = ex;
+                int depth = 0;
+                while (cur != null)
+                {
+                    sb.AppendLine("--- InnerException[" + depth + "] ---");
+                    sb.AppendLine("Type: " + cur.GetType().FullName);
+                    sb.AppendLine("Message: " + cur.Message);
+                    sb.AppendLine("HResult: 0x" + cur.HResult.ToString("X8"));
+                    sb.AppendLine("Source: " + (cur.Source ?? "(null)"));
+                    try { sb.AppendLine("TargetSite: " + (cur.TargetSite != null ? cur.TargetSite.ToString() : "(null)")); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "App.xaml.cs:806");
+ }
+                    sb.AppendLine("StackTrace:");
+                    sb.AppendLine(cur.StackTrace ?? "(null)");
+                    if (cur.Data != null && cur.Data.Count > 0)
+                    {
+                        sb.AppendLine("Data:");
+                        foreach (System.Collections.DictionaryEntry de in cur.Data)
+                            sb.AppendLine("  " + de.Key + " = " + de.Value);
+                    }
+                    cur = cur.InnerException;
+                    depth++;
+                    if (depth > 8) { sb.AppendLine("... inner exception depth limited ..."); break; }
+                }
+                return sb.ToString();
+            }
+
+            public static void TryEmergencyWrite(string text)
+            {
+                try
+                {
+                    string p = Path.Combine(Path.GetTempPath(), "JerryCraftLauncher_emergency.log");
+                    File.AppendAllText(p, "[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "] " + text + "\r\n",
+                        new UTF8Encoding(false));
+                }
+                catch (Exception ex)
+                {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "App.xaml.cs:830");
+
+                    System.Diagnostics.Debug.WriteLine("[AppLog] 紧急日志写入失败: " + ex);
+                    System.Diagnostics.Trace.WriteLine("[AppLog] 紧急日志写入失败: " + ex);
                 }
             }
         }

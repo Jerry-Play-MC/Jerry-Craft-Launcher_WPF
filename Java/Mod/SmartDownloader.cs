@@ -71,12 +71,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 workDir = LoaderTempDirectory.Create(string.IsNullOrEmpty(tempNamePrefix)
                     ? "download" : tempNamePrefix);
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:74");
+
                 workDir = Path.Combine(App.tempPath, "Download_" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(workDir);
             }
             string temp = Path.Combine(workDir, "download.tmp");
+            var sw = Stopwatch.StartNew();
+            App.AppLog.recordLog(App.AppLog.LogLevel.Info,
+                $"[SmartDownloader] 开始下载: {url} -> {dest} | 临时目录: {workDir}");
 
             try
             {
@@ -84,6 +88,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 long size = await GetSizeAsync(url, ct);
                 bool canSplit = size >= MinSizeForSplit && SupportsSplit(url);
+                App.AppLog.recordLog(App.AppLog.LogLevel.Info,
+                    $"[SmartDownloader] 文件大小: {(size > 0 ? size.ToString() : "未知")} 字节 | 分段下载: {(canSplit ? "是" : "否")} | {url}");
 
                 bool ok = false;
 
@@ -97,10 +103,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
 
                 if (!ok)
+                {
+                    if (canSplit)
+                        App.AppLog.recordLog(App.AppLog.LogLevel.Warn, "[SmartDownloader] 分段下载未成功，回退单线程: " + url);
                     ok = await DownloadSingleAsync(url, temp, progress, ct);
+                }
 
                 if (!ok)
                 {
+                    App.AppLog.recordLog(App.AppLog.LogLevel.Warn, "[SmartDownloader] 下载失败: " + url + " -> " + dest);
                     CleanupWorkDir(workDir);
                     return false;
                 }
@@ -119,10 +130,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
 
                 CleanupWorkDir(workDir);
+                App.AppLog.recordLog(App.AppLog.LogLevel.Info,
+                    $"[SmartDownloader] 下载完成: {dest} | 用时 {sw.Elapsed.TotalSeconds:F1}s");
                 return true;
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                    "[SmartDownloader] 下载异常: " + url + " -> " + dest + " | " + __jclEx.GetType().Name + ": " + __jclEx.Message);
+
                 CleanupWorkDir(workDir);
                 return false;
             }
@@ -167,7 +182,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 return true;
             }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:170");
+ return false; }
         }
 
         private static string ComputeHash(string file, HashAlgorithm algorithm)
@@ -197,25 +214,31 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     File.Move(temp, dest);
                 }
-                catch
-                {
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:200");
+
                     // 跨盘时退化为复制 + 删除临时文件
                     try { File.Copy(temp, dest, true); }
-                    catch { TryDelete(dest); return false; }
+                    catch (Exception __jclInnerEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclInnerEx, "Java/Mod/SmartDownloader.cs:204");
+ TryDelete(dest); return false; }
                     TryDelete(temp);
                 }
 
                 return File.Exists(dest);
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:210");
+
                 return false;
             }
         }
 
         private static void CleanupWorkDir(string dir)
         {
-            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
+            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:218");
+ }
         }
 
         // ===================== 单线程下载（带慢速检测） =====================
@@ -280,8 +303,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                    "[SmartDownloader] 单线程下载失败: " + url + " -> " + dest + " | " + __jclEx.GetType().Name + ": " + __jclEx.Message);
+
                 TryDelete(dest);
                 return false;
             }
@@ -378,8 +403,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 CleanupParts(partPaths);
                 return true;
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:381");
+
                 CleanupParts(partPaths);
                 TryDelete(dest);
                 return false;
@@ -438,8 +464,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                     TryDelete(partPath);
                 }
-                catch
-                {
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:441");
+
                     TryDelete(partPath);
                 }
 
@@ -463,7 +490,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         return resp.Content.Headers.ContentLength.Value;
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:466");
+ }
 
             try
             {
@@ -482,7 +511,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:485");
+ }
 
             return -1;
         }
@@ -512,7 +543,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private static void TryDelete(string path)
         {
-            try { if (File.Exists(path)) File.Delete(path); } catch { }
+            try { if (File.Exists(path)) File.Delete(path); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:515");
+ }
         }
     }
 }

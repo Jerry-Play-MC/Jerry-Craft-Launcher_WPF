@@ -52,7 +52,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     if (info != null) result.Add(info);
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/LocalVersionScanner.cs:55");
+ }
 
             result.Sort((a, b) =>
                 string.Compare(b.Name, a.Name, StringComparison.OrdinalIgnoreCase));
@@ -71,8 +73,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 loader = LoaderDetector.Detect(jsonPath);
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/LocalVersionScanner.cs:74");
+
                 loader = new LoaderInfo { Type = LoaderType.Unknown };
             }
 
@@ -159,7 +162,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/LocalVersionScanner.cs:162");
+ }
 
             // 4) 目录名兜底
             return ExtractMcVersionFromLoaderId(fallbackVersionName);

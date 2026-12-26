@@ -79,14 +79,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         _log?.Invoke($"[Graph] Aborting: '{failedNode.Name}' failed");
 
                         // 通知其他还在跑的任务退出（它们内部会检查 _cts.Token）
-                        try { _cts.Cancel(); } catch { }
+                        try { _cts.Cancel(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/View/TaskGraph.cs:82");
+ }
 
                         // 等所有已启动的结束，避免后台任务继续跑
                         var started = _nodes
                             .Where(n => n.Task != null)
                             .Select(n => n.Task)
                             .ToArray();
-                        try { await Task.WhenAll(started); } catch { }
+                        try { await Task.WhenAll(started); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/View/TaskGraph.cs:89");
+ }
 
                         // 抛原始异常（不是 OperationCanceledException）
                         var innerEx = failedNode.Task.Exception?.InnerException

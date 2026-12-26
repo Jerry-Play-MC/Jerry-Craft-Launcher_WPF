@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
@@ -44,6 +45,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 try { Console.OutputEncoding = System.Text.Encoding.UTF8; }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/Program.cs:45");
+
                     System.Diagnostics.Debug.WriteLine("[Program] 设置 Console.OutputEncoding 失败: " + ex.Message);
                 }
 
@@ -161,6 +164,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 try { Console.Error.WriteLine($"[错误] {ex.GetType().Name}: {ex.Message}"); }
                 catch (Exception cerrEx)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(cerrEx, "Java/Install Minecraft/Program.cs:162");
+
                     System.Diagnostics.Debug.WriteLine("[Program] 写 stderr 失败: " + cerrEx.Message);
                 }
                 return 1;
@@ -171,12 +176,194 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         //  新异步入口 —— 流程同 Run，但每步上报到 TaskGroup
         //  ClientInstallView 调用它（能显示阶段进度 / 支持多任务并发）
         // ═══════════════════════════════════════════════════════
+        private static int _activeClientInstallCount;
+
         public static async Task<int> RunAsync(string type, string loaderType, string mcVersion,
             string gameDir, string javaPath, Action<string> log = null, TaskGroup group = null, CancellationTokenSource cts = null)
         {
-            void L(string s) { log?.Invoke(s); }
+            Interlocked.Increment(ref _activeClientInstallCount);
+            try
+            {
+                return await RunAsyncCore(type, loaderType, mcVersion, gameDir, javaPath, log, group, cts);
+            }
+            finally
+            {
+                // 多个版本可以同时安装：等所有并发安装任务都结束后，再安全地清理只被安装器/processor 使用的构建库。
+                if (Interlocked.Decrement(ref _activeClientInstallCount) == 0)
+                    TryCleanupBuildOnlyLibraries(gameDir, log);
+            }
+        }
+
+        private static void TryCleanupBuildOnlyLibraries(string gameDir, Action<string> log)
+        {
+            try
+            {
+                var result = GameFileCleaner.CleanBuildOnlyLibraries(gameDir);
+                recordLog(LogLevel.Info,
+                    $"[Cleanup] 安装完成，已清理仅构建/处理器使用的库：删除 {result.DeletedFiles} 个，释放 {result.DeletedBytes} 字节");
+                try { log?.Invoke($"[Cleanup] 已清理仅构建/处理器使用的库 {result.DeletedFiles} 个"); } catch { }
+            }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[Cleanup] 清理仅构建库失败（不影响已完成的安装）: " + ex);
+                try { log?.Invoke("[Cleanup] 清理仅构建库失败（不影响安装）: " + ex.Message); } catch { }
+            }
+        }
+
+        private static void CreateDirectoryJunction(string linkPath, string targetPath)
+        {
+            if (Directory.Exists(linkPath)) return;
+            string args = "/C mklink /J \"" + linkPath + "\" \"" + targetPath + "\"";
+            var psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", args)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using (var p = System.Diagnostics.Process.Start(psi))
+            {
+                string stdout = p.StandardOutput.ReadToEnd();
+                string stderr = p.StandardError.ReadToEnd();
+                p.WaitForExit();
+                if (p.ExitCode != 0)
+                    throw new IOException("创建临时目录联接失败: " + linkPath + " -> " + targetPath +
+                        " | " + stdout + " " + stderr);
+            }
+        }
+
+        private static void DeleteTreeSafe(string dir)
+        {
+            if (!Directory.Exists(dir)) return;
+            var attr = File.GetAttributes(dir);
+            if ((attr & FileAttributes.ReparsePoint) != 0)
+            {
+                Directory.Delete(dir, false);
+                return;
+            }
+            foreach (var file in Directory.GetFiles(dir))
+            {
+                try { File.SetAttributes(file, FileAttributes.Normal); } catch { }
+                File.Delete(file);
+            }
+            foreach (var sub in Directory.GetDirectories(dir))
+                DeleteTreeSafe(sub);
+            Directory.Delete(dir, true);
+        }
+
+        private static void CopyDirectoryRecursive(string sourceDir, string destDir)
+        {
+            Directory.CreateDirectory(destDir);
+            foreach (var file in Directory.GetFiles(sourceDir))
+                File.Copy(file, Path.Combine(destDir, Path.GetFileName(file)), true);
+            foreach (var sub in Directory.GetDirectories(sourceDir))
+            {
+                var attr = File.GetAttributes(sub);
+                if ((attr & FileAttributes.ReparsePoint) != 0) continue;
+                CopyDirectoryRecursive(sub, Path.Combine(destDir, Path.GetFileName(sub)));
+            }
+        }
+
+        private static void CleanupStageRoot(string stageRoot, string stageGameDir)
+        {
+            if (string.IsNullOrEmpty(stageRoot)) return;
+            try
+            {
+                if (Directory.Exists(stageRoot))
+                    DeleteTreeSafe(stageRoot);
+            }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[Installer] 清理临时原版目录失败: " + stageRoot + " -> " + ex);
+            }
+        }
+
+        /// <summary>
+        /// 把临时游戏目录里生成的加载器版本和附加文件（如 mods、labymod-neo）搬回真实 .minecraft。
+        /// 原版版本文件夹永远不搬回；真实 .minecraft\versions\&lt;mcVersion&gt; 在整个流程中都不会被创建。
+        /// </summary>
+        private static void MoveStagedInstallOutputs(string stageGameDir, string realGameDir, string mcVersion,
+            Action<string> log)
+        {
+            string stageVersions = Path.Combine(stageGameDir, "versions");
+            string realVersions = Path.Combine(realGameDir, "versions");
+            Directory.CreateDirectory(realVersions);
+
+            int movedVersions = 0;
+            if (Directory.Exists(stageVersions))
+            {
+                foreach (var dir in Directory.GetDirectories(stageVersions))
+                {
+                    string name = Path.GetFileName(dir);
+                    if (string.Equals(name, mcVersion, StringComparison.OrdinalIgnoreCase))
+                        continue; // 原版临时数据不搬回
+                    string dest = Path.Combine(realVersions, name);
+                    if (Directory.Exists(dest)) DeleteTreeSafe(dest);
+                    CopyDirectoryRecursive(dir, dest);
+                    movedVersions++;
+                    recordLog(LogLevel.Info, "[Installer] 已保存加载器版本: " + dest);
+                    try { log?.Invoke("[Installer] 已保存加载器版本: " + name); } catch { }
+                }
+            }
+
+            foreach (var dir in Directory.GetDirectories(stageGameDir))
+            {
+                string name = Path.GetFileName(dir);
+                if (string.Equals(name, "versions", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(name, "libraries", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(name, "assets", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                CopyDirectoryRecursive(dir, Path.Combine(realGameDir, name));
+            }
+            foreach (var file in Directory.GetFiles(stageGameDir))
+            {
+                string name = Path.GetFileName(file);
+                if (string.Equals(name, "launcher_profiles.json", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                File.Copy(file, Path.Combine(realGameDir, name), true);
+            }
+            recordLog(LogLevel.Info, "[Installer] 临时原版安装完成：搬运加载器版本 " + movedVersions + " 个");
+        }
+
+        /// <summary>原版 JSON 与主 jar 直接下载在最终加载器目录；合并/复制完成后移除这两个原版临时命名的文件。</summary>
+        private static void CleanupDirectVanillaFiles(string loaderDir, string mcVersion, string loaderId,
+            Action<string> log)
+        {
+            if (string.Equals(mcVersion, loaderId, StringComparison.OrdinalIgnoreCase)) return;
+            string finalJson = Path.Combine(loaderDir, loaderId + ".json");
+            if (!File.Exists(finalJson))
+                throw new IOException("[Installer] 加载器合并后的版本 JSON 不存在，拒绝清理原版临时文件: " + finalJson);
+            foreach (var ext in new[] { ".json", ".jar" })
+            {
+                string tempParent = Path.Combine(loaderDir, mcVersion + ext);
+                try
+                {
+                    if (File.Exists(tempParent))
+                    {
+                        File.Delete(tempParent);
+                        recordLog(LogLevel.Info, "[Installer] 已从加载器目录清理原版临时文件: " + tempParent);
+                        try { log?.Invoke("[Installer] 已清理加载器目录内的原版临时文件: " + Path.GetFileName(tempParent)); } catch { }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    recordLog(LogLevel.Warn, "[Installer] 清理加载器目录内原版临时文件失败: " + tempParent + " | " + ex);
+                }
+            }
+        }
+
+        private static async Task<int> RunAsyncCore(string type, string loaderType, string mcVersion,
+            string gameDir, string javaPath, Action<string> log = null, TaskGroup group = null, CancellationTokenSource cts = null)
+        {
+            void L(string s)
+            {
+                if (!string.IsNullOrEmpty(s)) recordLog(LogLevel.Info, s);
+                log?.Invoke(s);
+            }
             cts = cts ?? new CancellationTokenSource();
             var ct = cts.Token;
+            string stageRootToCleanup = null;
+            string stageGameDirCleanup = null;
 
             try
             {
@@ -260,26 +447,127 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 // ═══════════════════════════════════════════════════
                 var graph = new TaskGraph(group, L, cts);
 
-                // 节点 1：Vanilla
+                var vanillaMetadataReady = new ManualResetEventSlim(false);
+                var vanillaClientJarReady = new ManualResetEventSlim(false);
+                var coreDownloadsDone = new ManualResetEventSlim(false);
+
+                bool hasLoader = spec.HasForge || spec.HasNeoForge || spec.HasFabric ||
+                    spec.HasLegacyFabric || spec.HasQuilt || spec.HasLabyMod ||
+                    spec.HasOptiFine || spec.HasLiteLoader;
+
+                // 主加载器：原版 JSON / 主 jar 直接下载到最终加载器版本目录，安装器完成后再合并成最终 JSON。
+                // 不再检查原版版本是否存在，也绝不创建 versions\<mcVersion> 或临时外部目录。
+                string primaryLoaderId = null;
+                if (spec.HasForge)
+                    primaryLoaderId = InstallForge.ResolveInstallVersionId(mcVersion, spec.ForgeVersion ?? "none");
+                else if (spec.HasNeoForge)
+                    primaryLoaderId = InstallNeoForge.ResolveInstallVersionId(mcVersion, spec.NeoForgeVersion ?? "none");
+                else if (spec.HasFabric)
+                    primaryLoaderId = InstallFabric.ResolveInstallVersionId(mcVersion, spec.FabricVersion ?? "none");
+                else if (spec.HasQuilt)
+                    primaryLoaderId = InstallQuilt.ResolveInstallVersionId(mcVersion, spec.QuiltVersion ?? "none");
+                else if (spec.HasLegacyFabric)
+                    primaryLoaderId = InstallLegacyFabric.ResolveInstallVersionId(mcVersion, spec.LegacyFabricVersion ?? "none");
+                else if (spec.HasLiteLoader && !spec.HasForge)
+                    primaryLoaderId = InstallLiteLoader.ResolveInstallVersionId(mcVersion, spec.LiteLoaderVersion ?? "none");
+
+                string directLoaderDir = null;
+                if (!string.IsNullOrEmpty(primaryLoaderId))
+                {
+                    directLoaderDir = Path.Combine(gameDir, "versions", primaryLoaderId);
+                    Directory.CreateDirectory(directLoaderDir);
+                    L("[Installer] 加载器隔离安装目录（原版 JSON/主 jar 直接写入此处）: " + directLoaderDir);
+                }
+                bool useDirect = directLoaderDir != null;
+                // OptiFine / LabyMod / LiteLoader 的安装器自行决定版本 ID 或完全独立，
+                // 无法提前把原版 JSON/主 jar 写入最终目录；它们也始终使用隔离临时目录，绝不检查/复用已有原版。
+                bool useStaging = hasLoader && !useDirect;
+                string installGameDir = gameDir;
+                if (useStaging)
+                {
+                    string stageRoot = Path.Combine(App.tempPath, "vanilla_stage_" + Guid.NewGuid().ToString("N"));
+                    string stageGameDir = Path.Combine(stageRoot, ".minecraft");
+                    Directory.CreateDirectory(Path.Combine(stageGameDir, "versions"));
+                    Directory.CreateDirectory(Path.Combine(gameDir, "libraries"));
+                    Directory.CreateDirectory(Path.Combine(gameDir, "assets"));
+                    CreateDirectoryJunction(Path.Combine(stageGameDir, "libraries"), Path.Combine(gameDir, "libraries"));
+                    CreateDirectoryJunction(Path.Combine(stageGameDir, "assets"), Path.Combine(gameDir, "assets"));
+                    string realProfiles = Path.Combine(gameDir, "launcher_profiles.json");
+                    if (File.Exists(realProfiles))
+                        File.Copy(realProfiles, Path.Combine(stageGameDir, "launcher_profiles.json"), true);
+                    installGameDir = stageGameDir;
+                    stageRootToCleanup = stageRoot;
+                    stageGameDirCleanup = stageGameDir;
+                    L("[Installer] 该加载器安装器自行决定版本 ID：使用临时隔离原版数据，安装完成只保留加载器版本");
+                }
+
+                // 节点 1：Vanilla（内部把 client.jar / libraries / assets 三路并行下载）
                 graph.Add("Install vanilla", 100,
                     work: c => Task.Run(() =>
                         InstallVanilla.InstallClient(
-                            mcVersion, gameDir, "none", group, c, stages), c));
+                            mcVersion, installGameDir, "none", group, c, stages,
+                            coreDownloadsDone, vanillaMetadataReady, vanillaClientJarReady,
+                            !hasLoader,
+                            useDirect ? directLoaderDir : null,
+                            useDirect ? Path.Combine(directLoaderDir, mcVersion + ".json") : null,
+                            useDirect ? Path.Combine(directLoaderDir, mcVersion + ".jar") : null), c));
 
-                // 节点 2：Forge / NeoForge
+                // 节点 2a：先并行下载 Forge / NeoForge 安装器；在原版核心文件下载完成前失败会持续重试。
                 if (spec.HasForge || spec.HasNeoForge)
                 {
+                    string loaderPrefix = spec.HasForge ? "Forge" : "NeoForge";
+                    graph.Add("Download loader installer", 10,
+                        work: async c =>
+                        {
+                            int attempt = 0;
+                            while (true)
+                            {
+                                c.ThrowIfCancellationRequested();
+                                attempt++;
+                                try
+                                {
+                                    if (spec.HasForge)
+                                        InstallForge.PreDownloadInstaller(mcVersion,
+                                            spec.ForgeVersion ?? "none", group, stages.ForgeInstaller, c);
+                                    else
+                                        InstallNeoForge.PreDownloadInstaller(mcVersion,
+                                            spec.NeoForgeVersion ?? "none", group, stages.ForgeInstaller, c);
+                                    L($"[Installer] {loaderPrefix} 安装器下载完成，开始并行下载加载器依赖库");
+                                    return;
+                                }
+                                catch (OperationCanceledException) { throw; }
+                                catch (Exception ex)
+                                {
+                                    if (coreDownloadsDone.IsSet)
+                                    {
+                                        recordLog(LogLevel.Error,
+                                            $"[Installer] {loaderPrefix} 安装器下载失败（原版主 jar/libraries/assets 已处理完）: {ex}");
+                                        throw new Exception("下载 " + loaderPrefix + " 安装器失败: " + ex.Message, ex);
+                                    }
+                                    recordLog(LogLevel.Warn,
+                                        $"[Installer] {loaderPrefix} 安装器下载失败（第 {attempt} 次），原版核心文件仍在下载，继续重试: {ex.Message}");
+                                    L($"[Installer] {loaderPrefix} 安装器下载暂时失败，核心文件下载完成前持续重试（第 {attempt} 次）");
+                                    await Task.Delay(Math.Min(5000, 800 + attempt * 400), c);
+                                }
+                            }
+                        });
+
+                    // 节点 2b：安装器下载完成后即可解析、下载加载器库、运行处理器，不再等原版完整安装。
+                    // 解析版本 JSON 需要原版版本 JSON；处理器还需要原版主 jar，这两个信号提前满足。
                     graph.Add("Install Forge", 30,
                         work: c => Task.Run(() =>
                         {
+                            vanillaMetadataReady.Wait(c);
                             if (spec.HasForge)
-                                InstallForge.InstallClient(mcVersion, gameDir,
-                                    spec.ForgeVersion ?? "none", group, c, stages);
+                                InstallForge.InstallClient(mcVersion, installGameDir,
+                                    spec.ForgeVersion ?? "none", group, c, stages, vanillaClientJarReady,
+                                    directLoaderDir);
                             else
-                                InstallNeoForge.InstallClient(mcVersion, gameDir,
-                                    spec.NeoForgeVersion ?? "none", group, c, stages);
+                                InstallNeoForge.InstallClient(mcVersion, installGameDir,
+                                    spec.NeoForgeVersion ?? "none", group, c, stages, vanillaClientJarReady,
+                                    directLoaderDir);
                         }, c),
-                        dependsOn: new[] { "Install vanilla" });
+                        dependsOn: new[] { "Download loader installer" });
                 }
 
                 // 节点 3：Fabric
@@ -287,8 +575,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     graph.Add("Install Fabric", 20,
                         work: c => Task.Run(() =>
-                            InstallFabric.InstallClient(mcVersion, gameDir, spec.FabricVersion ?? "none", group, c, stages), c),
-                        dependsOn: new[] { "Install vanilla" });
+                        {
+                            vanillaMetadataReady.Wait(c);
+                            InstallFabric.InstallClient(mcVersion, installGameDir, spec.FabricVersion ?? "none",
+                                group, c, stages, vanillaClientJarReady, directLoaderDir);
+                        }, c));
                 }
 
                 // 节点 4：Quilt (★ 就是这里之前缺失了)
@@ -296,8 +587,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     graph.Add("Install Quilt", 20,
                         work: c => Task.Run(() =>
-                            InstallQuilt.InstallClient(mcVersion, gameDir, spec.QuiltVersion ?? "none", group, c, stages), c),
-                        dependsOn: new[] { "Install vanilla" });
+                        {
+                            vanillaMetadataReady.Wait(c);
+                            InstallQuilt.InstallClient(mcVersion, installGameDir, spec.QuiltVersion ?? "none",
+                                group, c, stages, vanillaClientJarReady, directLoaderDir);
+                        }, c));
                 }
 
                 // 节点 5：LegacyFabric
@@ -305,8 +599,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     graph.Add("Install LegacyFabric", 20,
                         work: c => Task.Run(() =>
-                            InstallLegacyFabric.InstallClient(mcVersion, gameDir, spec.LegacyFabricVersion ?? "none", group, c, stages), c),
-                        dependsOn: new[] { "Install vanilla" });
+                        {
+                            vanillaMetadataReady.Wait(c);
+                            InstallLegacyFabric.InstallClient(mcVersion, installGameDir,
+                                spec.LegacyFabricVersion ?? "none", group, c, stages, vanillaClientJarReady,
+                                directLoaderDir);
+                        }, c));
                 }
 
                 // 节点 6：LabyMod
@@ -314,41 +612,77 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     graph.Add("Install LabyMod", 100,
                         work: c => Task.Run(() =>
-                            InstallLabyMod.InstallClient(mcVersion, gameDir, "none", "production", group, c, stages), c),
-                        dependsOn: new[] { "Install vanilla" });
+                            InstallLabyMod.InstallClient(mcVersion, installGameDir, "none", "production", group, c, stages), c));
                 }
 
                 // 节点 7：OptiFine
                 if (spec.HasOptiFine)
                 {
-                    var deps = new List<string> { "Install vanilla" };
+                    var deps = new List<string>();
                     if (spec.HasForge || spec.HasNeoForge) deps.Add("Install Forge");
                     graph.Add("Install OptiFine", 15,
                         work: c => Task.Run(() =>
                             InstallOptiFine.InstallClient(
-                                mcVersion, gameDir, spec.OptiFineVersion,
-                                spec.HasForge || spec.HasNeoForge, group, c, stages), c),
+                                mcVersion, installGameDir, spec.OptiFineVersion,
+                                spec.HasForge || spec.HasNeoForge, group, c, stages,
+                                vanillaClientJarReady), c),
                         dependsOn: deps.ToArray());
                 }
 
                 // 节点 8：LiteLoader
                 if (spec.HasLiteLoader)
                 {
-                    var deps = new List<string> { "Install vanilla" };
+                    var deps = new List<string>();
                     if (spec.HasForge) deps.Add("Install Forge");
                     graph.Add("Install LiteLoader", 10,
                         work: c => Task.Run(() =>
-                            InstallLiteLoader.InstallClient(
-                                mcVersion, gameDir, spec.LiteLoaderVersion ?? "none", group, c, stages), c),
+                        {
+                            if (spec.HasForge)
+                            {
+                                InstallLiteLoader.InstallClientForForge(
+                                    mcVersion, installGameDir, spec.LiteLoaderVersion ?? "none", primaryLoaderId);
+                            }
+                            else
+                            {
+                                InstallLiteLoader.InstallClient(
+                                    mcVersion, installGameDir, spec.LiteLoaderVersion ?? "none", group, c, stages,
+                                    vanillaClientJarReady, directLoaderDir);
+                            }
+                        }, c),
                         dependsOn: deps.ToArray());
                 }
 
                 await graph.RunAsync();
+                if (useStaging)
+                {
+                    MoveStagedInstallOutputs(stageGameDirCleanup, gameDir, mcVersion, L);
+                    CleanupStageRoot(stageRootToCleanup, stageGameDirCleanup);
+                    stageRootToCleanup = null;
+                    stageGameDirCleanup = null;
+                    L("[Installer] 临时原版数据已清理，未在原版 versions 目录创建版本文件夹");
+                }
+                if (useDirect)
+                    CleanupDirectVanillaFiles(directLoaderDir, mcVersion, primaryLoaderId, L);
                 L("[Installer] 全部阶段完成");
                 return 0;
             }
-            catch (OperationCanceledException) { L("[Installer] 已取消"); return -1; }
-            catch (Exception ex) { L("[Installer] 失败: " + ex.Message); return -1; }
+            catch (OperationCanceledException __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Program.cs:350");
+ L("[Installer] 已取消"); return -1; }
+            catch (Exception ex) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/Program.cs:351");
+ L("[Installer] 失败: " + ex.Message); return -1; }
+            finally
+            {
+                if (stageRootToCleanup != null)
+                {
+                    try { CleanupStageRoot(stageRootToCleanup, stageGameDirCleanup); }
+                    catch (Exception cleanupEx)
+                    {
+                        recordLog(LogLevel.Warn, "[Installer] 清理临时原版数据失败（不影响安装）：" + cleanupEx);
+                    }
+                }
+            }
         }
 
         // ═══════════════════════════════════════════════════════
@@ -418,8 +752,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 L("[Installer] 服务端安装完成");
                 return 0;
             }
-            catch (OperationCanceledException)
-            {
+            catch (OperationCanceledException __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Program.cs:421");
+
                 L("[Installer] 已取消");
                 return 1;
             }

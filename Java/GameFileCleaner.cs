@@ -25,6 +25,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     {
         public static GameFileCleanupResult Clean(string minecraftDir)
         {
+            return CleanInternal(minecraftDir, true);
+        }
+
+        /// <summary>只清理未被任何已安装版本 JSON 引用的 libraries 文件（保留 assets），用于安装后清理构建/处理器专用库。</summary>
+        public static GameFileCleanupResult CleanBuildOnlyLibraries(string minecraftDir)
+        {
+            return CleanInternal(minecraftDir, false);
+        }
+
+        private static GameFileCleanupResult CleanInternal(string minecraftDir, bool includeAssets)
+        {
             if (string.IsNullOrEmpty(minecraftDir) || !Directory.Exists(minecraftDir))
                 throw new DirectoryNotFoundException("未找到 .minecraft 目录：" + minecraftDir);
 
@@ -90,7 +101,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 throw new InvalidOperationException("没有找到任何有效的版本 JSON，已取消清理。");
 
             // 读取被引用的 asset index，收集其中所有对象哈希
-            if (Directory.Exists(assetsDir))
+            if (includeAssets && Directory.Exists(assetsDir))
             {
                 foreach (var id in keepIndexes)
                 {
@@ -112,7 +123,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 keepObjects.Add(hash);
                         }
                     }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameFileCleaner.cs:115");
+ }
                 }
             }
 
@@ -135,7 +148,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             // 清理 assets 中没有被任何版本引用的文件
-            if (Directory.Exists(assetsDir))
+            if (includeAssets && Directory.Exists(assetsDir))
             {
                 foreach (var file in SafeEnumerateFiles(assetsDir))
                 {
@@ -184,7 +197,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     AddParentReferences(inherits, versionsDir, keepLibraries, keepIndexes,
                         keepLogConfigs, visited);
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameFileCleaner.cs:187");
+ }
         }
 
         /// <summary>
@@ -335,13 +350,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             string[] files;
             try { files = Directory.GetFiles(dir); }
-            catch { files = new string[0]; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameFileCleaner.cs:338");
+ files = new string[0]; }
 
             foreach (var f in files) yield return f;
 
             string[] subs;
             try { subs = Directory.GetDirectories(dir); }
-            catch { subs = new string[0]; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameFileCleaner.cs:344");
+ subs = new string[0]; }
 
             foreach (var sub in subs)
             {
@@ -349,7 +368,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) != 0) continue;
                 }
-                catch { continue; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameFileCleaner.cs:352");
+ continue; }
 
                 foreach (var f in SafeEnumerateFiles(sub)) yield return f;
             }
@@ -375,14 +396,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 result.DeletedFiles++;
                 result.DeletedBytes += len;
             }
-            catch { } // 被占用的文件跳过
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameFileCleaner.cs:378");
+ } // 被占用的文件跳过
         }
 
         private static void RemoveEmptySubdirectories(string root)
         {
             string[] subs;
             try { subs = Directory.GetDirectories(root); }
-            catch { return; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameFileCleaner.cs:385");
+ return; }
 
             foreach (var sub in subs)
             {
@@ -390,7 +415,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) != 0) continue;
                 }
-                catch { continue; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameFileCleaner.cs:393");
+ continue; }
 
                 DeleteIfEmpty(sub);
             }
@@ -400,7 +427,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             string[] subs;
             try { subs = Directory.GetDirectories(dir); }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameFileCleaner.cs:403");
+ return false; }
 
             foreach (var sub in subs)
             {
@@ -408,7 +437,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) != 0) continue;
                 }
-                catch { continue; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameFileCleaner.cs:411");
+ continue; }
 
                 DeleteIfEmpty(sub);
             }
@@ -421,7 +452,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     return true;
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/GameFileCleaner.cs:424");
+ }
             return false;
         }
     }

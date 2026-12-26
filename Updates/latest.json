@@ -1,12 +1,12 @@
 {
-  "version": "1.6.0",
-  "notes": "1.加入UI动画。\n2.健壮正版登录逻辑。\n3.新增游戏MP3资源提取入口。\n4.增加启动报错分析。\n5.新增官启工具包。\n6.新增空间查看和一键清理功能。",
+  "version": "1.7.0",
+  "notes": "1.修改UI动画。\n2.应用版本管理逻辑",
   "force": false,
   "files": {
     "windows": {
       "url": "https://raw.githubusercontent.com/Jerry-Play-MC/Jerry-Craft-Launcher_WPF/main/Updates/Jerry_Craft_Launcher.exe",
-      "sha256": "001dd2c4283e0c3258fb3a853c147e101da1fb2e9229bb4284e957ee07692c10",
-      "size": 2637312
+      "sha256": "aac82a0df528df7aea23e2ee6f300423498e84487bc37f3c4f8dc130951eb990",
+      "size": 2933248
     }
   }
 }

@@ -128,8 +128,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 // 只认 UTC 4 月 1 日，不再把 3 月 31 日全部当成愚人节
                 return dt.Month == 4 && dt.Day == 1;
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/VersionManifestScanner.cs:131");
+
                 return false;
             }
         }
@@ -150,8 +151,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     using (var reader = new StreamReader(stream, Encoding.UTF8))
                         return reader.ReadToEnd();
                 }
-                catch
-                {
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/VersionManifestScanner.cs:153");
+
                     if (retry < 2) System.Threading.Thread.Sleep(500);
                 }
             }

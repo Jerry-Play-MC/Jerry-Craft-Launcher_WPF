@@ -101,7 +101,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     .Deserialize<Dictionary<string, object>>(json);
                 return JsonHelper.GetString(root, "icon_url");
             }
-            catch { return null; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModApiService.cs:104");
+ return null; }
         }
 
         /// <summary>取项目标题（用于前置依赖的显示名）；失败返回 null。</summary>
@@ -117,7 +119,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     .Deserialize<Dictionary<string, object>>(json);
                 return JsonHelper.GetString(root, "title");
             }
-            catch { return null; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModApiService.cs:120");
+ return null; }
         }
 
         public static string GetMirrorUrl(string url)
@@ -131,7 +135,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     var uri = new Uri(url);
                     return "https://bmcmirror.bangbang93.com" + uri.PathAndQuery;
                 }
-                catch { return url; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModApiService.cs:134");
+ return url; }
             }
             if (url.Contains("edge.forgecdn.net") || url.Contains("mediafilez.forgecdn.net"))
             {
@@ -140,7 +146,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     var uri = new Uri(url);
                     return "https://bmclapi2.bangbang93.com" + uri.PathAndQuery;
                 }
-                catch { return url; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModApiService.cs:143");
+ return url; }
             }
             if (url.Contains("github.com") ||
                 url.Contains("raw.githubusercontent.com") ||
@@ -272,7 +280,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
             })).ToArray();
 
-            try { Task.WaitAll(tasks, TimeSpan.FromSeconds(30)); } catch { }
+            try { Task.WaitAll(tasks, TimeSpan.FromSeconds(30)); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModApiService.cs:275");
+ }
 
             // 合并去重：Priority 升序 → 组内 Downloads 降序
             var merged = new List<ModrinthMod>();
@@ -336,7 +346,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         hit++;
                     }
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/ModApiService.cs:339");
+ }
             }
             if (hit > 0)
             {

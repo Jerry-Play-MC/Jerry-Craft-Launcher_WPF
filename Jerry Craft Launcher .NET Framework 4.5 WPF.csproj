@@ -290,6 +290,14 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Java\Forms\VersionManagerView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Java\Forms\SaveNbtEditorView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Java\Forms\Dialogs\EmbeddedDialog.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -311,6 +319,19 @@
     <Compile Include="Java\Forms\VersionSettingsView.xaml.cs">
       <DependentUpon>VersionSettingsView.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Java\Forms\VersionManagerView.xaml.cs">
+      <DependentUpon>VersionManagerView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Forms\SaveNbtEditorView.xaml.cs">
+      <DependentUpon>SaveNbtEditorView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\SavesManager\ModificationItem.cs" />
+    <Compile Include="Java\SavesManager\LevelDatManager.cs" />
+    <Compile Include="Java\SavesManager\LevelDatEditorLegacy.cs" />
+    <Compile Include="Java\SavesManager\LevelDatEditor26.cs" />
+    <Compile Include="Java\SavesManager\SaveWorldRename.cs" />
+    <Compile Include="Java\SmoothScroll.cs" />
+    <Compile Include="Java\VersionRepairService.cs" />
     <Compile Include="Java\Forms\Dialogs\EmbeddedDialog.xaml.cs">
       <DependentUpon>EmbeddedDialog.xaml</DependentUpon>
     </Compile>

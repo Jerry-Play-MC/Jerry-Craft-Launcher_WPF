@@ -137,8 +137,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
                 await Task.Delay(600);
                 Application.Current.Shutdown();
             }
-            catch (OperationCanceledException)
-            {
+            catch (OperationCanceledException __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Updates/UpdateFlow.cs:140");
+
                 group.AppendLogs(new[] { "[Update] cancelled" });
 
                 if (MainWindow.Current != null)

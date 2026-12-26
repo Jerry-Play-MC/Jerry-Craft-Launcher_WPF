@@ -100,8 +100,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     }
                 }
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/VersionScanner.cs:103");
+
                 // 目录被占用 / 权限问题 → 当空列表处理
             }
 

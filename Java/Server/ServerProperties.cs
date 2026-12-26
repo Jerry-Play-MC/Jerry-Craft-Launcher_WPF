@@ -29,7 +29,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         return Unescape(line.Substring(eq + 1).Trim());
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerProperties.cs:32");
+ }
             return "";
         }
 
@@ -64,7 +66,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         lines.Add(raw);
                     }
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Server/ServerProperties.cs:67");
+ }
             }
 
             if (!found) lines.Add(key + "=" + escaped);

@@ -43,8 +43,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 客户端 =====================
+        public static string ResolveInstallVersionId(string mcVersion, string loaderParam)
+        {
+            return $"legacyfabric-loader-{ResolveLoaderVersion(mcVersion, loaderParam)}-{mcVersion}";
+        }
+
         public static void InstallClient(string version, string minecraftDir, string loaderParam,
-    TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null)
+    TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null,
+    ManualResetEventSlim vanillaClientJarReady = null, string vanillaVersionDir = null)
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
@@ -83,7 +89,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string profileJson = DownloadString(profileUrl);
             ct.ThrowIfCancellationRequested();
 
-            string mergedJson = MergeParentJson(profileJson, minecraftDir, versionId);
+            string mergedJson = MergeParentJson(profileJson, minecraftDir, versionId, vanillaVersionDir);
             ct.ThrowIfCancellationRequested();
 
             string versionsDir = Path.Combine(minecraftDir, "versions");
@@ -105,7 +111,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             // ═══ 阶段 2：复制原版 client.jar ═══
             if (stages?.FabricCore != null)
                 group?.UpdateStage(stages.FabricCore, 0, "Copying client.jar");
-            CopyClientJar(versionsDir, version, versionDir, versionId);
+            if (vanillaClientJarReady != null) vanillaClientJarReady.Wait(ct);
+            CopyClientJar(versionsDir, version, versionDir, versionId, vanillaVersionDir);
             group?.CompleteStage(stages?.FabricCore);
 
             // ═══ 阶段 3：下载 libraries ═══
@@ -377,7 +384,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             if (stage != null)
                                 group?.UpdateStage(stage, (double)n / total, $"{n}/{total}");
                         }
-                        catch (OperationCanceledException) { return; }
+                        catch (OperationCanceledException __jclEx) {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LegacyFabric.cs:380");
+ return; }
                         catch (Exception ex)
                         {
                             lock (statLock)
@@ -427,6 +436,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             try { Console.Out.Flush(); }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/LegacyFabric.cs:428");
+
                 System.Diagnostics.Debug.WriteLine("[LegacyFabric] Console.Flush 失败: " + ex.Message);
             }
         }
@@ -470,7 +481,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 catch (Exception ex) { throw new Exception($"[LegacyFabric] 创建目录失败: {dir}", ex); }
             }
 
-            string tmpPath = dest + ".tmp";
+            string tmpPath = dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
             Exception lastEx = null;
 
             for (int retry = 0; retry < RETRY_COUNT; retry++)
@@ -489,7 +500,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         try { ValidateJarFile(tmpPath); }
                         catch (Exception ex)
                         {
-                            try { File.Delete(tmpPath); } catch { }
+                            try { File.Delete(tmpPath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LegacyFabric.cs:492");
+ }
                             throw new Exception($"[LegacyFabric] jar 校验失败: {tmpPath}", ex);
                         }
                     }
@@ -501,7 +514,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 catch (Exception ex)
                 {
                     lastEx = ex;
-                    try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+                    try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LegacyFabric.cs:504");
+ }
 
                     bool is404 = Is404Exception(ex);
 
@@ -703,10 +718,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         // ===================== 复制原版核心（失败必 throw） =====================
         private static void CopyClientJar(string versionsDir, string originalVersion,
-                                           string versionDir, string versionId)
+                                           string versionDir, string versionId,
+                                           string vanillaVersionDir = null)
         {
-            string originalClientJar = Path.Combine(versionsDir, originalVersion,
-                                                     originalVersion + ".jar");
+            string originalClientJar = !string.IsNullOrEmpty(vanillaVersionDir)
+                ? Path.Combine(vanillaVersionDir, originalVersion + ".jar")
+                : Path.Combine(versionsDir, originalVersion, originalVersion + ".jar");
             string fabricVersionJar = Path.Combine(versionDir, versionId + ".jar");
 
             if (!File.Exists(originalClientJar) || new FileInfo(originalClientJar).Length == 0)
@@ -739,7 +756,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 合并父版本 JSON（id/jar 双重锁定） =====================
-        private static string MergeParentJson(string fabricJson, string minecraftDir, string versionId)
+        private static string MergeParentJson(string fabricJson, string minecraftDir, string versionId,
+                                              string vanillaVersionDir = null)
         {
             var fabricRoot = ParseJson(fabricJson);
             if (fabricRoot == null)
@@ -763,7 +781,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             string parentId = fabricRoot["inheritsFrom"].ToString();
-            string parentPath = Path.Combine(minecraftDir, "versions", parentId, parentId + ".json");
+            string parentPath = !string.IsNullOrEmpty(vanillaVersionDir)
+                ? Path.Combine(vanillaVersionDir, parentId + ".json")
+                : Path.Combine(minecraftDir, "versions", parentId, parentId + ".json");
 
             // ★ 父版本 JSON 缺失必须 throw，不能再"返回原 JSON 继续"
             if (!File.Exists(parentPath))

@@ -29,6 +29,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void SettingsView_Loaded(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             RefreshIsolationCheck();
             RefreshGameSettings();
             RefreshVersionText();
@@ -38,7 +42,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             RefreshCompressGameCheck();
             RefreshJavaRuntimeList();
             // Java 列表延迟到切换到 Java 面板时再扫描，避免启动时无谓的注册表 IO
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:30 SettingsView_Loaded");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:30 SettingsView_Loaded");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:30 SettingsView_Loaded");
+        }
+    }
+}
 
         private void OnLanguageChanged()
         {
@@ -59,6 +83,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void SubNav_Checked(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var rb = sender as RadioButton;
             if (rb == null) return;
             if (LauncherPanel == null || JavaPanel == null
@@ -106,7 +134,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             else if (StoragePanel != null && StoragePanel.Visibility == Visibility.Visible) visible = StoragePanel;
 
             if (visible != null) UiTransition.Play(visible, 8, 170);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:60 SubNav_Checked");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:60 SubNav_Checked");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:60 SubNav_Checked");
+        }
+    }
+}
 
         // ============================================================
         //  游戏启动设置：附加 JVM 参数 / 进程优先级 / 自动语言 / 窗口大小
@@ -128,6 +176,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 ExtraJvmArgsBox.Text = SettingsManager.GetExtraJvmArgs() ?? "";
                 AutoLanguageCheck.IsChecked = SettingsManager.GetAutoSetLanguage();
+                SkipFileIntegrityCheck.IsChecked = SettingsManager.GetSkipFileIntegrityCheck();
+                SkipFileSha1Check.IsChecked = SettingsManager.GetSkipFileSha1Check();
+                SkipFileSha1Check.IsEnabled = SkipFileIntegrityCheck.IsChecked != true;
                 WindowWidthBox.Text = SettingsManager.GetWindowWidth().ToString();
                 WindowHeightBox.Text = SettingsManager.GetWindowHeight().ToString();
 
@@ -159,19 +210,92 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void ProcessPriorityBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_suppressEvents) return;
             var opt = ProcessPriorityBox != null ? ProcessPriorityBox.SelectedItem as PriorityOption : null;
             if (opt == null) return;
 
             if (!string.Equals(opt.Value, SettingsManager.GetProcessPriority(), StringComparison.OrdinalIgnoreCase))
                 SettingsManager.SetProcessPriority(opt.Value);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:160 ProcessPriorityBox_SelectionChanged");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:160 ProcessPriorityBox_SelectionChanged");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:160 ProcessPriorityBox_SelectionChanged");
+        }
+    }
+}
 
         private void AutoLanguageCheck_Changed(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_suppressEvents) return;
             if (AutoLanguageCheck == null) return;
             SettingsManager.SetAutoSetLanguage(AutoLanguageCheck.IsChecked == true);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:170 AutoLanguageCheck_Changed");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:170 AutoLanguageCheck_Changed");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
+        }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:170 AutoLanguageCheck_Changed");
+        }
+    }
+}
+
+        private void FileCheckSetting_Changed(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_suppressEvents || SkipFileIntegrityCheck == null || SkipFileSha1Check == null) return;
+
+                bool skipAll = SkipFileIntegrityCheck.IsChecked == true;
+                SkipFileSha1Check.IsEnabled = !skipAll;
+                SettingsManager.SetSkipFileIntegrityCheck(skipAll);
+                SettingsManager.SetSkipFileSha1Check(SkipFileSha1Check.IsChecked == true);
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "SettingsView.FileCheckSetting_Changed");
+                try
+                {
+                    EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Dialog.Error"), ex.Message);
+                }
+                catch (Exception showEx)
+                {
+                    App.AppLog.RecordCaught(showEx, "SettingsView.FileCheckSetting_Changed: 显示错误提示失败");
+                }
+            }
         }
 
         private void GameSetting_LostFocus(object sender, RoutedEventArgs e)
@@ -181,13 +305,37 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void GameSetting_KeyDown(object sender, KeyEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (e.Key != Key.Enter) return;
             var tb = sender as TextBox;
             if (tb != null && tb.AcceptsReturn) return; // JVM 参数框回车是换行
 
             ApplyGameSettings();
             e.Handled = true;
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:182 GameSetting_KeyDown");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:182 GameSetting_KeyDown");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:182 GameSetting_KeyDown");
+        }
+    }
+}
 
         private void ApplyGameSettings()
         {
@@ -233,12 +381,36 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void IsolationCheck_Changed(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_suppressEvents) return;
             if (IsolationCheck == null) return;
             bool value = IsolationCheck.IsChecked == true;
             SettingsManager.SetIsolationGameData(value);
             App.Config.Isolated = value;
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:234 IsolationCheck_Changed");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:234 IsolationCheck_Changed");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:234 IsolationCheck_Changed");
+        }
+    }
+}
 
         private void RefreshVersionText()
         {
@@ -248,6 +420,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (CheckUpdateButton == null) return;
 
             CheckUpdateButton.IsEnabled = false;
@@ -281,6 +457,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/SettingsView.xaml.cs:282");
+
                 SetUpdateStatus(LanguageManager.Get("Settings.CheckFailedShort")
                     + "：" + ex.Message, "#E53935");
                 LanguageManager.ShowError("Settings.CheckError", ex.Message);
@@ -290,7 +468,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 CheckUpdateButton.IsEnabled = true;
                 CheckUpdateButton.Content = LanguageManager.Get("Settings.CheckUpdate");
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:249 CheckUpdate_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:249 CheckUpdate_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:249 CheckUpdate_Click");
+        }
+    }
+}
 
         private void SetUpdateStatus(string text, string colorHex)
         {
@@ -301,7 +499,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 UpdateStatusText.Foreground =
                     (Brush)new BrushConverter().ConvertFromString(colorHex);
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:304");
+ }
         }
 
         // ---------- 语言切换 ----------
@@ -336,6 +536,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void LanguageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_suppressEvents) return;
             if (LanguageBox == null) return;
             var item = LanguageBox.SelectedItem as ComboBoxItem;
@@ -344,7 +548,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(code)) return;
             LanguageManager.Switch(code);
             RefreshVersionText();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:341 LanguageBox_SelectionChanged");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:341 LanguageBox_SelectionChanged");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:341 LanguageBox_SelectionChanged");
+        }
+    }
+}
 
         // ---------- 版本列表数据源 ----------
 
@@ -402,6 +626,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void VersionSourceBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_suppressEvents) return;
             if (VersionSourceBox == null) return;
 
@@ -409,7 +637,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (opt == null) return;
 
             SettingsManager.SetVersionListSource(opt.Value);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:407 VersionSourceBox_SelectionChanged");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:407 VersionSourceBox_SelectionChanged");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:407 VersionSourceBox_SelectionChanged");
+        }
+    }
+}
 
         // ============================================================
         //  临时目录清理间隔
@@ -423,12 +671,36 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void TempCleanIntervalBox_KeyDown(object sender, KeyEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (e.Key == Key.Enter)
             {
                 ApplyTempCleanInterval();
                 e.Handled = true;
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:428 TempCleanIntervalBox_KeyDown");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:428 TempCleanIntervalBox_KeyDown");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:428 TempCleanIntervalBox_KeyDown");
+        }
+    }
+}
 
         private void TempCleanIntervalBox_LostFocus(object sender, RoutedEventArgs e)
         {
@@ -505,7 +777,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     snap.DiskFree = di.AvailableFreeSpace;
                     snap.DiskTotal = di.TotalSize;
                 }
-                catch { snap.DiskFree = -1; snap.DiskTotal = -1; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:508");
+ snap.DiskFree = -1; snap.DiskTotal = -1; }
 
                 foreach (var p in paths)
                     snap.Items.Add(new StorageItem { Bytes = GetDirectorySize(p) });
@@ -537,7 +811,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 Brush brush;
                 try { brush = (Brush)new BrushConverter().ConvertFromString(it.ColorHex); }
-                catch { brush = Brushes.Gray; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:540");
+ brush = Brushes.Gray; }
 
                 var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -604,17 +880,23 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 foreach (var file in Directory.GetFiles(dir))
                 {
-                    try { total += new FileInfo(file).Length; } catch { }
+                    try { total += new FileInfo(file).Length; } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:607");
+ }
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:610");
+ }
 
             try
             {
                 foreach (var sub in Directory.GetDirectories(dir))
                     total += GetDirectorySize(sub);
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:617");
+ }
 
             return total;
         }
@@ -653,6 +935,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private async void CompressGameCheck_Changed(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_suppressEvents || _gameCompressBusy) return;
             if (CompressGameCheck == null) return;
 
@@ -676,7 +962,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 SettingsManager.SetCompressGameAssets(false);
                 await RunRestoreGameAsync();
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:668 CompressGameCheck_Changed");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:668 CompressGameCheck_Changed");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:668 CompressGameCheck_Changed");
+        }
+    }
+}
 
         private async Task RunCompressGameAsync()
         {
@@ -701,6 +1007,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/SettingsView.xaml.cs:702");
+
                 await RefreshStorageAsync();
                 EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Dialog.Error"),
                     LanguageManager.Get("Settings.Storage.CompressFailed") + "\n" + ex.Message);
@@ -736,6 +1044,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/SettingsView.xaml.cs:737");
+
                 await RefreshStorageAsync();
                 EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Dialog.Error"),
                     LanguageManager.Get("Settings.Storage.RestoreFailed") + "\n" + ex.Message);
@@ -749,18 +1059,90 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private async void ClearLogs_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             await ClearStorageFolderAsync(App.logPath);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:768 ClearLogs_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:768 ClearLogs_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:768 ClearLogs_Click");
+        }
+    }
+}
 
         private async void ClearCache_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             await ClearStorageFolderAsync(App.cachePath);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:773 ClearCache_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:773 ClearCache_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:773 ClearCache_Click");
+        }
+    }
+}
 
         private async void ClearTemp_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             await ClearStorageFolderAsync(App.tempPath);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:778 ClearTemp_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:778 ClearTemp_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:778 ClearTemp_Click");
+        }
+    }
+}
 
         private async Task ClearStorageFolderAsync(string dir)
         {
@@ -775,6 +1157,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private async void ClearGameFiles_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (!EmbeddedDialogHost.Confirm(
                 LanguageManager.Get("Settings.Storage.ClearGameFilesTitle"),
                 LanguageManager.Get("Settings.Storage.ClearGameConfirm")))
@@ -792,11 +1178,33 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/SettingsView.xaml.cs:793");
+
                 EmbeddedDialogHost.ShowMessage(
                     LanguageManager.Get("Dialog.Error"),
                     LanguageManager.Get("Settings.Storage.ClearGameFailed") + "\n" + ex.Message);
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:794 ClearGameFiles_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:794 ClearGameFiles_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:794 ClearGameFiles_Click");
+        }
+    }
+}
 
         // ============================================================
         //   Java 管理
@@ -942,8 +1350,32 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void DownloadJavaRuntime_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             StartJavaRuntimeTask(sender, verifyMode: false);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:963 DownloadJavaRuntime_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:963 DownloadJavaRuntime_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:963 DownloadJavaRuntime_Click");
+        }
+    }
+}
 
         /// <summary>
         /// 卸载下载到启动器 Java 目录里的运行时。只允许删除 App.javaPath 下的该版本子目录，
@@ -951,6 +1383,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// </summary>
         private async void UninstallJavaRuntime_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var btn = sender as Button;
             var item = btn != null ? btn.Tag as JavaRuntimeItem : null;
             if (item == null || item.IsBusy) return;
@@ -980,7 +1416,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 await Task.Run(() =>
                 {
-                    try { Directory.Delete(target, true); } catch { }
+                    try { Directory.Delete(target, true); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:983");
+ }
                 });
 
                 RefreshJavaRuntimeList();
@@ -992,12 +1430,56 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 item.CanDownload = true;
                 RefreshJavaRuntimeList();
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:972 UninstallJavaRuntime_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:972 UninstallJavaRuntime_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:972 UninstallJavaRuntime_Click");
+        }
+    }
+}
 
         private void VerifyJavaRuntime_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             StartJavaRuntimeTask(sender, verifyMode: true);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:1019 VerifyJavaRuntime_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:1019 VerifyJavaRuntime_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:1019 VerifyJavaRuntime_Click");
+        }
+    }
+}
 
         /// <summary>
         /// 下载 / 校验补全走同一套流程：建任务组、报进度、收尾刷新。
@@ -1005,6 +1487,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// </summary>
         private async void StartJavaRuntimeTask(object sender, bool verifyMode)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var btn = sender as Button;
             var item = btn != null ? btn.Tag as JavaRuntimeItem : null;
             if (item == null || item.IsBusy) return;
@@ -1072,6 +1558,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/SettingsView.xaml.cs:1073");
+
                 result = new JavaInstallResult { Success = false, Error = ex.Message };
             }
 
@@ -1123,7 +1611,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         : "Settings.Java.RuntimeFailed",
                     item.Major, error);
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:1028 StartJavaRuntimeTask");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:1028 StartJavaRuntimeTask");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:1028 StartJavaRuntimeTask");
+        }
+    }
+}
 
         private void RefreshJavaList()
         {
@@ -1143,7 +1651,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             // 2) 扫描的（内置 + 注册表 + 用户目录）
             List<JavaLocator.JavaCandidate> scanned;
             try { scanned = JavaLocator.GetAllCandidates(); }
-            catch { scanned = new List<JavaLocator.JavaCandidate>(); }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:1146");
+ scanned = new List<JavaLocator.JavaCandidate>(); }
 
             foreach (var c in scanned)
             {
@@ -1153,7 +1663,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     root = System.IO.Path.GetDirectoryName(
                         System.IO.Path.GetDirectoryName(c.Path));
                 }
-                catch { continue; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:1156");
+ continue; }
                 if (string.IsNullOrEmpty(root)) continue;
 
                 var item = TryCreateJavaItem(root, false);
@@ -1198,7 +1710,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string currentUse = "auto";
             try { currentUse = SettingsManager.GetJavaUse(); }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:1201");
+ }
 
             _suppressEvents = true;
             try
@@ -1226,6 +1740,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void StartJavaBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_suppressEvents) return;
             if (StartJavaBox == null) return;
 
@@ -1241,9 +1759,31 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/SettingsView.xaml.cs:1242");
+
                 LanguageManager.ShowError("Settings.Java.SaveUseFailed", ex.Message);
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:1257 StartJavaBox_SelectionChanged");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:1257 StartJavaBox_SelectionChanged");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:1257 StartJavaBox_SelectionChanged");
+        }
+    }
+}
 
         private JavaItem TryCreateJavaItem(string root, bool isImported)
         {
@@ -1296,7 +1836,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         return line.Substring("JAVA_VERSION=".Length).Trim('"', ' ');
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:1299");
+ }
             return null;
         }
 
@@ -1323,7 +1865,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         }
                     }
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:1326");
+ }
             }
             return Environment.Is64BitOperatingSystem;
         }
@@ -1348,7 +1892,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static List<string> LoadImportedJavaPaths()
         {
             try { return SettingsManager.GetJavaPaths(); }
-            catch { return new List<string>(); }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:1351");
+ return new List<string>(); }
         }
 
         private static void SaveImportedJavaPaths(List<string> paths)
@@ -1362,6 +1908,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void ImportJava_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             string root;
             using (var dlg = new System.Windows.Forms.FolderBrowserDialog())
             {
@@ -1393,10 +1943,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             SaveImportedJavaPaths(paths);
 
             RefreshJavaList();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:1401 ImportJava_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:1401 ImportJava_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:1401 ImportJava_Click");
+        }
+    }
+}
 
         private void RemoveJava_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var btn = sender as Button;
             var item = btn != null ? btn.Tag as JavaItem : null;
             if (item == null || item.IsAuto) return;
@@ -1414,7 +1988,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 StringComparison.OrdinalIgnoreCase));
             SaveImportedJavaPaths(paths);
             RefreshJavaList();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:1436 RemoveJava_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:1436 RemoveJava_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:1436 RemoveJava_Click");
+        }
+    }
+}
 
         // ============================================================
         //   写入注册表（三按钮决策 + 提权副本）
@@ -1422,6 +2016,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private async void RegisterJava_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var btn = sender as Button;
             var item = btn != null ? btn.Tag as JavaItem : null;
             if (item == null || item.IsAuto) return;
@@ -1456,7 +2054,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 default:
                     return;
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:1461 RegisterJava_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:1461 RegisterJava_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:1461 RegisterJava_Click");
+        }
+    }
+}
 
         private async System.Threading.Tasks.Task WriteRegistryAsync(
             string javaHome, bool forCurrentUser, Button btn)
@@ -1476,7 +2094,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         regPath = Java.Install_Java.JavaRegistryRegistrar.Register(
                             javaHome, forCurrentUser);
                     }
-                    catch (Exception ex) { error = ex; }
+                    catch (Exception ex) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/SettingsView.xaml.cs:1479");
+ error = ex; }
                 });
 
                 if (error is UnauthorizedAccessException)
@@ -1516,7 +2136,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         System.Security.Principal.WindowsBuiltInRole.Administrator);
                 }
             }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:1519");
+ return false; }
         }
 
         private static void TryLaunchElevatedRegistration(string javaHome)
@@ -1536,12 +2158,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 System.Diagnostics.Process.Start(psi);
             }
-            catch (System.ComponentModel.Win32Exception)
-            {
+            catch (System.ComponentModel.Win32Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/SettingsView.xaml.cs:1539");
+
                 // 玩家在 UAC 对话框点了"否"——等同于取消
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/SettingsView.xaml.cs:1543");
+
                 EmbeddedDialogHost.ShowMessage(
                     LanguageManager.Get("Settings.Java.RegisterTitle"),
                     string.Format(

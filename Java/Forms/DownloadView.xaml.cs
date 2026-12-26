@@ -23,12 +23,40 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private async void DownloadView_Loaded(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_allVersions.Count == 0)
                 await RefreshManifestAsync();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/DownloadView.xaml.cs:24 DownloadView_Loaded");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/DownloadView.xaml.cs:24 DownloadView_Loaded");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/DownloadView.xaml.cs:24 DownloadView_Loaded");
+        }
+    }
+}
 
         private void SubNav_Checked(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var rb = sender as RadioButton;
             if (rb == null) return;
             if (MinecraftPanel == null || PlaceholderPanel == null) return;
@@ -61,12 +89,56 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 UiTransition.Play(ModPanel);
             else if (PlaceholderPanel.Visibility == Visibility.Visible)
                 UiTransition.Play(PlaceholderPanel);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/DownloadView.xaml.cs:30 SubNav_Checked");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/DownloadView.xaml.cs:30 SubNav_Checked");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/DownloadView.xaml.cs:30 SubNav_Checked");
+        }
+    }
+}
 
         private async void RefreshManifest_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             await RefreshManifestAsync();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/DownloadView.xaml.cs:66 RefreshManifest_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/DownloadView.xaml.cs:66 RefreshManifest_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/DownloadView.xaml.cs:66 RefreshManifest_Click");
+        }
+    }
+}
 
         /// <summary>
         /// 获取版本清单放到后台线程，避免请求/解析时卡住 UI。
@@ -94,6 +166,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/DownloadView.xaml.cs:95");
+
                 LoadingText.Text = LanguageManager.Get("Download.Failure");
                 LanguageManager.ShowError("Download.FetchFailed", ex.Message);
             }
@@ -105,6 +179,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void Category_Checked(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var rb = sender as RadioButton;
             if (rb == null) return;
 
@@ -127,7 +205,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             if (ManifestVersionList != null)
                 ApplyCategoryFilter();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/DownloadView.xaml.cs:108 Category_Checked");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/DownloadView.xaml.cs:108 Category_Checked");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/DownloadView.xaml.cs:108 Category_Checked");
+        }
+    }
+}
 
         private void ApplyCategoryFilter()
         {
@@ -173,19 +271,45 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static DateTime ParseTime(string s)
         {
             try { return DateTime.Parse(s); }
-            catch { return DateTime.MinValue; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/DownloadView.xaml.cs:176");
+ return DateTime.MinValue; }
         }
 
         // ★ 点击版本条目 -> 显示安装页
         private void ManifestVersionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var item = ManifestVersionList.SelectedItem as ManifestVersion;
             if (item == null) return;
 
             ManifestVersionList.SelectedItem = null;
 
             ShowInstallView(item.Id);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/DownloadView.xaml.cs:184 ManifestVersionList_SelectionChanged");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/DownloadView.xaml.cs:184 ManifestVersionList_SelectionChanged");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/DownloadView.xaml.cs:184 ManifestVersionList_SelectionChanged");
+        }
+    }
+}
 
         private void ShowInstallView(string gameVersion)
         {

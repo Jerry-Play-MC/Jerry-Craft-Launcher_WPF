@@ -23,6 +23,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void MicrosoftLoginWindow_Loaded(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             string cacheFile = GetCacheFilePath();
             if (File.Exists(cacheFile))
             {
@@ -31,7 +35,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     LanguageManager.Get("MSLogin.CacheSkipButton")))
                     TryCacheLogin(cacheFile);
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Roles/MicrosoftLoginWindow.xaml.cs:24 MicrosoftLoginWindow_Loaded");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Roles/MicrosoftLoginWindow.xaml.cs:24 MicrosoftLoginWindow_Loaded");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Roles/MicrosoftLoginWindow.xaml.cs:24 MicrosoftLoginWindow_Loaded");
+        }
+    }
+}
 
         private static string GetCacheFilePath()
         {
@@ -43,9 +67,33 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_worker == null || !_worker.IsBusy)
                 DragMove();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Roles/MicrosoftLoginWindow.xaml.cs:44 TitleBar_MouseLeftButtonDown");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Roles/MicrosoftLoginWindow.xaml.cs:44 TitleBar_MouseLeftButtonDown");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Roles/MicrosoftLoginWindow.xaml.cs:44 TitleBar_MouseLeftButtonDown");
+        }
+    }
+}
 
         private void OnUserCodeReceived(string userCode, string verificationUri)
         {
@@ -54,12 +102,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 StatusText.Text = LanguageManager.Get("MSLogin.CodeHint");
                 UserCodeText.Text = userCode;
                 UserCodePanel.Visibility = Visibility.Visible;
-                try { Clipboard.SetText(userCode); } catch { }
+                try { Clipboard.SetText(userCode); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Roles/MicrosoftLoginWindow.xaml.cs:57");
+ }
             }));
         }
 
         private void Login_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_worker != null && _worker.IsBusy) return;
 
             SetBusy(true, LanguageManager.Get("MSLogin.Preparing"));
@@ -69,11 +123,33 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             _worker.DoWork += (s, args) =>
             {
                 try { args.Result = _auth.AuthenticateAndSave(); }
-                catch (Exception ex) { args.Result = ex; }
+                catch (Exception ex) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Roles/MicrosoftLoginWindow.xaml.cs:72");
+ args.Result = ex; }
             };
             _worker.RunWorkerCompleted += LoginCompleted;
             _worker.RunWorkerAsync();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Roles/MicrosoftLoginWindow.xaml.cs:63 Login_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Roles/MicrosoftLoginWindow.xaml.cs:63 Login_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Roles/MicrosoftLoginWindow.xaml.cs:63 Login_Click");
+        }
+    }
+}
 
         private void TryCacheLogin(string cacheFile)
         {
@@ -83,7 +159,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             _worker.DoWork += (s, args) =>
             {
                 try { args.Result = _auth.CompleteLoginFromCache(cacheFile); }
-                catch (Exception ex) { args.Result = ex; }
+                catch (Exception ex) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Roles/MicrosoftLoginWindow.xaml.cs:86");
+ args.Result = ex; }
             };
             _worker.RunWorkerCompleted += LoginCompleted;
             _worker.RunWorkerAsync();
@@ -142,6 +220,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void Close_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_worker != null && _worker.IsBusy)
             {
                 if (!LanguageManager.Confirm("MSLogin.CancelConfirm")) return;
@@ -149,6 +231,26 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             DialogResult = _loggedIn;
             Close();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Roles/MicrosoftLoginWindow.xaml.cs:149 Close_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Roles/MicrosoftLoginWindow.xaml.cs:149 Close_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Roles/MicrosoftLoginWindow.xaml.cs:149 Close_Click");
+        }
+    }
+}
     }
 }

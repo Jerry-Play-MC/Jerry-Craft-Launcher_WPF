@@ -103,7 +103,7 @@
                 <Border Height="1" Background="#E8E8E8" Margin="16,4"/>
 
                 <!-- 子项 -->
-                <RadioButton GroupName="LaunchSubNav"
+                <RadioButton x:Name="HomeNavRadio" GroupName="LaunchSubNav"
                              Content="{DynamicResource Launch.Home}"
                              Style="{StaticResource SubNavButtonStyle}"
                              IsChecked="True" Tag="Home"
@@ -262,6 +262,7 @@
                         </Border.Effect>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <ListBox x:Name="VersionList"
+                                     local:SmoothScroll.IsEnabled="True"
                                      BorderThickness="0"
                                      Background="Transparent"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -628,6 +629,11 @@
                            Foreground="#999999"
                            Margin="24,12,24,24"
                            TextTrimming="CharacterEllipsis"/>
+
+                <!-- 新版版本中心：卡片列表 + 搜索筛选排序 + 实例详情/操作 -->
+                <local:VersionManagerView x:Name="VersionManager"
+                                          Grid.RowSpan="3"
+                                          Visibility="Visible"/>
 
                 <!-- 版本设置内嵌页：点「设置」后覆盖在版本管理之上 -->
                 <local:VersionSettingsView x:Name="VersionSettingsPanel"

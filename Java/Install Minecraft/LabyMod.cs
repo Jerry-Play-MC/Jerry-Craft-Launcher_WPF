@@ -255,9 +255,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var assetTasks = allTasks.Where(t => t.Type != "labymod-core" && t.Type != "libraries").ToList();
 
             Exception ex1 = null, ex2 = null, ex3 = null;
-            var t1 = new Thread(() => { try { ParallelDownload(coreTasks, MAX_CONCURRENCY, group, stages?.LabyCore, ct); } catch (Exception ex) { ex1 = ex; } });
-            var t2 = new Thread(() => { try { ParallelDownload(libTasks, MAX_CONCURRENCY, group, stages?.LabyLibraries, ct); } catch (Exception ex) { ex2 = ex; } });
-            var t3 = new Thread(() => { try { ParallelDownload(assetTasks, MAX_CONCURRENCY, group, stages?.LabyAssets, ct); } catch (Exception ex) { ex3 = ex; } });
+            var t1 = new Thread(() => { try { ParallelDownload(coreTasks, MAX_CONCURRENCY, group, stages?.LabyCore, ct); } catch (Exception ex) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/LabyMod.cs:258");
+ ex1 = ex; } });
+            var t2 = new Thread(() => { try { ParallelDownload(libTasks, MAX_CONCURRENCY, group, stages?.LabyLibraries, ct); } catch (Exception ex) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/LabyMod.cs:259");
+ ex2 = ex; } });
+            var t3 = new Thread(() => { try { ParallelDownload(assetTasks, MAX_CONCURRENCY, group, stages?.LabyAssets, ct); } catch (Exception ex) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/LabyMod.cs:260");
+ ex3 = ex; } });
 
             t1.IsBackground = true; t2.IsBackground = true; t3.IsBackground = true;
             t1.Start(); t2.Start(); t3.Start();
@@ -417,7 +423,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     return DownloadStringMultiOnce(urls, logTag, ct);
                 }
                 catch (OperationCanceledException) { throw; }
-                catch (Exception ex) { lastEx = ex; }
+                catch (Exception ex) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/LabyMod.cs:420");
+ lastEx = ex; }
             }
             throw new Exception($"[LabyMod] {logTag} 最终失败: {lastEx?.Message}", lastEx);
         }
@@ -430,7 +438,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             object remainingLock = new object();
 
             // 将外部的取消信号与内部的 cts 关联
-            var reg = ct.Register(() => { try { cts.Cancel(); } catch { } tcs.TrySetCanceled(); });
+            var reg = ct.Register(() => { try { cts.Cancel(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:433");
+ } tcs.TrySetCanceled(); });
 
             foreach (var url in urls)
             {
@@ -439,12 +449,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     string content = null;
                     try { content = DownloadStringSingle(u, cts.Token); }
-                    catch (OperationCanceledException) { }
-                    catch { }
+                    catch (OperationCanceledException __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:442");
+ }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:443");
+ }
 
                     if (content != null)
                     {
-                        if (tcs.TrySetResult(content)) { try { cts.Cancel(); } catch { } }
+                        if (tcs.TrySetResult(content)) { try { cts.Cancel(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:447");
+ } }
                     }
                     else
                     {
@@ -467,7 +483,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 ct.ThrowIfCancellationRequested();
                 try { return DownloadStringSingle(url, ct); }
                 catch (OperationCanceledException) { throw; }
-                catch (Exception ex) { lastEx = ex; }
+                catch (Exception ex) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/LabyMod.cs:470");
+ lastEx = ex; }
                 if (i < RETRY_COUNT - 1) { if (ct.WaitHandle.WaitOne(1000 * (i + 1))) ct.ThrowIfCancellationRequested(); }
             }
             throw new Exception($"失败: {url}: {lastEx?.Message}", lastEx);
@@ -493,7 +511,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         content = DownloadStringSingle(u, cts.Token);
                     }
-                    catch (OperationCanceledException) { /* 被其它源抢先，正常 */ }
+                    catch (OperationCanceledException __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:496");
+ /* 被其它源抢先，正常 */ }
                     catch (Exception ex)
                     {
                         LogEx($"[LabyMod] 源失败: {GetHostSafe(u)}", ex, LogLevel.Info);
@@ -558,7 +578,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             req.KeepAlive = false;
 
             // 注册 abort，让其它源抢先时本请求立刻停止
-            token.Register(() => { try { req.Abort(); } catch { } });
+            token.Register(() => { try { req.Abort(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:561");
+ } });
 
             try
             {
@@ -1017,7 +1039,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             if (stage != null)
                                 group?.UpdateStage(stage, (double)n / total, $"{n}/{total}");
                         }
-                        catch (OperationCanceledException) { return; }
+                        catch (OperationCanceledException __jclEx) {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:1020");
+ return; }
                         catch (Exception ex)
                         {
                             lock (statLock)
@@ -1068,7 +1092,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         if (existingSha1.Equals(task.Sha1, StringComparison.OrdinalIgnoreCase))
                             return true;
                     }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:1071");
+ }
                 }
                 else return true;
             }
@@ -1077,7 +1103,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
 
-            string tmpPath = task.Dest + ".tmp";
+            string tmpPath = task.Dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
             Exception lastEx = null;
 
             for (int retry = 0; retry < RETRY_COUNT; retry++)
@@ -1097,7 +1123,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             string actual = ComputeSha1(tmpPath);
                             if (!actual.Equals(task.Sha1, StringComparison.OrdinalIgnoreCase))
                             {
-                                try { File.Delete(tmpPath); } catch { }
+                                try { File.Delete(tmpPath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:1100");
+ }
                                 throw new Exception($"SHA1 校验失败: 期望 {task.Sha1}, 实际 {actual}");
                             }
                         }
@@ -1146,7 +1174,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 long existingLength = 0;
                 if (File.Exists(tmpPath))
                 {
-                    try { existingLength = new FileInfo(tmpPath).Length; } catch { }
+                    try { existingLength = new FileInfo(tmpPath).Length; } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:1149");
+ }
                 }
 
                 HttpWebResponse resp = null;
@@ -1159,10 +1189,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch (WebException wex) when (IsRangeNotSatisfiable(wex))
                 {
-                    if (wex.Response != null) { try { wex.Response.Close(); } catch { } }
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(wex, "Java/Install Minecraft/LabyMod.cs:1160");
+
+                    if (wex.Response != null) { try { wex.Response.Close(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:1162");
+ } }
                     if (existingLength > 0)
                     {
-                        try { File.Delete(tmpPath); } catch { }
+                        try { File.Delete(tmpPath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:1165");
+ }
                         existingLength = 0;
                     }
                     resp = SendDownloadRequest(url, 0);
@@ -1353,7 +1389,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static string GetHostSafe(string url)
         {
             try { return new Uri(url).Host; }
-            catch { return url; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/LabyMod.cs:1356");
+ return url; }
         }
 
         // ===================== 工具 =====================

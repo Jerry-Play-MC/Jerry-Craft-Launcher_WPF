@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -84,7 +84,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (needSchedule)
             {
                 try { _flushTimer.Change(FlushIntervalMs, Timeout.Infinite); }
-                catch (ObjectDisposedException) { }
+                catch (ObjectDisposedException ex)
+                {
+                    System.Diagnostics.Trace.WriteLine("[LogWriter] 刷新定时器已释放: " + ex);
+                }
             }
         }
 
@@ -146,7 +149,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (disposing)
             {
                 _disposed = true;
-                try { _flushTimer.Dispose(); } catch { }
+                try { _flushTimer.Dispose(); }
+                catch (Exception ex) { System.Diagnostics.Trace.WriteLine("[LogWriter] 释放定时器失败: " + ex); }
                 FlushBatch();
             }
             base.Dispose(disposing);

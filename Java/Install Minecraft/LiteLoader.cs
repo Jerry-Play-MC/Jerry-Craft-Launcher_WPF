@@ -66,9 +66,19 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         /// <summary>独立安装 LiteLoader（不与 Forge 组合）。</summary>
         public static void InstallClient(string version, string minecraftDir, string loaderParam,
-            TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null)
+            TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null,
+            ManualResetEventSlim vanillaClientJarReady = null, string vanillaVersionDir = null)
         {
-            InstallClientInternal(version, minecraftDir, loaderParam, null);
+            InstallClientInternal(version, minecraftDir, loaderParam, null, ct, vanillaClientJarReady, vanillaVersionDir);
+        }
+
+        /// <summary>提前解析独立 LiteLoader 的最终版本 ID，供原版 JSON / 主 jar 直接写入加载器目录。</summary>
+        public static string ResolveInstallVersionId(string mcVersion, string loaderParam)
+        {
+            var info = GetLiteLoaderInfo(mcVersion, loaderParam);
+            if (info == null || string.IsNullOrEmpty(info.Version))
+                throw new Exception("未找到适用于 Minecraft " + mcVersion + " 的 LiteLoader");
+            return mcVersion + "-LiteLoader" + info.Version;
         }
 
         /// <summary>
@@ -95,7 +105,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         // ===================== 核心安装逻辑 =====================
         private static string InstallClientInternal(
-            string version, string minecraftDir, string loaderParam, string forgeVersionId)
+            string version, string minecraftDir, string loaderParam, string forgeVersionId,
+            CancellationToken ct = default(CancellationToken),
+            ManualResetEventSlim vanillaClientJarReady = null,
+            string vanillaVersionDir = null)
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
@@ -133,14 +146,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Directory.CreateDirectory(versionDir);
             Directory.CreateDirectory(librariesDir);
 
+            if (vanillaClientJarReady != null) vanillaClientJarReady.Wait(ct);
             // ★ 复制父版本核心 jar（Forge 版本目录或原版目录），失败必 throw
-            CopyParentJar(versionsDir, parentId, versionDir, versionId);
+            if (!withForge && !string.IsNullOrEmpty(vanillaVersionDir))
+            {
+                string parentJarPath = Path.Combine(vanillaVersionDir, version + ".jar");
+                if (!File.Exists(parentJarPath) || new FileInfo(parentJarPath).Length == 0)
+                    throw new Exception("[LiteLoader] 原版 client.jar 缺失: " + parentJarPath);
+                File.Copy(parentJarPath, Path.Combine(versionDir, versionId + ".jar"), true);
+            }
+            else
+            {
+                CopyParentJar(versionsDir, parentId, versionDir, versionId);
+            }
 
             // 构造版本 JSON
             var versionJson = BuildVersionJson(parentId, versionId, info, withForge);
 
             // 合并父版本（父 JSON 缺失必 throw）
-            string parentJsonPath = Path.Combine(versionsDir, parentId, parentId + ".json");
+            string parentJsonPath = (!withForge && !string.IsNullOrEmpty(vanillaVersionDir))
+                ? Path.Combine(vanillaVersionDir, version + ".json")
+                : Path.Combine(versionsDir, parentId, parentId + ".json");
             if (!File.Exists(parentJsonPath))
             {
                 throw new Exception(
@@ -566,6 +592,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     try { Console.Out.Flush(); }
                     catch (Exception ex)
                     {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/LiteLoader.cs:567");
+
                         System.Diagnostics.Debug.WriteLine("[LiteLoader] Console.Flush 失败: " + ex.Message);
                     }
                 }
@@ -591,6 +619,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 try { Console.Out.Flush(); }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/LiteLoader.cs:592");
+
                     System.Diagnostics.Debug.WriteLine("[LiteLoader] Console.Flush 失败: " + ex.Message);
                 }
             }
@@ -683,7 +713,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 catch (Exception ex) { throw new Exception($"[LiteLoader] 创建目录失败: {dir}", ex); }
             }
 
-            string tmpPath = task.Dest + ".tmp";
+            string tmpPath = task.Dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
             Exception lastEx = null;
             var permanentFailures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             bool isJarFile = task.Dest.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||

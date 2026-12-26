@@ -52,12 +52,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         if (new FileInfo(path).Length == 0) continue;
                     }
-                    catch { continue; }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/VersionIconResolver.cs:55");
+ continue; }
 
                     return path;
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/VersionIconResolver.cs:60");
+ }
 
             return null;
         }
@@ -72,7 +76,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             // 2) 启动器侧图标库（整合包安装时保存的封面）
             string name = "";
             try { name = Path.GetFileName((versionFolder ?? "").TrimEnd('\\', '/')); }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/VersionIconResolver.cs:75");
+ }
 
             if (string.IsNullOrEmpty(name)) return null;
             return LoadFromFile(VersionIconStore.FindIconPath(name));
@@ -102,8 +108,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 bmp.Freeze();                                           // 冻结后可被多处绑定
                 return bmp;
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/VersionIconResolver.cs:105");
+
                 return null;
             }
         }
@@ -123,7 +130,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                            head[8] == 0x57 && head[9] == 0x45 && head[10] == 0x42 && head[11] == 0x50;
                 }
             }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/VersionIconResolver.cs:126");
+ return false; }
         }
     }
 
@@ -156,7 +165,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     if (File.Exists(path) && new FileInfo(path).Length > 0) return path;
                 }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/VersionIconResolver.cs:159");
+ }
             }
 
             return null;
@@ -185,15 +196,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     if (!string.Equals(old, path, StringComparison.OrdinalIgnoreCase))
                     {
-                        try { File.Delete(old); } catch { }
+                        try { File.Delete(old); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/VersionIconResolver.cs:188");
+ }
                     }
                 }
 
                 File.WriteAllBytes(path, data);
                 return path;
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/VersionIconResolver.cs:195");
+
                 return null;
             }
         }

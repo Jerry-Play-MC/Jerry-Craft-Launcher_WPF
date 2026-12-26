@@ -226,6 +226,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     try { Console.Out.Flush(); }
                     catch (Exception ex)
                     {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/NeoForge.cs:227");
+
                         // Console 本身出问题时，只写 Debug 不写日志，避免循环
                         System.Diagnostics.Debug.WriteLine("[NeoForge] Console.Flush 失败: " + ex.Message);
                     }
@@ -256,6 +258,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     try { Console.Out.Flush(); }
                     catch (Exception ex)
                     {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/NeoForge.cs:257");
+
                         System.Diagnostics.Debug.WriteLine("[NeoForge] Console.Flush 失败: " + ex.Message);
                     }
                 }
@@ -263,8 +267,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 客户端 =====================
+        /// <summary>提前解析最终加载器版本 ID，供原版版本 JSON / 主 jar 直接写入加载器目录使用。</summary>
+        public static string ResolveInstallVersionId(string mcVersion, string loaderParam)
+        {
+            return ResolveNeoForgeVersion(mcVersion, loaderParam);
+        }
+
         public static void InstallClient(string version, string minecraftDir, string loaderParam,
-    TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null)
+    TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null,
+    ManualResetEventSlim vanillaClientJarReady = null, string vanillaVersionDir = null)
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
@@ -358,7 +369,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (versionJson.ContainsKey("inheritsFrom"))
                 {
                     string parentId = versionJson["inheritsFrom"].ToString();
-                    string parentJsonPath = Path.Combine(versionsDir, parentId, parentId + ".json");
+                    string parentJsonPath = !string.IsNullOrEmpty(vanillaVersionDir)
+                        ? Path.Combine(vanillaVersionDir, parentId + ".json")
+                        : Path.Combine(versionsDir, parentId, parentId + ".json");
 
                     if (!File.Exists(parentJsonPath))
                         throw new Exception(
@@ -401,8 +414,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     if (stages?.ForgeProcessors != null)
                         group?.UpdateStage(stages.ForgeProcessors, 0, "Running processors");
 
+                    // 处理器需要 {MINECRAFT_JAR} 作为输入：只等主 jar 下载完成，不等原版 libraries/assets 全部结束。
+                    if (vanillaClientJarReady != null)
+                    {
+                        try { vanillaClientJarReady.Wait(ct); }
+                        catch (OperationCanceledException) { throw; }
+                    }
+
                     RunProcessors(profile, minecraftDir, tempDir, "client", installerPath,
-                                  group, stages?.ForgeProcessors, ct);
+                                  group, stages?.ForgeProcessors, ct, GetProcessorJavaMajor(versionJson),
+                                  !string.IsNullOrEmpty(vanillaVersionDir)
+                                      ? Path.Combine(vanillaVersionDir, version + ".jar") : null);
 
                     group?.CompleteStage(stages?.ForgeProcessors);
                 }
@@ -411,7 +433,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     group?.CompleteStage(stages?.ForgeProcessors);
                 }
 
-                CopyOriginalJarOrThrow(versionsDir, version, versionDir, versionId);
+                CopyOriginalJarOrThrow(versionsDir, version, versionDir, versionId,
+                    !string.IsNullOrEmpty(vanillaVersionDir)
+                        ? Path.Combine(vanillaVersionDir, version + ".jar") : null);
                 recordLog(LogLevel.Info, $"[NeoForge] 客户端 NeoForge {version} 安装完成");
             }
             finally
@@ -428,6 +452,20 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 服务端 =====================
+        /// <summary>
+        /// 只解析 NeoForge 版本并下载安装器到缓存（用于安装流程中与原版主 jar/libraries/assets 并行）。
+        /// 安装器通过缓存路径复用，Installer 安装时不会重复下载。
+        /// </summary>
+        public static string PreDownloadInstaller(string mcVersion, string loaderParam,
+            TaskGroup group = null, SubTaskItem stage = null, CancellationToken ct = default(CancellationToken))
+        {
+            ct.ThrowIfCancellationRequested();
+            string neoVersion = ResolveNeoForgeVersion(mcVersion, loaderParam);
+            if (string.IsNullOrEmpty(neoVersion))
+                throw new Exception("无法找到 NeoForge " + mcVersion + " 的版本");
+            return DownloadInstaller(neoVersion, group, stage, ct);
+        }
+
         public static void InstallServer(string version, string serverDir, string loaderParam,
     CancellationToken ct = default(CancellationToken))
         {
@@ -496,7 +534,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (profile.ContainsKey("processors"))
                 {
                     recordLog(LogLevel.Info, $"[NeoForge] 执行 processor（打补丁）...");
-                    RunProcessors(profile, serverDir, tempDir, "server", installerPath, null, null, ct);
+                    RunProcessors(profile, serverDir, tempDir, "server", installerPath, null, null, ct,
+                                  GetProcessorJavaMajor(versionJson));
                 }
 
                 string starterJar = Path.Combine(serverDir, "server.jar");
@@ -676,7 +715,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static int CompareVersions(string a, string b)
         {
             try { return new Version(a).CompareTo(new Version(b)); }
-            catch { return string.Compare(a, b, StringComparison.Ordinal); }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:679");
+ return string.Compare(a, b, StringComparison.Ordinal); }
         }
 
         // ===================== 下载安装器（多轮重试） =====================
@@ -738,7 +779,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     ct.ThrowIfCancellationRequested();
                     try
                     {
-                        try { if (File.Exists(installerPath)) File.Delete(installerPath); } catch { }
+                        try { if (File.Exists(installerPath)) File.Delete(installerPath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:741");
+ }
 
                         // 在任务栏里显示当前尝试的源，避免"没文字"
                         string source = url.IndexOf("bmclapi", StringComparison.OrdinalIgnoreCase) >= 0
@@ -755,7 +798,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         lastError = ex.Message;
                         LogEx($"[NeoForge] 第 {round} 轮源失败({url})", ex);
-                        try { if (File.Exists(installerPath)) File.Delete(installerPath); } catch { }
+                        try { if (File.Exists(installerPath)) File.Delete(installerPath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:758");
+ }
                     }
                 }
             }
@@ -782,10 +827,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     return;
                 }
 
-                try { if (File.Exists(dest)) File.Delete(dest); } catch { }
+                try { if (File.Exists(dest)) File.Delete(dest); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:785");
+ }
             }
             catch (OperationCanceledException) { throw; }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:788");
+ }
 
             long totalSize = GetContentLength(url);
 
@@ -804,7 +853,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
-                try { if (File.Exists(dest)) File.Delete(dest); } catch { }
+                try { if (File.Exists(dest)) File.Delete(dest); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:807");
+ }
                 throw new Exception($"[NeoForge] 预分配安装器文件失败（可能磁盘空间不足）: {dest}", ex);
             }
 
@@ -851,7 +902,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                       $"({FormatSize(snapshot)}/{FormatSize(totalSize)}, " +
                                       $"{FormatSize((long)speed)}/s)   ");
                         try { Console.Out.Flush(); }
-                        catch { }
+                        catch (Exception __jclEx) {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:854");
+ }
                     }
                 }
             });
@@ -876,9 +929,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 progress, progressLock, ref totalReceived, ref displayedReceived, ct);
                             return;
                         }
-                        catch (OperationCanceledException) { return; }
+                        catch (OperationCanceledException __jclEx) {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:879");
+ return; }
                         catch (Exception ex)
                         {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/NeoForge.cs:880");
+
                             lastEx = ex;
                             lock (progressLock)
                             {
@@ -908,7 +965,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             if (errors.Count > 0)
             {
-                try { if (File.Exists(dest)) File.Delete(dest); } catch { }
+                try { if (File.Exists(dest)) File.Delete(dest); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:911");
+ }
                 SingleDownloadWithProgress(url, dest, true, GetTimeoutForUrl(url), ct);
                 return;
             }
@@ -919,7 +978,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
-                try { if (File.Exists(dest)) File.Delete(dest); } catch { }
+                try { if (File.Exists(dest)) File.Delete(dest); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:922");
+ }
                 throw new Exception($"安装器文件校验失败: {dest}", ex);
             }
         }
@@ -1096,7 +1157,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     return @"\\?\UNC\" + full.Substring(2);
                 return @"\\?\" + full;
             }
-            catch { return path; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:1099");
+ return path; }
         }
 
         private static void CopyDirectory(string src, string dest, bool skipExisting)
@@ -1136,10 +1199,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         // ===================== ★ 复制原版核心 jar（失败必 throw） =====================
         private static void CopyOriginalJarOrThrow(string versionsDir, string originalVersion,
-                                                     string versionDir, string versionId)
+                                                     string versionDir, string versionId,
+                                                     string originalClientJarOverride = null)
         {
-            string originalClientJar = Path.Combine(versionsDir, originalVersion,
-                                                     originalVersion + ".jar");
+            string originalClientJar = !string.IsNullOrEmpty(originalClientJarOverride)
+                ? originalClientJarOverride
+                : Path.Combine(versionsDir, originalVersion, originalVersion + ".jar");
             string neoVersionJar = Path.Combine(versionDir, versionId + ".jar");
 
             if (!File.Exists(originalClientJar) || new FileInfo(originalClientJar).Length == 0)
@@ -1432,7 +1497,24 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Dictionary<string, object> parentRoot)
         {
             var result = new List<object>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var indexByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            Action<Dictionary<string, object>> addLibrary = d =>
+            {
+                if (!d.ContainsKey("name")) return;
+                string name = d["name"].ToString();
+                int index;
+                if (!indexByName.TryGetValue(name, out index))
+                {
+                    indexByName[name] = result.Count;
+                    result.Add(d);
+                    return;
+                }
+                // 同一个 LWJGL 坐标有普通 artifact 与带 natives classifiers 两条时，
+                // 必须保留带 classifiers 的条目，否则启动时无法解压 natives。
+                var existing = result[index] as Dictionary<string, object>;
+                if (existing != null && HasNativeClassifiers(d) && !HasNativeClassifiers(existing))
+                    result[index] = d;
+            };
 
             if (childRoot.ContainsKey("libraries"))
             {
@@ -1442,9 +1524,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     foreach (var lib in libs)
                     {
                         var d = lib as Dictionary<string, object>;
-                        if (d == null || !d.ContainsKey("name")) continue;
-                        string name = d["name"].ToString();
-                        if (seen.Add(name)) result.Add(lib);
+                        if (d != null) addLibrary(d);
                     }
                 }
             }
@@ -1457,14 +1537,19 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     foreach (var lib in libs)
                     {
                         var d = lib as Dictionary<string, object>;
-                        if (d == null || !d.ContainsKey("name")) continue;
-                        string name = d["name"].ToString();
-                        if (seen.Add(name)) result.Add(lib);
+                        if (d != null) addLibrary(d);
                     }
                 }
             }
 
             return result;
+        }
+
+        private static bool HasNativeClassifiers(Dictionary<string, object> lib)
+        {
+            if (lib == null || !lib.ContainsKey("downloads")) return false;
+            var downloads = lib["downloads"] as Dictionary<string, object>;
+            return downloads != null && downloads.ContainsKey("classifiers");
         }
 
         private static Dictionary<string, object> MergeArgumentsForge(
@@ -1554,7 +1639,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 if (string.IsNullOrEmpty(url))
                 {
-                    recordLog(LogLevel.Warn, $"[NeoForge] 库无 url 字段，无法下载: {name}（side={side}）");
+                    string existingPath = Path.Combine(librariesDir, relPath);
+                    if (File.Exists(existingPath) && new FileInfo(existingPath).Length > 0)
+                        recordLog(LogLevel.Info, $"[NeoForge] 库已由安装器自带 maven 目录提供，无需下载: {name}");
+                    else
+                        recordLog(LogLevel.Warn, $"[NeoForge] 库无 url 字段且本地不存在: {name}（side={side}）");
                     continue;
                 }
 
@@ -1643,7 +1732,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (string.IsNullOrEmpty(t.Dest)) continue;
                 string key;
                 try { key = Path.GetFullPath(t.Dest); }
-                catch { key = t.Dest; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:1646");
+ key = t.Dest; }
                 if (seen.Add(key)) result.Add(t);
                 else recordLog(LogLevel.Info, $"[NeoForge] 去重丢弃重复目标: {t.Dest} (URL: {t.Url})");
             }
@@ -1657,7 +1748,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     Dictionary<string, object> profile, string rootDir,
     string installerDir, string side, string installerPathArg,
     TaskGroup group = null, SubTaskItem stage = null,
-    CancellationToken ct = default(CancellationToken))
+    CancellationToken ct = default(CancellationToken), int preferredJavaMajor = 0,
+    string vanillaClientJarPathOverride = null)
         {
             string binPatchFile = Path.Combine(installerDir, "data",
                 side == "client" ? "client.lzma" : "server.lzma");
@@ -1681,7 +1773,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string mcVersion = GetMinecraftVersion(profile);
             string mcJar = side == "client"
-                ? Path.Combine(rootDir, "versions", mcVersion, mcVersion + ".jar")
+                ? (!string.IsNullOrEmpty(vanillaClientJarPathOverride)
+                    ? vanillaClientJarPathOverride
+                    : Path.Combine(rootDir, "versions", mcVersion, mcVersion + ".jar"))
                 : Path.Combine(rootDir, "server.jar");
 
             int total = processors.Count;
@@ -1800,7 +1894,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (stage != null)
                     group?.UpdateStage(stage, (double)(idx - 1) / total, $"processor {idx}/{total}");
 
-                RunJavaProcess(cpList, mainClass, argList, rootDir);
+                RunJavaProcess(cpList, mainClass, argList, rootDir, preferredJavaMajor);
             }
         }
 
@@ -1914,9 +2008,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ===================== 运行 Java Processor =====================
         private static void RunJavaProcess(
             List<string> classpath, string mainClass,
-            List<string> args, string workingDir)
+            List<string> args, string workingDir, int preferredJavaMajor = 0)
         {
-            string javaPath = FindJavaForServer();
+            string javaPath = FindJavaForServer(preferredJavaMajor);
             if (string.IsNullOrEmpty(javaPath))
                 throw new Exception("未找到 Java 运行时");
 
@@ -2102,7 +2196,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                         $"{current}/{originalTotal}  (running: {running})");
                                 }
                             }
-                            catch (OperationCanceledException) { return; }
+                            catch (OperationCanceledException __jclEx) {
+                                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:2105");
+ return; }
                             catch (Exception ex)
                             {
                                 task.LastError = ex.Message;
@@ -2147,6 +2243,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 throw new Exception(sb.ToString());
             }
 
+            recordLog(LogLevel.Info,
+                $"[NeoForge] 依赖库并行下载完成: 共 {originalTotal} 个，失败 0 个");
             group?.CompleteStage(stage);
         }
 
@@ -2158,6 +2256,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             try { Console.Out.Flush(); }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/NeoForge.cs:2159");
+
                 System.Diagnostics.Debug.WriteLine("[NeoForge] Console.Flush 失败: " + ex.Message);
             }
         }
@@ -2173,7 +2273,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (isJar)
                 {
                     try { ValidateJarFile(dest); return true; }
-                    catch { try { File.Delete(dest); } catch { } }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:2176");
+ try { File.Delete(dest); } catch (Exception __jclInnerEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclInnerEx, "Java/Install Minecraft/NeoForge.cs:2176");
+ } }
                 }
                 else return true;
             }
@@ -2182,7 +2286,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
 
-            string tmpPath = dest + ".tmp";
+            string tmpPath = dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
             string[] urls = BuildUrlCandidates(url);
             var urlErrors = new Dictionary<string, DownloadErrorKind>(StringComparer.OrdinalIgnoreCase);
             bool isJarFile = dest.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||
@@ -2217,17 +2321,23 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             try { ValidateJarFile(tmpPath); }
                             catch (Exception ex)
                             {
-                                try { File.Delete(tmpPath); } catch { }
+                                try { File.Delete(tmpPath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:2220");
+ }
                                 throw new DownloadException(DownloadErrorKind.ContentType, "文件校验失败", ex);
                             }
                         }
 
                         MoveOrReplace(tmpPath, dest);
+                        recordLog(LogLevel.Info,
+                            $"[NeoForge] 下载完成: {dest}（{new FileInfo(dest).Length} 字节，来源 {u}）");
                         return false;
                     }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception ex)
                     {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/NeoForge.cs:2229");
+
                         var dex = ClassifyException(ex);
                         urlErrors[u] = dex.Kind;
                         if (!IsRetryable(dex.Kind)) continue;
@@ -2330,14 +2440,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (File.Exists(dest))
                 {
                     try { existingLength = new FileInfo(dest).Length; }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:2333");
+ }
                 }
 
                 if (existingLength > 0)
                 {
                     if (TryResumeDownload(url, dest, existingLength, showProgress, timeoutMs, ct))
                         return;
-                    try { File.Delete(dest); } catch { }
+                    try { File.Delete(dest); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:2340");
+ }
                     existingLength = 0;
                 }
 
@@ -2372,7 +2486,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         {
                             while (!watchdogStop.Token.IsCancellationRequested)
                             {
-                                try { Thread.Sleep(500); } catch { break; }
+                                try { Thread.Sleep(500); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:2375");
+ break; }
                                 if (watchdogStop.Token.IsCancellationRequested) break;
 
                                 long elapsedMs = (DateTime.UtcNow.Ticks - Interlocked.Read(ref lastActivityTicks))
@@ -2381,7 +2497,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 {
                                     recordLog(LogLevel.Warn,
                                         $"[NeoForge] Watchdog: {Path.GetFileName(dest)} 已 {elapsedMs / 1000}s 无数据，强制中止");
-                                    try { resp.Close(); } catch { }
+                                    try { resp.Close(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:2384");
+ }
                                     break;
                                 }
                             }
@@ -2411,15 +2529,21 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         }
                         finally
                         {
-                            try { watchdogStop.Cancel(); } catch { }
-                            try { watchdog.Join(1500); } catch { }
+                            try { watchdogStop.Cancel(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:2414");
+ }
+                            try { watchdog.Join(1500); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:2415");
+ }
                         }
                     }
                 }
                 finally
                 {
                     if (tracker != null) tracker.Stop();
-                    if (resp != null) { try { resp.Close(); } catch { } }
+                    if (resp != null) { try { resp.Close(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/NeoForge.cs:2422");
+ } }
                 }
             }
             finally
@@ -2581,7 +2705,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     if (!IsRetryable(dex.Kind)) throw;
                     lastEx = dex;
                 }
-                catch (Exception ex) { lastEx = ex; }
+                catch (Exception ex) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/NeoForge.cs:2584");
+ lastEx = ex; }
             }
 
             throw new Exception($"IPv4 都失败（{ipv4List.Count} 个）: {lastEx?.Message}", lastEx);
@@ -2663,8 +2789,71 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 查找 Java =====================
-        private static string FindJavaForServer()
+        private static int GetProcessorJavaMajor(Dictionary<string, object> versionJson)
         {
+            try
+            {
+                if (versionJson != null && versionJson.ContainsKey("javaVersion"))
+                {
+                    var jv = versionJson["javaVersion"] as Dictionary<string, object>;
+                    if (jv != null && jv.ContainsKey("majorVersion"))
+                    {
+                        int major;
+                        if (int.TryParse(Convert.ToString(jv["majorVersion"]), out major) && major > 0)
+                            return major;
+                    }
+                }
+            }
+            catch (Exception ex) { LogEx("[NeoForge] 读取 processor Java 版本失败", ex, LogLevel.Warn); }
+            return 0;
+        }
+
+        private static string FindJavaForServer(int preferredMajor = 0)
+        {
+            // 优先寻找启动器自己下载/管理的 Java（全新系统上通常只有这里存在 Java）。
+            try
+            {
+                string builtInRoot = App.javaPath;
+                if (Directory.Exists(builtInRoot))
+                {
+                    if (preferredMajor > 0)
+                    {
+                        string exact = Path.Combine(builtInRoot, preferredMajor.ToString(), "bin", "java.exe");
+                        if (File.Exists(exact))
+                        {
+                            recordLog(LogLevel.Info, $"[NeoForge] processor 使用内置 Java {preferredMajor}: {exact}");
+                            return exact;
+                        }
+                        foreach (string sub in Directory.GetDirectories(builtInRoot))
+                        {
+                            string exe = Path.Combine(sub, "bin", "java.exe");
+                            if (!File.Exists(exe)) continue;
+                            string name = Path.GetFileName(sub);
+                            if (name == preferredMajor.ToString() ||
+                                name.StartsWith(preferredMajor + ".", StringComparison.OrdinalIgnoreCase) ||
+                                name.StartsWith("jdk-", StringComparison.OrdinalIgnoreCase) && name.Substring(4).StartsWith(preferredMajor.ToString(), StringComparison.OrdinalIgnoreCase) ||
+                                name.StartsWith("jdk", StringComparison.OrdinalIgnoreCase) && name.Substring(3).StartsWith(preferredMajor.ToString(), StringComparison.OrdinalIgnoreCase) ||
+                                name.StartsWith("java-" + preferredMajor, StringComparison.OrdinalIgnoreCase))
+                            {
+                                recordLog(LogLevel.Info, $"[NeoForge] processor 使用内置 Java {preferredMajor}: {exe}");
+                                return exe;
+                            }
+                        }
+                    }
+                    if (preferredMajor <= 0)
+                    foreach (string sub in Directory.GetDirectories(builtInRoot))
+                    {
+                        string exe = Path.Combine(sub, "bin", "java.exe");
+                        if (File.Exists(exe))
+                        {
+                            recordLog(LogLevel.Info, $"[NeoForge] processor 使用内置 Java: {exe}");
+                            return exe;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) { LogEx("[NeoForge] 查找启动器内置 Java 失败", ex, LogLevel.Warn); }
+
             string javaHome = Environment.GetEnvironmentVariable("JAVA_HOME");
             if (!string.IsNullOrEmpty(javaHome))
             {

@@ -52,7 +52,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         // ===================== 主入口（客户端） =====================
         public static void InstallClient(string version, string minecraftDir, string localManifestDir,
-            TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null)
+            TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null,
+            ManualResetEventSlim coreDownloadsDone = null,
+            ManualResetEventSlim metadataReady = null,
+            ManualResetEventSlim clientJarReady = null,
+            bool allowAssetCompression = true,
+            string versionDirOverride = null,
+            string versionJsonPathOverride = null,
+            string clientJarPathOverride = null)
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
@@ -92,6 +99,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string versionsDir = System.IO.Path.Combine(minecraftDir, "versions");
             string versionDir = System.IO.Path.Combine(versionsDir, version);
+            if (!string.IsNullOrEmpty(versionDirOverride))
+                versionDir = versionDirOverride;
             string librariesDir = System.IO.Path.Combine(minecraftDir, "libraries");
             string assetsDir = System.IO.Path.Combine(minecraftDir, "assets");
             Directory.CreateDirectory(versionDir);
@@ -101,7 +110,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             // ═══ 阶段 2：Download version JSON ═══
             if (stages?.VersionJson != null)
                 group?.UpdateStage(stages.VersionJson, 0, "Downloading");
-            string versionJsonPath = System.IO.Path.Combine(versionDir, version + ".json");
+            string versionJsonPath = !string.IsNullOrEmpty(versionJsonPathOverride)
+                ? versionJsonPathOverride
+                : System.IO.Path.Combine(versionDir, version + ".json");
             string versionJsonSha1 = ExtractSha1FromUrl(versionJsonUrl);
             DownloadFile(versionJsonUrl, versionJsonPath, versionJsonSha1, "version.json",
                          showProgress: true, strictMode: true, out _, ct);
@@ -113,20 +124,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 throw new Exception($"版本 JSON 解析失败: {versionJsonPath} ({_lastJsonError?.Message})");
             versionRoot["id"] = version;
 
-            // ═══ 阶段 3：Download client.jar ═══
-            if (stages?.ClientJar != null)
-                group?.UpdateStage(stages.ClientJar, 0, "Downloading");
-            DownloadClientJar(versionRoot, versionDir, version, ct);
-            group?.CompleteStage(stages?.ClientJar);
-
-            // ═══ 阶段 4：Download asset index ═══
+            // ═══ 阶段 3：Download asset index（元数据，后续收集 assets 任务需要） ═══
             if (stages?.AssetIndex != null)
                 group?.UpdateStage(stages.AssetIndex, 0, "Downloading");
             string assetIndexId = DownloadAssetIndex(versionRoot, assetsDir, ct);
             group?.CompleteStage(stages?.AssetIndex);
 
             // 压缩游戏：下载 assets 之前先按同名文件做压缩优化，改写 assetIndex 与所有版本 JSON 的哈希
-            if (!string.IsNullOrEmpty(assetIndexId) && GameAssetCompressor.IsEnabled())
+            if (allowAssetCompression && !string.IsNullOrEmpty(assetIndexId) && GameAssetCompressor.IsEnabled())
             {
                 try
                 {
@@ -157,6 +162,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 group?.UpdateStage(stages.LogConfig, 0, "Downloading");
             DownloadLoggingConfig(versionRoot, assetsDir, ct);
             group?.CompleteStage(stages?.LogConfig);
+            // 版本 JSON / assetIndex / log 配置均写入完成后，加载器安装才可读取并合并父版本 JSON。
+            try { if (metadataReady != null) metadataReady.Set(); }
+            catch (Exception ex) { App.AppLog.RecordCaught(ex, "Vanilla: 通知版本元数据完成信号失败"); }
 
             // ═══ 收集任务 ═══
             var allTasks = new List<DownloadTask>();
@@ -175,42 +183,81 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             recordLog(LogLevel.Info, $"[Vanilla] Libraries={libTasks.Count}, Assets={assetTasks.Count}");
 
-            // ═══ 阶段 6-7：并行下载 libraries + assets ═══
-            if (group != null)
+            // ═══ 阶段 6-8：client.jar / libraries / assets 三路同时下载 ═══
+            Exception jarEx = null, libEx = null, assetEx = null;
+            try
             {
-                if (stages?.Libraries != null)
-                    group?.UpdateStage(stages.Libraries, 0, "Starting");
-                if (stages?.Assets != null)
-                    group?.UpdateStage(stages.Assets, 0, "Starting");
-
-                // 两池同时跑
-                Exception libEx = null, assetEx = null;
-                var libThread = new Thread(() =>
+                if (group != null)
                 {
-                    try { DownloadPhase(libTasks, group, stages?.Libraries, ct, "libraries"); }
-                    catch (Exception ex) { libEx = ex; }
-                });
-                var assetThread = new Thread(() =>
-                {
-                    try { DownloadPhase(assetTasks, group, stages?.Assets, ct, "assets"); }
-                    catch (Exception ex) { assetEx = ex; }
-                });
-                libThread.IsBackground = true;
-                assetThread.IsBackground = true;
-                libThread.Start();
-                assetThread.Start();
-                libThread.Join();
-                assetThread.Join();
+                    if (stages?.ClientJar != null)
+                        group?.UpdateStage(stages.ClientJar, 0, "Downloading");
+                    if (stages?.Libraries != null)
+                        group?.UpdateStage(stages.Libraries, 0, "Starting");
+                    if (stages?.Assets != null)
+                        group?.UpdateStage(stages.Assets, 0, "Starting");
 
-                if (libEx != null) throw libEx;
-                if (assetEx != null) throw assetEx;
+                    var jarThread = new Thread(() =>
+                    {
+                        try
+                        {
+                            DownloadClientJar(versionRoot, versionDir, version, ct, clientJarPathOverride);
+                            try { if (clientJarReady != null) clientJarReady.Set(); }
+                            catch (Exception sigEx) { App.AppLog.RecordCaught(sigEx, "Vanilla: 通知主 jar 下载完成信号失败"); }
+                            group?.CompleteStage(stages?.ClientJar);
+                        }
+                        catch (Exception ex)
+                        {
+                            App.AppLog.RecordCaught(ex, "Vanilla: 下载 client.jar 失败");
+                            jarEx = ex;
+                        }
+                    });
+                    var libThread = new Thread(() =>
+                    {
+                        try { DownloadPhase(libTasks, group, stages?.Libraries, ct, "libraries"); }
+                        catch (Exception ex)
+                        {
+                            App.AppLog.RecordCaught(ex, "Vanilla: 下载 libraries 失败");
+                            libEx = ex;
+                        }
+                    });
+                    var assetThread = new Thread(() =>
+                    {
+                        try { DownloadPhase(assetTasks, group, stages?.Assets, ct, "assets"); }
+                        catch (Exception ex)
+                        {
+                            App.AppLog.RecordCaught(ex, "Vanilla: 下载 assets 失败");
+                            assetEx = ex;
+                        }
+                    });
+                    jarThread.IsBackground = true;
+                    libThread.IsBackground = true;
+                    assetThread.IsBackground = true;
+                    jarThread.Start();
+                    libThread.Start();
+                    assetThread.Start();
+                    jarThread.Join();
+                    libThread.Join();
+                    assetThread.Join();
+                }
+                else
+                {
+                    // 无 group 的旧调用：仍按原逻辑，但先并行下载库与资源，再确保 jar。
+                    if (allTasks.Count > 0)
+                        ParallelDownload(allTasks, MAX_CONCURRENCY, ct);
+                    DownloadClientJar(versionRoot, versionDir, version, ct, clientJarPathOverride);
+                    try { if (clientJarReady != null) clientJarReady.Set(); }
+                    catch (Exception sigEx) { App.AppLog.RecordCaught(sigEx, "Vanilla: 通知主 jar 下载完成信号失败"); }
+                }
             }
-            else
+            finally
             {
-                // 无 group 时退化：合并成一个并行池（老行为）
-                if (allTasks.Count > 0)
-                    ParallelDownload(allTasks, MAX_CONCURRENCY, ct);
+                try { if (coreDownloadsDone != null) coreDownloadsDone.Set(); }
+                catch (Exception sigEx) { App.AppLog.RecordCaught(sigEx, "Vanilla: 通知核心文件下载完成信号失败"); }
             }
+
+            if (jarEx != null) throw jarEx;
+            if (libEx != null) throw libEx;
+            if (assetEx != null) throw assetEx;
 
             // ═══ 阶段 8：Build virtual assets ═══
             if (!string.IsNullOrEmpty(assetIndexId))
@@ -219,6 +266,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     group?.UpdateStage(stages.VirtualAssets, 0, "Building");
                 BuildVirtualAssets(assetsDir, assetIndexId, ct);
                 group?.CompleteStage(stages?.VirtualAssets);
+            }
+            else
+            {
+                // 没有 assetIndex 的版本也必须结束该阶段，否则任务列表会一直显示未完成/空白。
+                group?.SkipStage(stages?.VirtualAssets, "No asset index");
             }
 
             recordLog(LogLevel.Info, $"[Vanilla] Minecraft {version} 安装完成");
@@ -346,7 +398,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             if (stage != null && (n % 4 == 0 || n == total))
                                 group?.UpdateStage(stage, (double)n / total, $"{n}/{total}");
                         }
-                        catch (OperationCanceledException) { return; }
+                        catch (OperationCanceledException __jclEx) {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:349");
+ return; }
                         catch (Exception ex)
                         {
                             lock (statLock)
@@ -440,7 +494,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 completed++;
                             }
                         }
-                        catch (OperationCanceledException) { return; }
+                        catch (OperationCanceledException __jclEx) {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:443");
+ return; }
                         catch (Exception ex)
                         {
                             lock (statLock)
@@ -607,7 +663,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ===================== client.jar =====================
         private static void DownloadClientJar(
             Dictionary<string, object> versionRoot, string versionDir, string version,
-            CancellationToken ct)
+            CancellationToken ct, string clientJarPathOverride = null)
         {
             if (!versionRoot.ContainsKey("downloads")) return;
             var downloads = versionRoot["downloads"] as Dictionary<string, object>;
@@ -616,7 +672,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var client = downloads["client"] as Dictionary<string, object>;
             string sha1 = client.ContainsKey("sha1") ? client["sha1"].ToString() : null;
             string url = client.ContainsKey("url") ? client["url"].ToString() : null;
-            string dest = System.IO.Path.Combine(versionDir, version + ".jar");
+            string dest = !string.IsNullOrEmpty(clientJarPathOverride)
+                ? clientJarPathOverride
+                : System.IO.Path.Combine(versionDir, version + ".jar");
 
             DownloadFile(url, dest, sha1, version + ".jar",
                          showProgress: true, strictMode: true, out _, ct);
@@ -822,7 +880,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         {
                             bool expected;
                             try { expected = Convert.ToBoolean(f.Value); }
-                            catch { expected = false; }
+                            catch (Exception __jclEx) {
+                                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:825");
+ expected = false; }
                             if (expected) { matches = false; break; }
                         }
                     }
@@ -889,11 +949,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             bool isMapToResources = false;
             if (idxRoot.ContainsKey("virtual"))
             {
-                try { isVirtual = Convert.ToBoolean(idxRoot["virtual"]); } catch { }
+                try { isVirtual = Convert.ToBoolean(idxRoot["virtual"]); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:892");
+ }
             }
             if (idxRoot.ContainsKey("map_to_resources"))
             {
-                try { isMapToResources = Convert.ToBoolean(idxRoot["map_to_resources"]); } catch { }
+                try { isMapToResources = Convert.ToBoolean(idxRoot["map_to_resources"]); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:896");
+ }
             }
 
             if (!isVirtual && !isMapToResources) return;
@@ -927,7 +991,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 string dstDir = System.IO.Path.GetDirectoryName(dst);
                 if (!Directory.Exists(dstDir)) Directory.CreateDirectory(dstDir);
 
-                try { File.Copy(src, dst, true); copied++; } catch { }
+                try { File.Copy(src, dst, true); copied++; } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:930");
+ }
             }
             recordLog(LogLevel.Info, $"[Vanilla] assets 映射完成: {copied} 个文件");
         }
@@ -944,7 +1010,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (string.IsNullOrEmpty(t.Dest)) continue;
                 string key;
                 try { key = System.IO.Path.GetFullPath(t.Dest); }
-                catch { key = t.Dest; }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:947");
+ key = t.Dest; }
 
                 if (seen.Add(key)) { byDest[key] = t; result.Add(t); }
             }
@@ -958,7 +1026,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             CancellationToken ct = default(CancellationToken))
         {
             outSkipped = false;
-            string tmpPath = dest + ".tmp";
+            string tmpPath = dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
 
             if (File.Exists(dest))
             {
@@ -978,8 +1046,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         {
                             if (ComputeSha1(dest).Equals(sha1, StringComparison.OrdinalIgnoreCase))
                             { outSkipped = true; return; }
-                            try { File.Delete(dest); } catch { }
-                            try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+                            try { File.Delete(dest); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:981");
+ }
+                            try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:982");
+ }
                         }
                         catch (Exception ex) { LogEx($"[Vanilla] 计算已有文件 SHA1 失败: {dest}", ex, LogLevel.Warn); }
                     }
@@ -1012,7 +1084,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         string actual = ComputeSha1(tmpPath);
                         if (!actual.Equals(sha1, StringComparison.OrdinalIgnoreCase))
                         {
-                            try { File.Delete(tmpPath); } catch { }
+                            try { File.Delete(tmpPath); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1015");
+ }
                             throw new Exception($"SHA1 校验失败: 期望 {sha1}, 实际 {actual}");
                         }
                     }
@@ -1042,8 +1116,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (File.Exists(dst))
             {
                 try { File.Replace(src, dst, null); return; }
-                catch (PlatformNotSupportedException) { }
-                catch (IOException) { }
+                catch (PlatformNotSupportedException __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1045");
+ }
+                catch (IOException __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1046");
+ }
 
                 for (int attempt = 0; attempt < 3; attempt++)
                 {
@@ -1111,7 +1189,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         lock (_consoleLock)
                         {
                             Console.Write($"\r[下载中] {System.IO.Path.GetFileName(dest)} - {pct}%   ");
-                            try { Console.Out.Flush(); } catch { }
+                            try { Console.Out.Flush(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1114");
+ }
                         }
                     }, ct, tempNamePrefix: "vanilla");
 
@@ -1120,19 +1200,25 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         lock (_consoleLock)
                         {
                             Console.Write("\r" + new string(' ', 120) + "\r");
-                            try { Console.Out.Flush(); } catch { }
+                            try { Console.Out.Flush(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1123");
+ }
                         }
                         return;
                     }
                 }
                 catch (OperationCanceledException) { throw; }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1129");
+ }
             }
 
             long existingLength = 0;
             if (File.Exists(dest))
             {
-                try { existingLength = new FileInfo(dest).Length; } catch { }
+                try { existingLength = new FileInfo(dest).Length; } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1135");
+ }
             }
 
             HttpWebResponse resp = null;
@@ -1145,10 +1231,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (WebException ex) when (IsRangeNotSatisfiable(ex))
             {
-                if (ex.Response != null) { try { ex.Response.Close(); } catch { } }
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/Vanilla.cs:1146");
+
+                if (ex.Response != null) { try { ex.Response.Close(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1148");
+ } }
                 if (existingLength > 0)
                 {
-                    try { File.Delete(dest); } catch { }
+                    try { File.Delete(dest); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1151");
+ }
                     existingLength = 0;
                 }
                 resp = SendDownloadRequest(url, 0);
@@ -1193,7 +1285,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             {
                                 Console.Write($"\r[下载中] {System.IO.Path.GetFileName(dest)} - {pct}% " +
                                               $"({FormatSize(received)}/{FormatSize(totalBytes)})   ");
-                                try { Console.Out.Flush(); } catch { }
+                                try { Console.Out.Flush(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1196");
+ }
                             }
                         }
                     }
@@ -1203,7 +1297,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         lock (_consoleLock)
                         {
                             Console.Write("\r" + new string(' ', 120) + "\r");
-                            try { Console.Out.Flush(); } catch { }
+                            try { Console.Out.Flush(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1206");
+ }
                         }
                     }
 
@@ -1257,8 +1353,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         return sr.ReadToEnd();
                     }
                 }
-                catch (IOException) when (i < maxRetry - 1) { Thread.Sleep(100 * (i + 1)); }
-                catch (Exception) when (i < maxRetry - 1) { Thread.Sleep(100 * (i + 1)); }
+                catch (IOException __jclEx) when (i < maxRetry - 1) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1260");
+ Thread.Sleep(100 * (i + 1)); }
+                catch (Exception __jclEx) when (i < maxRetry - 1) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1261");
+ Thread.Sleep(100 * (i + 1)); }
             }
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
             using (var sr = new StreamReader(fs, Encoding.UTF8))
@@ -1290,6 +1390,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/Vanilla.cs:1291");
+
                     lastEx = ex;
                     if (i < RETRY_COUNT - 1) Thread.Sleep(500 * (i + 1));
                 }
@@ -1325,6 +1427,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/Vanilla.cs:1326");
+
                 _lastJsonError = ex;
                 Debug.WriteLine($"[Vanilla] JSON 解析失败: {ex.Message}");
                 return null;

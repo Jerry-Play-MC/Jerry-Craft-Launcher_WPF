@@ -39,10 +39,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             // ★ 新增：绑定版本管理列表
             if (VersionManageListBox != null)
                 VersionManageListBox.ItemsSource = VersionItems;
+            if (VersionManager != null)
+            {
+                VersionManager.DefaultRequested += OnManagerDefaultRequested;
+                VersionManager.SettingsRequested += OnManagerSettingsRequested;
+                VersionManager.LaunchRequested += OnManagerLaunchRequested;
+                VersionManager.RefreshRequested += OnManagerRefreshRequested;
+                VersionManager.ImportRequested += OnManagerImportRequested;
+            }
         }
 
         private void LaunchView_Loaded(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             SyncCurrentVersionFromSettings();   // ★ 先补上持久化的值
             if (_scanner == null)
             {
@@ -53,16 +65,60 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             UpdateVersionLabel();
             UpdateAvatar();
             RefreshRoleList();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:44 LaunchView_Loaded");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:44 LaunchView_Loaded");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:44 LaunchView_Loaded");
+        }
+    }
+}
 
         private void LaunchView_Unloaded(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (_scanner != null)
             {
                 _scanner.Stop();
                 _scanner = null;
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:58 LaunchView_Unloaded");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:58 LaunchView_Unloaded");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:58 LaunchView_Unloaded");
+        }
+    }
+}
 
         private void OnLanguageChanged()
         {
@@ -89,6 +145,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             UpdateVersionLabel();
             RebuildVersionManageItems(versions);   // ★ 新增
+            if (VersionManager != null) VersionManager.UpdateVersions(versions);
         }
 
         private void UpdateVersionLabel()
@@ -102,6 +159,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ★ 修改：加入 VersionManage 分支
         private void SubNav_Checked(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var rb = sender as RadioButton;
             if (rb == null) return;
             if (HomePanel == null || RolesPanel == null || VersionManagePanel == null) return;
@@ -126,6 +187,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     RolesPanel.Visibility = Visibility.Collapsed;
                     VersionManagePanel.Visibility = Visibility.Visible;
                     HideVersionSettings();
+                    if (VersionManager != null) VersionManager.NotifyShown();
                     break;
             }
 
@@ -134,8 +196,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             else if (RolesPanel.Visibility == Visibility.Visible) visible = RolesPanel;
             else if (VersionManagePanel.Visibility == Visibility.Visible) visible = VersionManagePanel;
 
-            if (visible != null) UiTransition.Play(visible, 8, 170);
+            if (visible != null)
+            {
+                if (ReferenceEquals(visible, VersionManagePanel) && VersionManager != null)
+                    UiTransition.PlaySlideIn(VersionManager, 14, 3, 230);
+                else
+                    UiTransition.Play(visible, 8, 170);
+            }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:103 SubNav_Checked");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:103 SubNav_Checked");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:103 SubNav_Checked");
+        }
+    }
+}
 
         private void OnCurrentRoleChanged()
         {
@@ -199,6 +287,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private async void RefreshAllRoles_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var btn = sender as Button;
             if (btn != null) btn.IsEnabled = false;
 
@@ -222,6 +314,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         }
                         catch (Exception ex)
                         {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/LaunchView.xaml.cs:223");
+
                             fail++;
                             lock (refreshErrors) refreshErrors.Add(ex.Message);
                         }
@@ -247,10 +341,34 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 if (btn != null) btn.IsEnabled = true;
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:200 RefreshAllRoles_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:200 RefreshAllRoles_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:200 RefreshAllRoles_Click");
+        }
+    }
+}
 
         private async void RefreshRoleToken_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var btn = sender as Button;
             if (btn == null) return;
 
@@ -285,6 +403,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/LaunchView.xaml.cs:286");
+
                 EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Dialog.Error"),
                     LanguageManager.Get("Launch.RefreshFailed") + "\n" + ex.Message);
                 System.Diagnostics.Debug.WriteLine(ex);
@@ -294,28 +414,124 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 btn.Content = originalContent;
                 btn.IsEnabled = true;
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:254 RefreshRoleToken_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:254 RefreshRoleToken_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:254 RefreshRoleToken_Click");
+        }
+    }
+}
 
         private void RoleListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var role = RoleListBox.SelectedItem as Role;
             if (role == null) return;
             RoleManager.SetCurrent(role);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:303 RoleListBox_SelectionChanged");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:303 RoleListBox_SelectionChanged");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:303 RoleListBox_SelectionChanged");
+        }
+    }
+}
 
         private void CreateRole_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             App.PromptCreateRole(Window.GetWindow(this), isFirstUse: false);
             RefreshRoleList();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:310 CreateRole_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:310 CreateRole_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:310 CreateRole_Click");
+        }
+    }
+}
 
         private void VersionPickerButton_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             VersionPopup.IsOpen = !VersionPopup.IsOpen;
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:316 VersionPickerButton_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:316 VersionPickerButton_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:316 VersionPickerButton_Click");
+        }
+    }
+}
 
         private void VersionItem_Click(object sender, MouseButtonEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var item = (sender as ListBoxItem)?.DataContext as VersionInfo;
             if (item == null) return;
 
@@ -327,13 +543,37 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 v.IsDefault = string.Equals(v.Name, item.Name, StringComparison.OrdinalIgnoreCase);
 
             e.Handled = true;
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:321 VersionItem_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:321 VersionItem_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:321 VersionItem_Click");
+        }
+    }
+}
 
         // ============================================================
         //   ★ 启动按钮
         // ============================================================
         private async void LaunchButton_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             string version = App.Config.CurrentVersion;
             if (string.IsNullOrEmpty(version))
             {
@@ -372,6 +612,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 string gameDir = App.Config.GameDir;
                 string javaBaseDir = App.Config.JavaBaseDir;
+                App.AppLog.recordLog(App.AppLog.LogLevel.Info,
+                    "[启动] 点击启动版本=" + version + "，gameDir=" + gameDir + "，javaBaseDir=" + javaBaseDir);
 
                 string versionJsonPath = Path.Combine(gameDir,
                                                       "versions", version, version + ".json");
@@ -456,6 +698,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                App.AppLog.RecordCaught(ex, "LaunchButton_Click failed: version=" + version +
+                    ", gameDir=" + App.Config.GameDir + ", javaBaseDir=" + App.Config.JavaBaseDir);
                 _launchHadFailure = true;
                 _launchRawLog.Add(ex.GetType().Name + ": " + ex.Message);
                 if (!ShowLaunchErrorAnalysis(GameLauncher.LastExitCode >= 0 ? GameLauncher.LastExitCode : 1))
@@ -469,7 +713,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 LaunchButton.IsEnabled = true;
                 VersionPickerButton.IsEnabled = true;
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:339 LaunchButton_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:339 LaunchButton_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:339 LaunchButton_Click");
+        }
+    }
+}
 
         private void UpdateLaunchStatus(LaunchProgress p)
         {
@@ -533,9 +797,33 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void AnalyzeErrorButton_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             int exitCode = GameLauncher.LastExitCode >= 0 ? GameLauncher.LastExitCode : 0;
             ShowLaunchErrorAnalysis(exitCode);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:542 AnalyzeErrorButton_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:542 AnalyzeErrorButton_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:542 AnalyzeErrorButton_Click");
+        }
+    }
+}
 
         private bool ShowLaunchErrorAnalysis(int exitCode)
         {
@@ -586,12 +874,102 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void CloseLogButton_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             LaunchLogPanel.Visibility = Visibility.Collapsed;
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:595 CloseLogButton_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:595 CloseLogButton_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:595 CloseLogButton_Click");
+        }
+    }
+}
 
         // ============================================================
         //   ★ 版本管理面板
         // ============================================================
+
+        // ---- 新版版本中心（VersionManagerView）事件联动 ----
+        private void OnManagerDefaultRequested(string name)
+        {
+            try
+            {
+                SetCurrentVersion(name);
+                UpdateVersionLabel();
+                foreach (var v in VersionItems)
+                    v.IsDefault = string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 版本中心设为默认失败");
+            }
+        }
+
+        private void OnManagerSettingsRequested(string name, string folderPath)
+        {
+            try
+            {
+                if (VersionSettingsPanel == null) return;
+                string folder = !string.IsNullOrEmpty(folderPath)
+                    ? folderPath
+                    : Path.Combine(App.Config.GameDir, "versions", name);
+                VersionSettingsPanel.ShowVersion(name, folder);
+                VersionSettingsPanel.Visibility = Visibility.Visible;
+                UiTransition.PlaySlideIn(VersionSettingsPanel, 26, 0, 220);
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 打开版本设置失败");
+                EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Dialog.Error"), ex.Message);
+            }
+        }
+
+        private void OnManagerRefreshRequested()
+        {
+            try
+            {
+                if (_scanner != null) _scanner.ForceRefresh();
+            }
+            catch (Exception ex) { App.AppLog.RecordCaught(ex, "LaunchView: 版本中心刷新失败"); }
+        }
+
+        private void OnManagerImportRequested()
+        {
+            try { ImportVersion_Click(null, null); }
+            catch (Exception ex) { App.AppLog.RecordCaught(ex, "LaunchView: 版本中心导入失败"); }
+        }
+
+        private void OnManagerLaunchRequested(string name)
+        {
+            try
+            {
+                SetCurrentVersion(name);
+                UpdateVersionLabel();
+                if (HomeNavRadio != null) HomeNavRadio.IsChecked = true;
+                LaunchButton_Click(this, new RoutedEventArgs());
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 版本中心启动版本失败");
+                EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Dialog.Error"), ex.Message);
+            }
+        }
 
         /// <summary>
         /// 把扫描到的 VersionInfo 列表映射为版本管理面板使用的 VersionItem。
@@ -652,7 +1030,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     if (json.Contains("optifine")) return "OptiFine";
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Forms/LaunchView.xaml.cs:659");
+ }
 
             // 2) json 读不到或没有标记时，用版本名兜底
             string name = v.Name?.ToLowerInvariant() ?? "";
@@ -722,13 +1102,41 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ★ 刷新版本列表
         private void RefreshVersions_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             // 强制重扫：版本名没变也要重建，否则换过图标的版本看不到变化
             _scanner?.ForceRefresh();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:733 RefreshVersions_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:733 RefreshVersions_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:733 RefreshVersions_Click");
+        }
+    }
+}
 
         // ★ 导入版本：选版本目录下的 {version}.json，然后整目录复制
         private void ImportVersion_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
                 Title = "选择要导入的版本 JSON 文件",
@@ -768,10 +1176,32 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/LaunchView.xaml.cs:773");
+
                 EmbeddedDialogHost.ShowMessage("导入版本",
                     "导入版本失败：\n" + ex.Message);
             }
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:740 ImportVersion_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:740 ImportVersion_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:740 ImportVersion_Click");
+        }
+    }
+}
 
         private static void CopyDirectory(string src, string dst)
         {
@@ -789,6 +1219,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ★ 设为默认
         private void SetDefaultVersion_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (!(sender is Button btn) || !(btn.DataContext is VersionItem item))
                 return;
 
@@ -797,11 +1231,35 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             foreach (var v in VersionItems)
                 v.IsDefault = string.Equals(v.Name, item.Name, StringComparison.OrdinalIgnoreCase);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:802 SetDefaultVersion_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:802 SetDefaultVersion_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:802 SetDefaultVersion_Click");
+        }
+    }
+}
 
         // ★ 版本设置：打开内嵌的版本设置页
         private void VersionSettings_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (!(sender is Button btn) || !(btn.DataContext is VersionItem item))
                 return;
 
@@ -813,12 +1271,37 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             VersionSettingsPanel.ShowVersion(item.Name, folder);
             VersionSettingsPanel.Visibility = Visibility.Visible;
-            UiTransition.Play(VersionSettingsPanel);
+            UiTransition.PlaySlideIn(VersionSettingsPanel, 26, 0, 220);
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:815 VersionSettings_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:815 VersionSettings_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:815 VersionSettings_Click");
+        }
+    }
+}
 
         private void VersionSettingsPanel_BackRequested(object sender, EventArgs e)
         {
-            HideVersionSettings();
+            try
+            {
+                UiTransition.CollapseAnimated(VersionSettingsPanel, 26, 0, 180,
+                    () => { try { _scanner?.Refresh(); } catch { } });
+            }
+            catch (Exception ex) { App.AppLog.RecordCaught(ex, "LaunchView.VersionSettingsPanel_BackRequested"); }
         }
 
         private void HideVersionSettings()
@@ -830,6 +1313,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ★ 删除版本
         private void DeleteVersion_Click(object sender, RoutedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             if (!(sender is Button btn) || !(btn.DataContext is VersionItem item))
                 return;
 
@@ -853,20 +1340,66 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Forms/LaunchView.xaml.cs:858");
+
                 EmbeddedDialogHost.ShowMessage("删除版本",
                     "删除版本失败：\n" + ex.Message);
                 return;
             }
 
             _scanner?.Refresh();
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:843 DeleteVersion_Click");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:843 DeleteVersion_Click");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:843 DeleteVersion_Click");
+        }
+    }
+}
 
 
         // ★ 预留：版本选中联动
         private void VersionManageListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
+    try
+    {
+
             // 目前不需要联动，保留占位避免编译报错
+        
+    }
+    catch (System.OperationCanceledException __jclCancel)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/LaunchView.xaml.cs:880 VersionManageListBox_SelectionChanged");
+    }
+    catch (System.Exception __jclHandlerEx)
+    {
+        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/LaunchView.xaml.cs:880 VersionManageListBox_SelectionChanged");
+        try
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
+                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
         }
+        catch (System.Exception __jclShowEx)
+        {
+            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/LaunchView.xaml.cs:880 VersionManageListBox_SelectionChanged");
+        }
+    }
+}
 
         /// <summary>
         /// 从 SettingsManager 同步上次选中的版本到 App.Config 快照。

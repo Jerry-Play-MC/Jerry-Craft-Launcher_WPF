@@ -292,6 +292,7 @@
     <s:String x:Key="ClientInstall.LatestVersionShort">(latest)</s:String>
     <s:String x:Key="ClientInstall.WithForge">with Forge</s:String>
     <s:String x:Key="ClientInstall.LoadingVersions">Loading {0} versions...</s:String>
+    <s:String x:Key="ClientInstall.LoadingVersionsDetailed">Requesting version list: Minecraft {0} · {1}, please wait...</s:String>
     <s:String x:Key="ClientInstall.VanillaHint">Vanilla does not need a loader version.</s:String>
     <s:String x:Key="ClientInstall.ForgeHint">Leave empty for latest. You can select a specific version from the dropdown.</s:String>
     <s:String x:Key="ClientInstall.LoaderHint">Leave empty for latest. Cannot be used with OptiFine.</s:String>
@@ -549,6 +550,10 @@
     <s:String x:Key="Settings.Game.Priority.High">High</s:String>
     <s:String x:Key="Settings.Game.AutoLanguage">Set game language automatically</s:String>
     <s:String x:Key="Settings.Game.AutoLanguageDesc">If options.txt does not exist in the game directory (or the instance directory when isolated) at launch, create it and write lang:&lt;launcher language&gt;. Existing options.txt is never modified.</s:String>
+    <s:String x:Key="Settings.Game.SkipFileIntegrityCheck">Skip file integrity check at launch</s:String>
+    <s:String x:Key="Settings.Game.SkipFileIntegrityCheckDesc">Skip missing/size/SHA-1 checks for libraries and assets and try to launch directly. Faster startup, but missing or corrupt files will not be repaired automatically.</s:String>
+    <s:String x:Key="Settings.Game.SkipFileSha1Check">Skip SHA-1 verification when checking files</s:String>
+    <s:String x:Key="Settings.Game.SkipFileSha1CheckDesc">For existing library/asset files, only check presence and size instead of computing SHA-1 (newly downloaded files are still verified). Faster startup checks, but content corruption cannot be detected by hash.</s:String>
     <s:String x:Key="Settings.Game.WindowSize">Game window size</s:String>
     <s:String x:Key="Settings.Game.WindowSizeDesc">Initial window width × height (pixels) when launching the game.</s:String>
     <s:String x:Key="Settings.Game.WindowWidth">Width</s:String>

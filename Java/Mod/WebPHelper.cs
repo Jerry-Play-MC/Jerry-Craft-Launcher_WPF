@@ -28,7 +28,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 bmp.Freeze();
                 return bmp;
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/WebPHelper.cs:31");
+ }
 
             // 2. System.Drawing 解码
             try
@@ -37,7 +39,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 using (var img = Image.FromStream(ms))
                     return BitmapToBitmapSource(new Bitmap(img));
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/WebPHelper.cs:40");
+ }
 
             // 3. WebP 解码
             if (IsWebP(data) || IsWebPContentType(contentType))
@@ -53,6 +57,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch (Exception ex)
                 {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Mod/WebPHelper.cs:54");
+
                     Console.WriteLine("[WebP] 解码失败：" + ex.Message);
                 }
             }

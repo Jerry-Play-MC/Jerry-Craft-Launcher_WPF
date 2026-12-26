@@ -53,7 +53,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ===================== 客户端安装入口 =====================
         public static void InstallClient(string version, string minecraftDir,
                                   string loaderParam, bool forForge = false,
-                                  TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null)
+                                  TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null,
+                                  ManualResetEventSlim vanillaClientJarReady = null)
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
@@ -89,6 +90,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             // ============================================================
             // 独立模式：运行安装器，然后枚举 versions 目录找到实际生成的版本
             // ============================================================
+            // OptiFine installer 需要版本 JSON 与主 jar；只等这两个原版文件就绪，不等原版 libraries/assets 完成。
+            if (vanillaClientJarReady != null) vanillaClientJarReady.Wait(ct);
             CheckVanillaInstalled(version, minecraftDir);
 
             RunInstaller(installerPath, minecraftDir, version);
@@ -985,7 +988,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 catch (Exception ex) { throw new Exception($"[OptiFine] 创建目录失败: {dir}", ex); }
             }
 
-            string tmpPath = dest + ".tmp";
+            string tmpPath = dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
             Exception lastEx = null;
 
             for (int retry = 0; retry < RETRY_COUNT; retry++)
@@ -1079,6 +1082,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                 try { Console.Out.Flush(); }
                                 catch (Exception flushEx)
                                 {
+                                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(flushEx, "Java/Install Minecraft/OptiFine.cs:1080");
+
                                     System.Diagnostics.Debug.WriteLine("[OptiFine] Console.Flush 失败: " + flushEx.Message);
                                 }
                             }
@@ -1091,6 +1096,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         try { Console.Out.Flush(); }
                         catch (Exception flushEx)
                         {
+                            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(flushEx, "Java/Install Minecraft/OptiFine.cs:1092");
+
                             System.Diagnostics.Debug.WriteLine("[OptiFine] Console.Flush 失败: " + flushEx.Message);
                         }
                     }

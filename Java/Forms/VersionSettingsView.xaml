@@ -3,288 +3,370 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:Jerry_Craft_Launcher.NET_Framework_4._5_WPF"
              mc:Ignorable="d"
-             d:DesignHeight="600" d:DesignWidth="900">
-    <Grid Background="White">
+             d:DesignHeight="600" d:DesignWidth="900"
+             Background="#F5F6FB">
+    <UserControl.Resources>
+        <Style x:Key="SettingsSmallButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="RootArea" Background="#F5F6FB">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- 顶部：返回 / 版本名 / 打开文件夹 -->
-        <Grid Grid.Row="0" Margin="24,20,24,12">
+        <!-- 顶部：返回 / 版本标题 / 打开版本目录 -->
+        <Grid Grid.Row="0" Margin="20,16,20,10">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Button Grid.Column="0"
+            <Button x:Name="BackButton" Grid.Column="0"
                     Content="{DynamicResource VersionSettings.Back}"
-                    Style="{StaticResource SecondaryButtonStyle}"
-                    Height="30" Padding="14,0" FontSize="12"
-                    VerticalAlignment="Center"
-                    Click="Back_Click"/>
+                    Style="{StaticResource SettingsSmallButtonStyle}"
+                    VerticalAlignment="Center" Click="Back_Click"/>
 
-            <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
-                <TextBlock x:Name="TitleText"
-                           FontSize="20" FontWeight="SemiBold"
-                           Foreground="#333333"
-                           TextTrimming="CharacterEllipsis"/>
-                <TextBlock x:Name="PathText"
-                           FontSize="11" Foreground="#999999"
-                           Margin="0,3,0,0"
-                           TextTrimming="CharacterEllipsis"/>
+            <Border Grid.Column="1" Width="42" Height="42" CornerRadius="12" Background="#4F46E5"
+                    Margin="12,0,0,0" VerticalAlignment="Center">
+                <Grid>
+                    <TextBlock x:Name="HeaderIconInitial" Text="V" FontSize="15" FontWeight="SemiBold"
+                               Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Border x:Name="HeaderIconImage" CornerRadius="12" Visibility="Collapsed"/>
+                </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="2" Margin="11,0,12,0" VerticalAlignment="Center">
+                <TextBlock x:Name="TitleText" FontSize="19" FontWeight="SemiBold"
+                           Foreground="#111827" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="PathText" FontSize="11" Foreground="#8B93A7"
+                           Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
 
-            <Button Grid.Column="2"
+            <Button x:Name="CleanupButton" Grid.Column="3" Content="清理日志"
+                    Style="{StaticResource SettingsSmallButtonStyle}"
+                    Foreground="#DC2626" VerticalAlignment="Center" Margin="0,0,8,0"
+                    Visibility="Collapsed" Click="CleanupButton_Click"/>
+            <Button x:Name="RefreshButton" Grid.Column="4"
+                    Content="{DynamicResource VersionSettings.Refresh}"
+                    Style="{StaticResource SettingsSmallButtonStyle}"
+                    VerticalAlignment="Center" Margin="0,0,8,0"
+                    Click="Refresh_Click"/>
+            <Button x:Name="OpenFolderButton" Grid.Column="5"
                     Content="{DynamicResource VersionSettings.OpenFolder}"
-                    Style="{StaticResource SecondaryButtonStyle}"
-                    Height="30" Padding="14,0" FontSize="12"
-                    VerticalAlignment="Center"
-                    Click="OpenFolder_Click"/>
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    Height="32" Padding="14,0" FontSize="12"
+                    VerticalAlignment="Center" Click="OpenFolder_Click"/>
         </Grid>
 
-        <!-- 分类 + 条目列表 -->
-        <Grid Grid.Row="1" Margin="24,0,24,16">
+        <!-- 左侧分类 + 右侧文件区 -->
+        <Grid Grid.Row="1" Margin="20,0,20,16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="150"/>
+                <ColumnDefinition Width="184"/>
+                <ColumnDefinition Width="14"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <ListBox x:Name="CategoryList"
-                     Grid.Column="0"
-                     BorderThickness="0"
-                     Background="Transparent"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     SelectionChanged="CategoryList_SelectionChanged">
-                <ListBox.ItemContainerStyle>
-                    <Style TargetType="ListBoxItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                        <Setter Property="Padding" Value="12,8"/>
-                        <Setter Property="Margin" Value="0,2"/>
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ListBoxItem">
-                                    <Border x:Name="bd"
-                                            Background="Transparent"
-                                            CornerRadius="6"
-                                            Padding="{TemplateBinding Padding}">
-                                        <ContentPresenter/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="bd" Property="Background" Value="#F0F0F0"/>
-                                        </Trigger>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="bd" Property="Background" Value="#EEF0FF"/>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
-                </ListBox.ItemContainerStyle>
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding Display}" FontSize="13" Foreground="#333333"/>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-
-            <Grid Grid.Column="1" Margin="16,0,0,0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <!-- 列头 -->
-                <Grid x:Name="EntryHeader" Grid.Row="0" Margin="8,0,8,6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="110"/>
-                        <ColumnDefinition Width="150"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{DynamicResource VersionSettings.Name}"
-                               FontSize="11" Foreground="#888888"/>
-                    <TextBlock Grid.Column="1"
-                               Text="{DynamicResource VersionSettings.Size}"
-                               FontSize="11" Foreground="#888888"
-                               HorizontalAlignment="Right"/>
-                    <TextBlock Grid.Column="2"
-                               Text="{DynamicResource VersionSettings.Modified}"
-                               FontSize="11" Foreground="#888888"
-                               HorizontalAlignment="Right"/>
+            <!-- 分类侧栏 -->
+            <Border Grid.Column="0" Background="#FAFAFA" CornerRadius="12" BorderBrush="#E0E0E0"
+                    BorderThickness="1" Padding="10,12,10,10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="NavTitle" Grid.Row="0" Text="内容管理" FontSize="12" FontWeight="SemiBold"
+                               Foreground="#374151" Margin="8,0,0,8"/>
+                    <ListBox x:Name="CategoryList" Grid.Row="1" BorderThickness="0"
+                             local:SmoothScroll.IsEnabled="True"
+                             Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectionChanged="CategoryList_SelectionChanged">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Padding" Value="12,9"/>
+                                <Setter Property="Margin" Value="0,1"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="bd" Background="Transparent" CornerRadius="6"
+                                                    Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="bd" Property="Background" Value="#EDEDED"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="bd" Property="Background" Value="#EEF0FF"/>
+                                                    <Setter Property="Foreground" Value="#4F46E5"/>
+                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding Display}" FontSize="13"
+                                               Foreground="#333333" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding CountText}" FontSize="10"
+                                               Foreground="#9CA3AF" VerticalAlignment="Center"
+                                               HorizontalAlignment="Right" Margin="8,0,0,0"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="2" Margin="6,8,6,0">
+                        <Border Height="1" Background="#F0F2F7" Margin="0,0,0,7"/>
+                        <TextBlock x:Name="ContextHintText" FontSize="10" Foreground="#9CA3AF"
+                                   TextWrapping="Wrap" LineHeight="17"
+                                   Text="右键存档可复制；在任意版本空白处右键可粘贴存档。"/>
+                    </StackPanel>
                 </Grid>
+            </Border>
 
-                <ListBox x:Name="EntryList"
-                         Grid.Row="1"
-                         BorderThickness="0"
-                         Background="Transparent"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         MouseDoubleClick="EntryList_MouseDoubleClick">
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem">
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                            <Setter Property="Padding" Value="8,6"/>
-                            <Setter Property="Margin" Value="0,1"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="bd"
-                                                Background="Transparent"
-                                                CornerRadius="6"
-                                                Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="bd" Property="Background" Value="#F5F5F5"/>
-                                            </Trigger>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter TargetName="bd" Property="Background" Value="#EEF0FF"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ListBox.ItemContainerStyle>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="110"/>
-                                    <ColumnDefinition Width="150"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding Name}"
-                                           FontSize="12" Foreground="#333333"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding SizeText}"
-                                           FontSize="11" Foreground="#999999"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2"
-                                           Text="{Binding ModifiedText}"
-                                           FontSize="11" Foreground="#999999"
-                                           HorizontalAlignment="Right"
-                                           VerticalAlignment="Center"/>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+            <!-- 右侧内容区 -->
+            <Border x:Name="ContentArea" Grid.Column="2" Background="White" CornerRadius="14"
+                    BorderBrush="#E8EBF2" BorderThickness="1" Padding="16,14,16,12">
+                <Border.Effect>
+                    <DropShadowEffect Color="#1F2937" BlurRadius="22" ShadowDepth="2"
+                                      Opacity="0.06" Direction="270"/>
+                </Border.Effect>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-                <TextBlock x:Name="EmptyText"
-                           Grid.Row="1"
-                           Text="{DynamicResource VersionSettings.Empty}"
-                           FontSize="12" Foreground="#BBBBBB"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           Visibility="Collapsed"/>
+                    <!-- 分类标题 + 搜索 -->
+                    <Grid Grid.Row="0" Margin="2,0,2,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="190"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="CategoryTitle" Text="全部内容" FontSize="16" FontWeight="SemiBold"
+                                       Foreground="#111827"/>
+                            <TextBlock x:Name="CategorySubtitle" FontSize="10.5" Foreground="#9CA3AF"
+                                       Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <Button x:Name="OpenTelemetryButton" Grid.Column="1" Content="遥测记录"
+                                Style="{StaticResource SettingsSmallButtonStyle}"
+                                Height="30" Padding="10,0" FontSize="11" Margin="0,0,8,0"
+                                VerticalAlignment="Center" Visibility="Collapsed"
+                                Click="OpenTelemetryButton_Click"/>
+                        <Grid Grid.Column="2" VerticalAlignment="Center">
+                            <Border Background="#F7F8FC" CornerRadius="8" BorderBrush="#E8EBF2" BorderThickness="1" Height="32">
+                                <Grid>
+                                    <TextBox x:Name="SearchBox" BorderThickness="0" Background="Transparent"
+                                             VerticalContentAlignment="Center" FontSize="11.5" Margin="10,0"
+                                             Foreground="#111827" TextChanged="SearchBox_TextChanged"/>
+                                    <TextBlock x:Name="SearchPlaceholder" Text="搜索当前分类..."
+                                               FontSize="11.5" Foreground="#9CA3AF" Margin="12,0"
+                                               VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Grid>
 
-                <!-- 服务器列表（servers.dat）：每条后面带 编辑 / 删除 -->
-                <ListBox x:Name="ServerListBox"
-                         Grid.Row="1"
-                         BorderThickness="0"
-                         Background="Transparent"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         Visibility="Collapsed">
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem">
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                            <Setter Property="Padding" Value="8,6"/>
-                            <Setter Property="Margin" Value="0,1"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="bd"
-                                                Background="Transparent"
-                                                CornerRadius="6"
-                                                Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="bd" Property="Background" Value="#F5F5F5"/>
-                                            </Trigger>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter TargetName="bd" Property="Background" Value="#EEF0FF"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ListBox.ItemContainerStyle>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
+                    <!-- 列表列头 -->
+                    <Grid x:Name="EntryHeader" Grid.Row="1" Margin="4,0,4,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="46"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="82"/>
+                            <ColumnDefinition Width="128"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="1" Text="{DynamicResource VersionSettings.Name}"
+                                   FontSize="10.5" Foreground="#9CA3AF"/>
+                        <TextBlock Grid.Column="2" Text="{DynamicResource VersionSettings.Size}"
+                                   FontSize="10.5" Foreground="#9CA3AF" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Column="3" Text="{DynamicResource VersionSettings.Modified}"
+                                   FontSize="10.5" Foreground="#9CA3AF" HorizontalAlignment="Right"/>
+                    </Grid>
 
-                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <TextBlock Text="{Binding Name}"
-                                               FontSize="13" Foreground="#333333"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding Ip}"
-                                               FontSize="11" Foreground="#999999"
-                                               Margin="0,2,0,0"
-                                               TextTrimming="CharacterEllipsis"/>
-                                </StackPanel>
+                    <!-- 文件/文件夹列表 -->
+                    <ListBox x:Name="EntryList" Grid.Row="2"
+                             local:SmoothScroll.IsEnabled="True"
+                             BorderThickness="0" Background="Transparent"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             MouseDoubleClick="EntryList_MouseDoubleClick">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Padding" Value="4,5"/>
+                                <Setter Property="Margin" Value="0,1"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="bd" Background="Transparent" CornerRadius="8"
+                                                    Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="bd" Property="Background" Value="#F7F8FC"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="bd" Property="Background" Value="#EEF2FF"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="46"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="82"/>
+                                        <ColumnDefinition Width="128"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="36" Height="36" CornerRadius="9" Background="{Binding AccentBrush}">
+                                        <Grid>
+                                            <TextBlock Text="{Binding BadgeText}" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="White" HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" Visibility="{Binding BadgeVisibility}"/>
+                                            <Border CornerRadius="9" Background="{Binding IconBrush}"
+                                                    Visibility="{Binding IconVisibility}"/>
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,6,0">
+                                        <TextBlock Text="{Binding Name}" FontSize="12.5" Foreground="#1F2937"
+                                                   FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding SubText}" FontSize="10" Foreground="#9CA3AF"
+                                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="11"
+                                               Foreground="#6B7280" HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding ModifiedText}" FontSize="10.5"
+                                               Foreground="#9CA3AF" HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
-                                <StackPanel Grid.Column="1"
-                                            Orientation="Horizontal"
-                                            VerticalAlignment="Center">
-                                    <Button Content="{DynamicResource VersionSettings.Edit}"
-                                            Style="{StaticResource SecondaryButtonStyle}"
-                                            Height="28" Padding="12,0" FontSize="11"
-                                            Margin="0,0,6,0"
-                                            Tag="{Binding}"
-                                            Click="ServerEdit_Click"/>
-                                    <Button Content="{DynamicResource VersionSettings.Delete}"
-                                            Style="{StaticResource SecondaryButtonStyle}"
-                                            Height="28" Padding="12,0" FontSize="11"
-                                            Foreground="#E53935"
-                                            Tag="{Binding}"
-                                            Click="ServerDelete_Click"/>
-                                </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                    <TextBlock x:Name="EmptyText" Grid.Row="2"
+                               Text="{DynamicResource VersionSettings.Empty}"
+                               FontSize="12" Foreground="#9CA3AF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="Collapsed"/>
 
-                <TextBlock x:Name="ServerEmptyText"
-                           Grid.Row="1"
-                           Text="{DynamicResource VersionSettings.NoServers}"
-                           FontSize="12" Foreground="#BBBBBB"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           Visibility="Collapsed"/>
+                    <!-- 服务器列表（servers.dat） -->
+                    <ListBox x:Name="ServerListBox" Grid.Row="2"
+                             local:SmoothScroll.IsEnabled="True"
+                             BorderThickness="0" Background="Transparent"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             Visibility="Collapsed">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Padding" Value="6,6"/>
+                                <Setter Property="Margin" Value="0,1"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="bd" Background="Transparent" CornerRadius="8"
+                                                    Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="bd" Property="Background" Value="#F7F8FC"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="bd" Property="Background" Value="#EEF2FF"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding Name}" FontSize="12.5" Foreground="#1F2937"
+                                                   FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Ip}" FontSize="10.5" Foreground="#9CA3AF"
+                                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="{DynamicResource VersionSettings.Edit}"
+                                                Style="{StaticResource SettingsSmallButtonStyle}"
+                                                Height="26" Padding="10,0" FontSize="10.5" Margin="0,0,6,0"
+                                                Tag="{Binding}" Click="ServerEdit_Click"/>
+                                        <Button Content="{DynamicResource VersionSettings.Delete}"
+                                                Style="{StaticResource SettingsSmallButtonStyle}"
+                                                Height="26" Padding="10,0" FontSize="10.5"
+                                                Foreground="#DC2626" Tag="{Binding}" Click="ServerDelete_Click"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
-                <Button x:Name="AddServerButton"
-                        Grid.Row="2"
-                        Content="{DynamicResource VersionSettings.Add}"
-                        Style="{StaticResource PrimaryButtonStyle}"
-                        Height="28" Padding="14,0" FontSize="11"
-                        HorizontalAlignment="Left"
-                        Margin="0,8,0,0"
-                        Visibility="Collapsed"
-                        Click="AddServer_Click"/>
+                    <TextBlock x:Name="ServerEmptyText" Grid.Row="2"
+                               Text="{DynamicResource VersionSettings.NoServers}"
+                               FontSize="12" Foreground="#9CA3AF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="Collapsed"/>
 
-                <Button Grid.Row="2"
-                        Content="{DynamicResource VersionSettings.Refresh}"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        Height="28" Padding="12,0" FontSize="11"
-                        HorizontalAlignment="Right"
-                        Margin="0,8,0,0"
-                        Click="Refresh_Click"/>
-            </Grid>
+                    <!-- 底部状态 & 操作 -->
+                    <Grid Grid.Row="3" Margin="2,9,2,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="StatusText" FontSize="10.5" Foreground="#6B7280"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Text="右键条目可复制、打开位置、重命名或删除。"/>
+                        <Button x:Name="AddServerButton" Grid.Column="1"
+                                Content="{DynamicResource VersionSettings.Add}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Height="28" Padding="14,0" FontSize="11"
+                                Visibility="Collapsed" Click="AddServer_Click"/>
+                    </Grid>
+                </Grid>
+            </Border>
         </Grid>
+        <!-- 存档 NBT 编辑覆盖页 -->
+        <local:SaveNbtEditorView x:Name="SaveEditorView" Grid.RowSpan="2"
+                                   Visibility="Collapsed"
+                                   BackRequested="SaveEditorView_BackRequested"
+                                   Saved="SaveEditorView_Saved"/>
     </Grid>
 </UserControl>

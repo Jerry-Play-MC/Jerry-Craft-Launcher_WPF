@@ -46,7 +46,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (IsFileLocked(Path.Combine(officialDir, "launcher_log.txt"))) return true;
                 if (IsFileLocked(Path.Combine(officialDir, "launcher_cef_log.txt"))) return true;
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/OfficialLauncherTools.cs:49");
+ }
             return IsOfficialLauncherProcessRunning();
         }
 
@@ -64,9 +66,56 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     return false;
                 }
             }
-            catch (IOException) { return true; }
-            catch (UnauthorizedAccessException) { return false; }
-            catch { return false; }
+            catch (IOException)
+            {
+                // 文件被占用（共享冲突）正是“官方启动器正在运行”的预期检测信号，不是错误，不能每秒写异常日志。
+                return true;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                RecordProbeErrorOnce(ex, "IsFileLocked 无权限访问官方启动器日志: " + path);
+                return false;
+            }
+            catch (Exception ex)
+            {
+                RecordProbeErrorOnce(ex, "IsFileLocked 检查官方启动器日志失败: " + path);
+                return false;
+            }
+        }
+
+        private static DateTime _lastProbeErrorUtc = DateTime.MinValue;
+        private static int _suppressedProbeErrorCount;
+        private static readonly object _probeErrorLogLock = new object();
+
+        /// <summary>
+        /// 官启监测每秒运行一次；对预期会频繁出现的探测异常做限流，避免把日志刷爆。
+        /// 被限流的异常不会被静默丢弃：计数后在下一次实际记录时把期间累计次数一并写入日志。
+        /// </summary>
+        private static void RecordProbeErrorOnce(Exception ex, string context)
+        {
+            try
+            {
+                int suppressed;
+                lock (_probeErrorLogLock)
+                {
+                    DateTime now = DateTime.UtcNow;
+                    if (now - _lastProbeErrorUtc < TimeSpan.FromMinutes(5))
+                    {
+                        _suppressedProbeErrorCount++;
+                        return;
+                    }
+                    suppressed = _suppressedProbeErrorCount;
+                    _suppressedProbeErrorCount = 0;
+                    _lastProbeErrorUtc = now;
+                }
+                App.AppLog.RecordCaught(ex, context +
+                    "（探测异常已限流：5 分钟窗口；此前窗口另有 " + suppressed + " 次同类异常累计于此）");
+            }
+            catch (Exception logEx)
+            {
+                System.Diagnostics.Trace.WriteLine("[OfficialLauncherTools] 记录探测异常失败: " + logEx);
+                lock (_probeErrorLogLock) { _suppressedProbeErrorCount++; }
+            }
         }
 
         private static bool IsOfficialLauncherProcessRunning()
@@ -88,26 +137,25 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         // Java 游戏本体是 javaw.exe，基岩版是 Minecraft.Windows.exe，不会误判。
                         if (string.Equals(name, "Minecraft", StringComparison.OrdinalIgnoreCase))
                             return true;
-
-                        string title = null;
-                        try { title = p.MainWindowTitle; } catch { }
-                        if (!string.IsNullOrEmpty(title) &&
-                            title.IndexOf("Minecraft Launcher", StringComparison.OrdinalIgnoreCase) >= 0)
-                            return true;
-
-                        string path = null;
-                        try { path = p.MainModule != null ? p.MainModule.FileName : null; }
-                        catch { }
-                        if (!string.IsNullOrEmpty(path) &&
-                            (path.IndexOf("MinecraftLauncher", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                             path.IndexOf("Minecraft Launcher", StringComparison.OrdinalIgnoreCase) >= 0))
-                            return true;
                     }
-                    catch { }
-                    finally { try { p.Dispose(); } catch { } }
+                    catch (Exception ex)
+                    {
+                        // 不读取 MainModule / MainWindowTitle：32 位启动器读取 64 位进程的模块会抛
+                        // “32 位进程无法访问 64 位进程的模块”，每秒每进程一条会刷爆日志。
+                        // 只用不触发跨位数访问的 ProcessName；意外失败做限流记录。
+                        RecordProbeErrorOnce(ex, "枚举官方启动器进程名失败");
+                    }
+                    finally
+                    {
+                        try { p.Dispose(); }
+                        catch (Exception disposeEx) { RecordProbeErrorOnce(disposeEx, "释放 Process 对象失败"); }
+                    }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                RecordProbeErrorOnce(ex, "Process.GetProcesses 枚举进程失败");
+            }
             return false;
         }
 
@@ -201,10 +249,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         if (!Directory.Exists(sourceFull) && Directory.Exists(targetFull))
                         {
                             try { Directory.Move(targetFull, sourceFull); }
-                            catch { CopyTree(targetFull, sourceFull, new OfficialToolResult(), null, true, false); }
+                            catch (Exception __jclEx) {
+                                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/OfficialLauncherTools.cs:204");
+ CopyTree(targetFull, sourceFull, new OfficialToolResult(), null, true, false); }
                         }
                     }
-                    catch { }
+                    catch (Exception __jclEx) {
+                        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/OfficialLauncherTools.cs:207");
+ }
                 }
                 throw;
             }
@@ -213,7 +265,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static bool IsReparsePoint(string path)
         {
             try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
-            catch { return false; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/OfficialLauncherTools.cs:216");
+ return false; }
         }
 
         private static void CreateJunction(string linkPath, string targetPath)
@@ -266,7 +320,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Directory.CreateDirectory(dstFull);
 
             bool isolated = true;
-            try { isolated = SettingsManager.GetIsolationGameData(); } catch { }
+            try { isolated = SettingsManager.GetIsolationGameData(); } catch (Exception __jclEx) {
+    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/OfficialLauncherTools.cs:269");
+ }
 
             log?.Invoke("[导入] 开始复制到官方启动器：" + dstFull);
 
@@ -477,6 +533,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/OfficialLauncherTools.cs:478");
+
                 result.Errors.Add(Path.GetFileName(src) + ": " + ex.Message);
                 log?.Invoke("[复制失败] " + src + " -> " + dst + " : " + ex.Message);
             }
@@ -489,20 +547,26 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             try { Directory.CreateDirectory(destDir); }
             catch (Exception ex)
             {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/OfficialLauncherTools.cs:490");
+
                 result.Errors.Add(destDir + ": " + ex.Message);
                 return;
             }
 
             string[] files;
             try { files = Directory.GetFiles(sourceDir); }
-            catch (Exception ex) { result.Errors.Add(sourceDir + ": " + ex.Message); files = new string[0]; }
+            catch (Exception ex) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/OfficialLauncherTools.cs:498");
+ result.Errors.Add(sourceDir + ": " + ex.Message); files = new string[0]; }
 
             foreach (var file in files)
                 CopySingleFile(file, Path.Combine(destDir, Path.GetFileName(file)), result, log, merge);
 
             string[] dirs;
             try { dirs = Directory.GetDirectories(sourceDir); }
-            catch (Exception ex) { result.Errors.Add(sourceDir + ": " + ex.Message); dirs = new string[0]; }
+            catch (Exception ex) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/OfficialLauncherTools.cs:505");
+ result.Errors.Add(sourceDir + ": " + ex.Message); dirs = new string[0]; }
 
             foreach (var dir in dirs)
             {

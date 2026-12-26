@@ -24,7 +24,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             try
             {
-                try { Console.OutputEncoding = Encoding.GetEncoding(936); } catch { }
+                try { Console.OutputEncoding = Encoding.GetEncoding(936); }
+                catch (IOException ex)
+                {
+                    // GUI 启动器没有控制台句柄时这是预期行为；记录正常信息即可，不应每次启动写 ERROR 堆栈。
+                    recordLog(LogLevel.Info, "[启动] 当前没有可用的控制台输出句柄，跳过 Console.OutputEncoding 设置: " + ex.Message);
+                }
+                catch (Exception ex)
+                {
+                    recordLog(LogLevel.Warn, "[启动] 设置 Console.OutputEncoding 失败: " + ex.Message);
+                }
                 LastExitCode = -1;
                 LastLaunchFailed = false;
 
@@ -41,8 +50,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     javaBaseDir = javaBaseDir.Trim().Trim('"');
                     if (!Directory.Exists(javaBaseDir))
-                        throw new DirectoryNotFoundException(
-                            $"Java 基准目录不存在：{javaBaseDir}");
+                    {
+                        // 这只是“额外扫描”的 Java 根目录（默认 C:\Program Files\Java）。全新系统 /
+                        // 只用启动器内置 Java 的机器上没有它很正常，不能因此阻止使用已安装的内置 Java。
+                        recordLog(LogLevel.Warn,
+                            $"[检测] 可选 Java 基准目录不存在，继续使用内置 Java / 注册表探测：{javaBaseDir}");
+                    }
                 }
 
                 bool isClient = launchType.Equals("client", StringComparison.OrdinalIgnoreCase);
@@ -151,7 +164,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             catch (Exception ex)
             {
                 try { Console.Error.WriteLine($"[错误] {ex.GetType().Name}: {ex.Message}"); }
-                catch { }
+                catch (Exception __jclEx) {
+                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/Program.cs:158");
+ }
+                App.AppLog.RecordCaught(ex,
+                    "GameLauncher.Run failed: launchType=" + launchType +
+                    ", folderPath=" + folderPath + ", version=" + launchVersion);
                 LastLaunchFailed = true;
                 return 1;
             }
@@ -187,7 +205,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         return BaseLoaderLauncher.InferJavaMajorFromGameVersion(m.Groups[1].Value);
                 }
             }
-            catch { }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/Program.cs:197");
+ }
             return 8;
         }
 
@@ -200,7 +220,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             string[] jsons;
             try { jsons = Directory.GetFiles(folder, "*.json", SearchOption.TopDirectoryOnly); }
-            catch { jsons = new string[0]; }
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/Program.cs:210");
+ jsons = new string[0]; }
 
             if (jsons.Length == 0)
                 throw new FileNotFoundException($"在 {folder} 下未找到任何版本 JSON");
@@ -272,8 +294,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 string json = File.ReadAllText(versionJsonPath, Encoding.UTF8);
                 root = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/Program.cs:282");
+
                 result.Type = LoaderType.Unknown;
                 return result;
             }

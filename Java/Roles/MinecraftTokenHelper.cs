@@ -41,8 +41,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)
                     .AddSeconds(exp);
             }
-            catch
-            {
+            catch (Exception __jclEx) {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Roles/MinecraftTokenHelper.cs:44");
+
                 return DateTime.MinValue;
             }
         }
