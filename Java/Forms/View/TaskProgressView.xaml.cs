@@ -38,8 +38,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Java.Forms.View
                 }
                 else if (tag == "remove")
                 {
-                    bool running = group.State == TaskState.Running || group.State == TaskState.Pending;
-                    item.IsEnabled = !running;
+                    // 运行中的任务也允许删除；点击删除会同时取消后台任务。
+                    item.IsEnabled = true;
                 }
             }
         

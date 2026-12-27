@@ -57,7 +57,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         public static void InstallClient(string version, string minecraftDir, string loaderParam,
     TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null,
-    ManualResetEventSlim vanillaClientJarReady = null, string vanillaVersionDir = null)
+    ManualResetEventSlim vanillaClientJarReady = null, string vanillaVersionDir = null,
+    string resolvedVersionId = null)
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
@@ -78,7 +79,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             ct.ThrowIfCancellationRequested();
             recordLog(LogLevel.Info, $"[Quilt] 开始安装客户端 Quilt {version}");
 
-            string loaderVersion = ResolveLoaderVersion(version, loaderParam);
+            string loaderVersion = null;
+            const string idPrefix = "quilt-loader-";
+            string idSuffix = "-" + version;
+            if (!string.IsNullOrEmpty(resolvedVersionId) &&
+                resolvedVersionId.StartsWith(idPrefix, StringComparison.OrdinalIgnoreCase) &&
+                resolvedVersionId.EndsWith(idSuffix, StringComparison.OrdinalIgnoreCase) &&
+                resolvedVersionId.Length > idPrefix.Length + idSuffix.Length)
+                loaderVersion = resolvedVersionId.Substring(idPrefix.Length,
+                    resolvedVersionId.Length - idPrefix.Length - idSuffix.Length);
+            if (string.IsNullOrEmpty(loaderVersion))
+                loaderVersion = ResolveLoaderVersion(version, loaderParam);
             if (string.IsNullOrEmpty(loaderVersion))
                 throw new Exception("无法获取 Quilt Loader 版本");
             recordLog(LogLevel.Info, $"[Quilt] 使用 Loader 版本: {loaderVersion}");
@@ -642,6 +653,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         {
                             if (nextIndex >= tasks.Count) return;
                             task = tasks[nextIndex++];
+                            if (tasks.Count - nextIndex <= 5) SmartDownloader.SetTailMode(true);
                         }
 
                         try
@@ -720,17 +732,20 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (url.StartsWith(QUILT_META, StringComparison.OrdinalIgnoreCase))
                 return VersionSourceHelper.Build(
                     new[] { url },
-                    new[] { BMCL_BASE + "/quilt-meta" + url.Substring(QUILT_META.Length) });
+                    new[] { BMCL_BASE + "/quilt-meta" + url.Substring(QUILT_META.Length) },
+                    VersionSourceHelper.CategoryLoaderVersion);
 
             if (url.StartsWith(QUILT_MAVEN, StringComparison.OrdinalIgnoreCase))
                 return VersionSourceHelper.Build(
                     new[] { url },
-                    new[] { BMCL_BASE + "/maven" + url.Substring(QUILT_MAVEN.Length) });
+                    new[] { BMCL_BASE + "/maven/" + url.Substring(QUILT_MAVEN.Length).TrimStart('/') },
+                    VersionSourceHelper.CategoryLoaderLibrary);
 
             if (url.StartsWith(FABRIC_MAVEN, StringComparison.OrdinalIgnoreCase))
                 return VersionSourceHelper.Build(
                     new[] { url },
-                    new[] { BMCL_BASE + "/maven" + url.Substring(FABRIC_MAVEN.Length) });
+                    new[] { BMCL_BASE + "/maven/" + url.Substring(FABRIC_MAVEN.Length).TrimStart('/') },
+                    VersionSourceHelper.CategoryLoaderLibrary);
 
             return new[] { url };
         }
@@ -862,7 +877,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 catch (Exception ex) { throw new Exception($"[Quilt] 创建目录失败: {dir}", ex); }
             }
 
-            string tmpPath = dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string tmpPath = DownloadTempPath.Create(dest);
             string[] urls = BuildUrlCandidates(url);
             Exception lastEx = null;
 
@@ -1077,6 +1092,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             // 无论是否 inheritsFrom，都强制改 id
             quiltRoot["id"] = versionId;
+            quiltRoot["jar"] = versionId;
 
             if (!quiltRoot.ContainsKey("inheritsFrom"))
             {
@@ -1109,6 +1125,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 if (kv.Key == "inheritsFrom") continue;
                 if (kv.Key == "libraries") continue;
+                if (kv.Key == "minecraftArguments") continue;
                 merged[kv.Key] = kv.Value;
             }
 
@@ -1121,6 +1138,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var mergedArgs = MergeArguments(quiltRoot, parentRoot);
             if (mergedArgs != null)
                 merged["arguments"] = mergedArgs;
+            string combinedMcArgs = VersionJsonMergeHelper.CombineMinecraftArguments(quiltRoot, parentRoot);
+            if (combinedMcArgs != null)
+                merged["minecraftArguments"] = combinedMcArgs;
 
             try
             {
@@ -1138,40 +1158,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static List<object> MergeLibraries(Dictionary<string, object> quiltRoot,
                                                     Dictionary<string, object> parentRoot)
         {
-            var result = new List<object>();
-            var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            if (quiltRoot.ContainsKey("libraries"))
-            {
-                var libs = quiltRoot["libraries"] as ArrayList;
-                if (libs != null)
-                {
-                    foreach (var lib in libs)
-                    {
-                        var dict = lib as Dictionary<string, object>;
-                        if (dict == null || !dict.ContainsKey("name")) continue;
-                        string name = dict["name"].ToString();
-                        if (seenNames.Add(name)) result.Add(lib);
-                    }
-                }
-            }
-
-            if (parentRoot.ContainsKey("libraries"))
-            {
-                var libs = parentRoot["libraries"] as ArrayList;
-                if (libs != null)
-                {
-                    foreach (var lib in libs)
-                    {
-                        var dict = lib as Dictionary<string, object>;
-                        if (dict == null || !dict.ContainsKey("name")) continue;
-                        string name = dict["name"].ToString();
-                        if (seenNames.Add(name)) result.Add(lib);
-                    }
-                }
-            }
-
-            return result;
+            return VersionJsonMergeHelper.MergeLibraries(quiltRoot, parentRoot);
         }
 
         private static Dictionary<string, object> MergeArguments(

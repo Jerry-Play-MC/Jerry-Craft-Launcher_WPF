@@ -397,38 +397,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Dictionary<string, object> childRoot,
             Dictionary<string, object> parentRoot)
         {
-            var result = new List<object>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            if (childRoot.ContainsKey("libraries"))
-            {
-                var libs = childRoot["libraries"] as IList;
-                if (libs != null)
-                {
-                    foreach (var lib in libs)
-                    {
-                        var d = lib as Dictionary<string, object>;
-                        if (d == null || !d.ContainsKey("name")) continue;
-                        if (seen.Add(d["name"].ToString())) result.Add(lib);
-                    }
-                }
-            }
-
-            if (parentRoot.ContainsKey("libraries"))
-            {
-                var libs = parentRoot["libraries"] as IList;
-                if (libs != null)
-                {
-                    foreach (var lib in libs)
-                    {
-                        var d = lib as Dictionary<string, object>;
-                        if (d == null || !d.ContainsKey("name")) continue;
-                        if (seen.Add(d["name"].ToString())) result.Add(lib);
-                    }
-                }
-            }
-
-            return result;
+            return VersionJsonMergeHelper.MergeLibraries(childRoot, parentRoot);
         }
 
         private static Dictionary<string, object> MergeArguments(
@@ -713,7 +682,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 catch (Exception ex) { throw new Exception($"[LiteLoader] 创建目录失败: {dir}", ex); }
             }
 
-            string tmpPath = task.Dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string tmpPath = DownloadTempPath.Create(task.Dest);
             Exception lastEx = null;
             var permanentFailures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             bool isJarFile = task.Dest.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||

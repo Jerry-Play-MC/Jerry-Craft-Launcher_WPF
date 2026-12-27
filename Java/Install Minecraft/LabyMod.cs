@@ -1024,6 +1024,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         {
                             if (nextIndex >= tasks.Count) return;
                             task = tasks[nextIndex++];
+                            if (tasks.Count - nextIndex <= 5) SmartDownloader.SetTailMode(true);
                         }
 
                         try
@@ -1103,7 +1104,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
 
-            string tmpPath = task.Dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string tmpPath = DownloadTempPath.Create(task.Dest);
             Exception lastEx = null;
 
             for (int retry = 0; retry < RETRY_COUNT; retry++)

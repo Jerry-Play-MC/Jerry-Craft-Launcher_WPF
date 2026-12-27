@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -55,7 +55,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         public static List<ManifestVersion> Fetch()
         {
-            string json = DownloadString(MANIFEST_URL);
+            string json = null;
+            foreach (var url in VersionSourceHelper.Build(MANIFEST_URL,
+                         "https://bmclapi2.bangbang93.com/mc/game/version_manifest.json",
+                         VersionSourceHelper.CategoryMinecraftVersion))
+            {
+                json = DownloadString(url);
+                if (!string.IsNullOrEmpty(json)) break;
+            }
             return Parse(json);
         }
 

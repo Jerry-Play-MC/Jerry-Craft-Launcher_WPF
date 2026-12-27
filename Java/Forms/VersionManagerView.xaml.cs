@@ -65,6 +65,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private bool _uiReady;
         private bool _suppressOptions;
         private bool _busy;
+        private bool _repairRunning;
         private int _loadGeneration;
         private string _selectedName;
         private string _pendingSelectName;
@@ -781,45 +782,105 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private async void RepairButton_Click(object sender, RoutedEventArgs e)
         {
             var item = VersionListBox.SelectedItem as VersionManagerItem;
-            if (item == null || _busy) return;
+            if (item == null || _busy || _repairRunning) return;
+            _repairRunning = true;
+            string gameDir = App.Config.GameDir;
+            var cts = new CancellationTokenSource();
+            var group = TaskCenter.Instance.CreateGroup(string.Format(
+                Loc("补全版本文件 · {0}", "Repair version files · {0}", "補全版本檔案 · {0}"), item.Name));
+            group.State = TaskState.Running;
+            group.IsIndeterminate = true;
+            group.SummaryText = TaskText.Summary(TaskState.Running);
+            group.Cancellation = cts;
+            var stage = group.AddStage("检查并补全版本文件", 1);
+            TaskCenter.Instance.NotifyStateChanged();
+            VersionRepairResult result = null;
+            long[] lastProgressTick = { 0 };
+            int[] shownProgress = { 0, 0 };
+            Action<int, int> onRepairProgress = (done, total) =>
+            {
+                long now = Environment.TickCount;
+                long prev = Interlocked.Read(ref lastProgressTick[0]);
+                if (now - prev < 100 && done < total) return;
+                if (Interlocked.CompareExchange(ref lastProgressTick[0], now, prev) != prev) return;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    try
+                    {
+                        if (done < shownProgress[0]) return;
+                        shownProgress[0] = done;
+                        shownProgress[1] = total;
+                        string progressText = "已补全 " + done + "/" + total;
+                        group.IsIndeterminate = false;
+                        group.UpdateStage(stage, total > 0 ? (double)done / total : 0, progressText);
+                        if (group.State == TaskState.Running)
+                            group.SummaryText = progressText;
+                    }
+                    catch { }
+                }));
+            };
             try
             {
-                string gameDir = App.Config.GameDir;
-                SetBusy(true, Loc("正在检查版本文件完整性...", "Checking version files...", "正在檢查版本檔案完整性..."));
-                VersionRepairResult result = null;
-                try
-                {
-                    result = await Task.Run(() => VersionRepairService.Repair(
-                        item.Name, item.FolderPath, gameDir,
-                        msg => Dispatcher.BeginInvoke(new Action(() =>
-                        {
-                            try
-                            {
-                                if (BusyOverlay.Visibility == Visibility.Visible && !string.IsNullOrEmpty(msg))
-                                    BusyText.Text = msg;
-                            }
-                            catch { }
-                        })),
-                        CancellationToken.None));
-                }
-                finally { SetBusy(false, ""); }
+                result = await Task.Run(() => VersionRepairService.Repair(
+                    item.Name, item.FolderPath, gameDir,
+                    msg =>
+                    {
+                        if (string.IsNullOrEmpty(msg)) return;
+                        group.AppendLogs(new[] { msg });
+                    },
+                    cts.Token, onRepairProgress));
 
                 if (result == null)
-                {
-                    ShowMessage("一键补全文件", Loc("补全失败：没有返回结果。", "Repair failed: no result.", "補全失敗：沒有傳回結果。"));
-                    return;
-                }
+                    throw new Exception("补全失败：没有返回结果。");
+                group.IsIndeterminate = false;
                 App.AppLog.recordLog(App.AppLog.LogLevel.Info,
                     "[VersionHub] 一键补全文件完成: " + item.Name + " | " + result.Summary);
                 _selectedName = item.Name;
                 RaiseRefresh();
+
+                if (result.Failed == 0)
+                {
+                    string doneText = "已补全 " + result.Completed + "/" + result.Checked;
+                    group.UpdateStage(stage, 1, doneText);
+                    group.CompleteStage(stage);
+                    group.OverallProgress = 1;
+                    group.State = TaskState.Success;
+                    group.SummaryText = doneText;
+                }
+                else
+                {
+                    group.FailStage(stage, result.Summary);
+                    group.OverallProgress = 1;
+                    group.State = TaskState.Failed;
+                    group.SummaryText = "已补全 " + result.Completed + "/" + result.Checked;
+                }
+                TaskCenter.Instance.NotifyStateChanged();
                 ShowMessage("一键补全文件", result.ToDisplayMessage());
+            }
+            catch (OperationCanceledException)
+            {
+                group.IsIndeterminate = false;
+                group.FailStage(stage, "已取消");
+                group.State = TaskState.Failed;
+                group.SummaryText = TaskText.Summary(TaskState.Failed);
+                TaskCenter.Instance.NotifyStateChanged();
             }
             catch (Exception ex)
             {
-                SetBusy(false, "");
+                group.IsIndeterminate = false;
+                group.FailStage(stage, ex.Message);
+                if (group.State != TaskState.Failed)
+                    group.State = TaskState.Failed;
+                group.SummaryText = TaskText.Summary(TaskState.Failed);
+                TaskCenter.Instance.NotifyStateChanged();
                 App.AppLog.RecordCaught(ex, "VersionManagerView.RepairButton_Click");
                 ShowMessage("一键补全文件", Loc("补全失败：\n" + ex.Message, "Repair failed:\n" + ex.Message));
+            }
+            finally
+            {
+                _repairRunning = false;
+                cts.Dispose();
+                group.Cancellation = null;
             }
         }
 

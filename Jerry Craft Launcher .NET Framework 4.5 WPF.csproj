@@ -331,7 +331,11 @@
     <Compile Include="Java\SavesManager\LevelDatEditor26.cs" />
     <Compile Include="Java\SavesManager\SaveWorldRename.cs" />
     <Compile Include="Java\SmoothScroll.cs" />
+    <Compile Include="Java\DownloadTempPath.cs" />
+    <Compile Include="Java\ThemeManager.cs" />
+    <Compile Include="Java\VanillaPeerCache.cs" />
     <Compile Include="Java\VersionRepairService.cs" />
+    <Compile Include="Java\Install Minecraft\VersionJsonMergeHelper.cs" />
     <Compile Include="Java\Forms\Dialogs\EmbeddedDialog.xaml.cs">
       <DependentUpon>EmbeddedDialog.xaml</DependentUpon>
     </Compile>

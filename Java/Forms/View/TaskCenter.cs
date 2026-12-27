@@ -49,6 +49,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 return;
             }
 
+            // 删除运行中的任务视为取消任务，先通知后台流程停止再移除。
+            if (g.State == TaskState.Running || g.State == TaskState.Pending)
+            {
+                try { g.Cancel(); } catch { }
+            }
             if (Groups.Remove(g))
                 NotifyStateChanged();
         }

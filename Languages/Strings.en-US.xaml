@@ -377,12 +377,22 @@
     <s:String x:Key="Api.HttpError">HTTP {0} error</s:String>
     <s:String x:Key="Api.ModIdRequired">Mod ID cannot be empty</s:String>
 
+    <s:String x:Key="Settings.DarkMode">Dark mode</s:String>
+    <s:String x:Key="Settings.DarkModeDesc">Use a dark interface to reduce eye strain at night</s:String>
     <s:String x:Key="Settings.Language">Language</s:String>
     <s:String x:Key="Settings.LanguageDesc">Switch the launcher UI language. Takes effect immediately.</s:String>
 
-    <s:String x:Key="Settings.Network.Source">Version list source</s:String>
-    <s:String x:Key="Settings.Network.SourceDesc">Data source for loader version lists (Forge / NeoForge / Fabric / Quilt) in the install view. The official source is always up to date but may be slow from mainland China; the BMCLAPI mirror is fast but can lag behind.</s:String>
-    <s:String x:Key="Settings.Network.Auto">Auto (mirror first, fall back to official)</s:String>
+    <s:String x:Key="Settings.Network.Source">Download source priority</s:String>
+    <s:String x:Key="Settings.Network.SourceDesc">Choose the preferred source for each type of download. The other source is still used as a fallback if the preferred one fails.</s:String>
+    <s:String x:Key="Settings.Network.AssetSource">Asset resource source (Auto)</s:String>
+    <s:String x:Key="Settings.Network.LibrarySource">Libraries source (Auto)</s:String>
+    <s:String x:Key="Settings.Network.McVersionSource">Minecraft version list source (Auto)</s:String>
+    <s:String x:Key="Settings.Network.LoaderVersionSource">Loader version list source (BMCLAPI)</s:String>
+    <s:String x:Key="Settings.Network.LoaderInstallerSource">Loader installer source (BMCLAPI)</s:String>
+    <s:String x:Key="Settings.Network.LoaderLibrarySource">Loader libraries source (BMCLAPI)</s:String>
+    <s:String x:Key="Settings.Network.DownloadThreads">Download threads (concurrent connections, default 48)</s:String>
+    <s:String x:Key="Settings.Network.SegmentSize">Segment size KB (default 256)</s:String>
+    <s:String x:Key="Settings.Network.Auto">Auto (official first, fall back to BMCLAPI)</s:String>
     <s:String x:Key="Settings.Network.Mirror">Mirror (BMCLAPI)</s:String>
     <s:String x:Key="Settings.Network.Official">Official</s:String>
 

@@ -8,6 +8,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 using static Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog;
@@ -212,6 +213,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 libs = FilterLibraries(libs, context);
                 recordLog(LogLevel.Info, $"[{LoaderName}] 库数量: {libs.Count}");
 
+                // Forge 现代版本（如 1.16.5）的 version.json 不引用 universal jar，
+                // 但 FML 启动时固定检查它。旧版安装器曾把它当构建库误删，这里自动补齐。
+                EnsureForgeRuntimeLibraries(context, libs);
+
                 string assetIndexId = GetAssetIndexId(root, context.MinecraftDir);
                 bool skipFileIntegrityCheck = false;
                 try { skipFileIntegrityCheck = SettingsManager.GetSkipFileIntegrityCheck(); }
@@ -289,6 +294,67 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ============================================================
         //   文件资源完整性检查（Libraries + Assets）
         // ============================================================
+        private void EnsureForgeRuntimeLibraries(LaunchContext context,
+            List<Dictionary<string, object>> libs)
+        {
+            if (!string.Equals(LoaderName, "Forge", StringComparison.OrdinalIgnoreCase)) return;
+            if (libs == null) return;
+            bool hasModLauncher = false;
+            string forgeVersion = null;
+            foreach (var lib in libs)
+            {
+                string name = JsonHelper.GetString(lib, "name");
+                if (string.IsNullOrEmpty(name)) continue;
+                if (name.StartsWith("cpw.mods:modlauncher:", StringComparison.OrdinalIgnoreCase))
+                    hasModLauncher = true;
+                var parts = name.Split(':');
+                if (parts.Length >= 3 &&
+                    string.Equals(parts[0], "net.minecraftforge", StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(parts[1], "forge", StringComparison.OrdinalIgnoreCase))
+                    forgeVersion = parts[2];
+            }
+            if (!hasModLauncher || string.IsNullOrEmpty(forgeVersion)) return;
+
+            string rel = "net/minecraftforge/forge/" + forgeVersion +
+                         "/forge-" + forgeVersion + "-universal.jar";
+            string full = Path.Combine(context.MinecraftDir, "libraries",
+                rel.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(full) && new FileInfo(full).Length > 0) return;
+
+            string official = "https://maven.minecraftforge.net/" + rel;
+            string mirror = "https://bmclapi2.bangbang93.com/maven/" + rel;
+            string[] urls = VersionSourceHelper.Build(new[] { official }, new[] { mirror },
+                VersionSourceHelper.CategoryLibrary);
+            Exception lastEx = null;
+            recordLog(LogLevel.Warn, $"[Forge] 缺少运行库，自动补全: {rel}");
+            foreach (var url in urls)
+            {
+                try
+                {
+                    DownloadFileSimple(url, full);
+                    if (!File.Exists(full) || new FileInfo(full).Length == 0)
+                        throw new IOException("下载结果为空");
+                    // 简单确认得到的是可用 jar，而不是错误页面。
+                    using (var fs = File.OpenRead(full))
+                    {
+                        int b1 = fs.ReadByte(), b2 = fs.ReadByte();
+                        if (b1 != 0x50 || b2 != 0x4b)
+                            throw new InvalidDataException("下载内容不是有效 jar");
+                    }
+                    recordLog(LogLevel.Info, $"[Forge] 已自动补全 Forge universal jar: {full}");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    lastEx = ex;
+                    try { if (File.Exists(full)) File.Delete(full); }
+                    catch (Exception delEx) { App.AppLog.RecordCaught(delEx, "Forge universal jar 下载失败清理: " + full); }
+                    recordLog(LogLevel.Warn, $"[Forge] 自动补全失败（{url}）: {ex.Message}");
+                }
+            }
+            throw new Exception("[Forge] 缺少运行库且自动补全失败: " + rel, lastEx);
+        }
+
         protected void CheckAndDownloadFiles(
             LaunchContext context, string os, List<Dictionary<string, object>> libs, string assetIndexId)
         {
@@ -362,25 +428,33 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     if (File.Exists(full))
                     {
                         long actualSize = new FileInfo(full).Length;
-                        bool sizeOk = actualSize > 0 && (expectedLibSize <= 0 || actualSize == expectedLibSize);
-                        if (!sizeOk)
+                        if (actualSize > 0 && !string.IsNullOrEmpty(expectedLibSha1))
                         {
-                            if (actualSize > 0)
-                                recordLog(LogLevel.Warn,
-                                    $"[{LoaderName}] [Files] 大小不符，重新检查/下载: {relPath}（{actualSize}/{expectedLibSize}）");
-                        }
-                        else if (!skipSha1 && !string.IsNullOrEmpty(expectedLibSha1))
-                        {
-                            string actualSha1 = ComputeFileSha1(full);
-                            if (!string.Equals(actualSha1, expectedLibSha1, StringComparison.OrdinalIgnoreCase))
-                                recordLog(LogLevel.Warn,
-                                    $"[{LoaderName}] [Files] SHA-1 不符，重新下载: {relPath}（期望 {expectedLibSha1}，实际 {actualSha1}）");
-                            else
+                            // SHA-1 是内容身份依据；LabyMod 等接口的 size 元数据可能滞后，不能因 size 不符直接重下。
+                            if (skipSha1 && expectedLibSize > 0 && actualSize == expectedLibSize)
                                 exists = true;
+                            else
+                            {
+                                string actualSha1 = ComputeFileSha1(full);
+                                if (string.Equals(actualSha1, expectedLibSha1, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    exists = true;
+                                    if (expectedLibSize > 0 && actualSize != expectedLibSize)
+                                        recordLog(LogLevel.Warn,
+                                            $"[{LoaderName}] [Files] 大小元数据不一致但 SHA-1 一致，视为完整: {relPath}（{actualSize}/{expectedLibSize}）");
+                                }
+                                else
+                                    recordLog(LogLevel.Warn,
+                                        $"[{LoaderName}] [Files] SHA-1 不符，重新下载: {relPath}（期望 {expectedLibSha1}，实际 {actualSha1}）");
+                            }
                         }
                         else
                         {
-                            exists = true;
+                            bool sizeOk = actualSize > 0 && (expectedLibSize <= 0 || actualSize == expectedLibSize);
+                            if (sizeOk) exists = true;
+                            else if (actualSize > 0)
+                                recordLog(LogLevel.Warn,
+                                    $"[{LoaderName}] [Files] 大小不符，重新检查/下载: {relPath}（{actualSize}/{expectedLibSize}）");
                         }
                     }
                 }
@@ -418,9 +492,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         long actualSize = new FileInfo(full).Length;
                         string actualSha1 = ComputeFileSha1(full);
-                        if ((expectedLibSize > 0 && actualSize != expectedLibSize) ||
-                            (!string.IsNullOrEmpty(expectedLibSha1) &&
-                             !string.Equals(actualSha1, expectedLibSha1, StringComparison.OrdinalIgnoreCase)))
+                        bool invalid;
+                        if (!string.IsNullOrEmpty(expectedLibSha1))
+                        {
+                            invalid = !string.Equals(actualSha1, expectedLibSha1, StringComparison.OrdinalIgnoreCase);
+                            if (!invalid && expectedLibSize > 0 && actualSize != expectedLibSize)
+                                recordLog(LogLevel.Warn,
+                                    $"[{LoaderName}] [Files] 下载内容 SHA-1 一致但大小元数据不符，视为完整: {relPath}（{actualSize}/{expectedLibSize}）");
+                        }
+                        else invalid = expectedLibSize > 0 && actualSize != expectedLibSize;
+                        if (invalid)
                         {
                             try { File.Delete(full); } catch (Exception delEx) { App.AppLog.RecordCaught(delEx, "删除校验失败的 library 失败: " + full); }
                             throw new Exception($"SHA1/大小校验失败：期望 {expectedLibSha1}/{expectedLibSize}，实际 {actualSha1}/{actualSize}");
@@ -507,6 +588,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string objectsDir = Path.Combine(assetsDir, "objects");
             int missing = 0, downloaded = 0, failed = 0;
+            var missingAssets = new List<Tuple<string, string, string, string, long>>();
+            object statLock = new object();
 
             foreach (var kv in objects)
             {
@@ -528,25 +611,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     if (File.Exists(full))
                     {
                         long actualSize = new FileInfo(full).Length;
-                        if (actualSize > 0 && (expectedSize <= 0 || actualSize == expectedSize))
+                        if (actualSize > 0)
                         {
-                            if (!skipSha1)
+                            if (skipSha1 && (expectedSize <= 0 || actualSize == expectedSize))
+                            {
+                                exists = true;
+                            }
+                            else
                             {
                                 string actualSha1 = ComputeFileSha1(full);
                                 if (!string.Equals(actualSha1, hash, StringComparison.OrdinalIgnoreCase))
                                     recordLog(LogLevel.Warn,
                                         $"[{LoaderName}] [Assets] SHA-1 不符，重新下载: {kv.Key}（期望 {hash}，实际 {actualSha1}）");
                                 else
+                                {
                                     exists = true;
-                            }
-                            else
-                            {
-                                exists = true;
+                                    if (expectedSize > 0 && actualSize != expectedSize)
+                                        recordLog(LogLevel.Warn,
+                                            $"[{LoaderName}] [Assets] 大小元数据不一致但 SHA-1 一致，视为完整: {kv.Key}（{actualSize}/{expectedSize}）");
+                                }
                             }
                         }
-                        else if (actualSize > 0)
-                            recordLog(LogLevel.Warn,
-                                $"[{LoaderName}] [Assets] 大小不符，重新下载: {kv.Key}（{actualSize}/{expectedSize}）");
                     }
                 }
                 catch (Exception __jclEx) {
@@ -557,36 +642,80 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 missing++;
 
                 string url = $"https://resources.download.minecraft.net/{subDir}/{hash}";
-                try
+                if (File.Exists(full))
                 {
-                    if (File.Exists(full))
-                    {
-                        try { File.Delete(full); } catch (Exception __jclEx) {
+                    try { File.Delete(full); } catch (Exception __jclEx) {
     global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:461");
- }
                     }
-
-                    DownloadFileSimple(url, full);
-
-                    long actualSize = new FileInfo(full).Length;
-                    string actualSha1 = ComputeFileSha1(full);
-                    if (!string.Equals(actualSha1, hash, StringComparison.OrdinalIgnoreCase) ||
-                        (expectedSize > 0 && actualSize != expectedSize))
-                    {
-                        try { File.Delete(full); } catch (Exception __jclEx) {
-    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Launch Minecraft/LoaderLauncher.cs:471");
- }
-                        throw new Exception($"SHA1/大小校验失败：期望 {hash}/{expectedSize}，实际 {actualSha1}/{actualSize}");
-                    }
-
-                    downloaded++;
                 }
-                catch (Exception ex)
+                missingAssets.Add(Tuple.Create(full, url, hash, kv.Key, expectedSize));
+            }
+
+            if (missingAssets.Count > 0)
+            {
+                int nextAsset = 0;
+                object assetQueueLock = new object();
+                var assetThreads = new List<Thread>();
+                int workers = Math.Min(12, missingAssets.Count);
+                for (int wi = 0; wi < workers; wi++)
                 {
-                    // Assets 缺失通常不致命（游戏能跑，只是没声音/没中文），不抛异常阻断启动
-                    recordLog(LogLevel.Warn, $"[{LoaderName}] [Assets] 补全失败：{hash} - {ex.Message}");
-                    failed++;
+                    var t = new Thread(() =>
+                    {
+                        while (true)
+                        {
+                            Tuple<string, string, string, string, long> item;
+                            lock (assetQueueLock)
+                            {
+                                if (nextAsset >= missingAssets.Count) return;
+                                item = missingAssets[nextAsset++];
+                            }
+                            try
+                            {
+                                string official = item.Item2;
+                                string mirror = "https://bmclapi2.bangbang93.com/assets/" +
+                                                item.Item3.Substring(0, 2) + "/" + item.Item3;
+                                Exception last = null;
+                                bool done = false;
+                                foreach (var url in VersionSourceHelper.Build(
+                                    new[] { official }, new[] { mirror },
+                                    VersionSourceHelper.CategoryAsset))
+                                {
+                                    try
+                                    {
+                                        DownloadFileSimple(url, item.Item1);
+                                        long actualSize = new FileInfo(item.Item1).Length;
+                                        string actualSha1 = ComputeFileSha1(item.Item1);
+                                        if (!string.Equals(actualSha1, item.Item3, StringComparison.OrdinalIgnoreCase))
+                                            throw new Exception($"SHA1/大小校验失败：期望 {item.Item3}/{item.Item5}，实际 {actualSha1}/{actualSize}");
+                                        if (item.Item5 > 0 && actualSize != item.Item5)
+                                            recordLog(LogLevel.Warn,
+                                                $"[{LoaderName}] [Assets] 下载内容 SHA-1 一致但大小元数据不符，视为完整: {item.Item3}（{actualSize}/{item.Item5}）");
+                                        done = true;
+                                        break;
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        last = ex;
+                                        try { if (File.Exists(item.Item1)) File.Delete(item.Item1); } catch { }
+                                    }
+                                }
+                                if (!done) throw last ?? new Exception("所有源均失败");
+                                lock (statLock) { downloaded++; }
+                            }
+                            catch (Exception ex)
+                            {
+                                // Assets 缺失通常不致命（游戏能跑，只是没声音/没中文），不抛异常阻断启动
+                                recordLog(LogLevel.Warn, $"[{LoaderName}] [Assets] 补全失败：{item.Item3} - {ex.Message}");
+                                lock (statLock) { failed++; }
+                            }
+                        }
+                    });
+                    t.IsBackground = true;
+                    t.Name = "LaunchAssetRepair-" + wi;
+                    t.Start();
+                    assetThreads.Add(t);
                 }
+                foreach (var t in assetThreads) t.Join();
             }
 
             if (missing > 0)
@@ -1298,6 +1427,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     throw new IOException("解压 natives 失败（库: " + libName + "）：" + ex.Message, ex);
                 }
             }
+            if (extracted == 0)
+            {
+                recordLog(LogLevel.Warn,
+                    "[Natives] 当前版本 JSON 未提供可用的 Windows native classifiers，尝试从其他已安装版本的 JSON 恢复 native 库...");
+                try { extracted = ExtractFallbackNatives(libs, minecraftDir, nativesDir); }
+                catch (Exception ex) { RecordCaught(ex, "PrepareNatives 恢复 native 库失败"); }
+            }
             recordLog(LogLevel.Info, $"[Natives] 已解压 {extracted} 个文件到 {nativesDir}");
             if (extracted == 0)
             {
@@ -1305,6 +1441,91 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 recordLog(LogLevel.Error, "[Natives] " + message);
                 throw new InvalidOperationException(message + "。请检查版本 JSON 的 native 库和 libraries 文件是否完整。");
             }
+        }
+
+        /// <summary>
+        /// 兼容旧版 Forge/NeoForge 合并 JSON 丢失 LWJGL native classifiers 的存档：
+        /// 从其他已安装版本（一般是同版本原版 JSON）中查找同名库的 Windows native classifiers 并解压。
+        /// 不修改版本 JSON，仅作为启动时的自动恢复。
+        /// </summary>
+        private int ExtractFallbackNatives(List<Dictionary<string, object>> libs, string minecraftDir, string nativesDir)
+        {
+            int extracted = 0;
+            try
+            {
+                string versionsDir = Path.Combine(minecraftDir, "versions");
+                if (!Directory.Exists(versionsDir)) return 0;
+                var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var lib in libs)
+                {
+                    if (lib == null || !lib.ContainsKey("name")) continue;
+                    string n = Convert.ToString(lib["name"]);
+                    if (!string.IsNullOrEmpty(n)) wanted.Add(n);
+                }
+                if (wanted.Count == 0) return 0;
+
+                var usedJars = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var serializer = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+                foreach (var dir in Directory.GetDirectories(versionsDir))
+                {
+                    string versionId = Path.GetFileName(dir);
+                    string jsonPath = Path.Combine(dir, versionId + ".json");
+                    if (!File.Exists(jsonPath)) continue;
+                    try
+                    {
+                        var root = serializer.Deserialize<Dictionary<string, object>>(File.ReadAllText(jsonPath));
+                        if (root == null) continue;
+                        var libraries = root.ContainsKey("libraries") ? root["libraries"] as ArrayList : null;
+                        if (libraries == null) continue;
+                        foreach (var item in libraries)
+                        {
+                            var lib = item as Dictionary<string, object>;
+                            if (lib == null || !lib.ContainsKey("name")) continue;
+                            string name = Convert.ToString(lib["name"]);
+                            if (string.IsNullOrEmpty(name) || !wanted.Contains(name)) continue;
+                            var downloads = lib.ContainsKey("downloads")
+                                ? lib["downloads"] as Dictionary<string, object> : null;
+                            if (downloads == null) continue;
+                            var classifiers = downloads.ContainsKey("classifiers")
+                                ? downloads["classifiers"] as Dictionary<string, object> : null;
+                            if (classifiers == null) continue;
+                            foreach (var kv in classifiers)
+                            {
+                                if (kv.Key.IndexOf("windows", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                                var native = kv.Value as Dictionary<string, object>;
+                                if (native == null || !native.ContainsKey("path")) continue;
+                                string relative = Convert.ToString(native["path"]);
+                                if (string.IsNullOrEmpty(relative)) continue;
+                                string full = Path.Combine(minecraftDir, "libraries", relative.Replace('/', '\\'));
+                                if (!File.Exists(full) || !usedJars.Add(Path.GetFullPath(full))) continue;
+                                try
+                                {
+                                    int count = ExtractNativeJar(full, nativesDir);
+                                    if (count > 0)
+                                    {
+                                        extracted += count;
+                                        recordLog(LogLevel.Info,
+                                            $"[Natives] 已从版本 {versionId} 的 JSON 恢复 native 库: {name} [{kv.Key}] -> {count} 个文件");
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    RecordCaught(ex, "PrepareNatives 解压备用 native 库失败: " + full);
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        RecordCaught(ex, "PrepareNatives 读取备用版本 JSON 失败: " + jsonPath);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                RecordCaught(ex, "PrepareNatives 扫描备用版本目录失败");
+            }
+            return extracted;
         }
 
         private int ExtractNativeJar(string jarPath, string nativesDir)
@@ -1801,10 +2022,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 context.ExitCode = proc.ExitCode;
                 GameLauncher.LastExitCode = proc.ExitCode;
 
-                if (!runningReported)
+                if (!runningReported && proc.ExitCode != 0)
                 {
                     Report(context, LaunchPhase.Failed,
                         $"启动失败（退出码 {proc.ExitCode}）");
+                }
+                else if (!runningReported)
+                {
+                    // 用户在加载界面出现前主动关闭窗口，Java 正常退出（退出码 0），不是启动失败。
+                    Report(context, LaunchPhase.Stopped, "游戏已退出");
                 }
                 else
                 {

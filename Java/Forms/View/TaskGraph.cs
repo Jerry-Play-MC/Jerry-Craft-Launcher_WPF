@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -109,8 +109,19 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         n.DependsOn.All(d => byName[d].Task != null && byName[d].Task.IsCompleted))
                         .ToList();
 
+                    var alreadyRunning = _nodes
+                        .Where(n => n.Task != null && !n.Task.IsCompleted)
+                        .Select(n => n.Task)
+                        .ToArray();
                     if (ready.Count == 0)
                     {
+                        // 依赖节点可能还在下载（例如加载器安装器与原版并行时，原版先完成）。
+                        // 只要仍有阶段在运行就必须继续等待，不能误判为循环依赖/死锁。
+                        if (alreadyRunning.Length > 0)
+                        {
+                            await Task.WhenAny(alreadyRunning);
+                            continue;
+                        }
                         var pending = _nodes.Where(n => n.Task == null).Select(n => n.Name);
                         throw new InvalidOperationException(
                             "存在循环依赖或死锁: " + string.Join(", ", pending));

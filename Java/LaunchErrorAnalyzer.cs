@@ -261,7 +261,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Add(r, "OPTIFINE_INCOMPATIBLE", @"TRANSFORMER/net\.optifine/net\.optifine\.reflect\.Reflector\.<clinit>|SpriteContents\.<init>|RenderSystem\.getBackendDescription|ForgeGui\.renderSelectedItemName|BakedQuad\.<init>|DistanceManager\.(?:<init>|.)*TicketType|Font\.ellipsize|ChunkManager\$ProxyTicketManager\.shouldForceTicks|Invalid Services found OptiFine|Reflector.*Field not found|OptiFine.*not compatible|OptiFine.*not installed|OptiFine.*requires", "OptiFine 与 Forge/NeoForge/模组不兼容",
                 "OptiFine 修改了旧版 Minecraft 的渲染/类方法，与当前 Forge/NeoForge 或模组发生冲突；也可能是 OptiFine 版本与游戏版本不匹配。",
                 "移除/更新匹配版本的 OptiFine；Forge/NeoForge 上建议改用 Embeddium/Oculus 等兼容优化模组；确认 OptiFine 与 Minecraft、加载器版本对应。", 12);
-            Add(r, "MOD_DUPLICATE", @"Found conflicting mods:|Found duplicate mods:|Found a duplicate mod |Duplicate(?:d)? mod|mod id.*already|already.*loaded.*mod", "模组冲突或重复安装",
+            Add(r, "MOD_DUPLICATE", @"Found conflicting mods:|Found duplicate mods:|Found a duplicate mod |Duplicate(?:d)? mod\b|mod id.*already|already.*loaded.*mod", "模组冲突或重复安装",
                 "检测到冲突或重复的模组（同一 mod id 被多个 jar 提供，或两个模组互相冲突）。",
                 "检查日志列出的模组名/路径，删除重复 jar 或只保留冲突模组中的一个版本；更新冲突模组到兼容版本。", 24);
             Add(r, "MOD_DEP_MISSING", @"ModResolutionException: Could not find required mod:|Missing or unsupported mandatory dependencies:|A mod has been requested that doesn't exist|Mod resolution encountered an error|Mod resolution failed|Incompatible mod set!|Incompatible mods found!|requires version.*but found|ModResolutionException: Found conflicting mods", "模组依赖缺失或版本不匹配",
@@ -391,12 +391,16 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 "安装/修复 Forge、NeoForge 时找不到 install_profile.json，可能是安装包或缓存文件不完整。",
                 "重新下载对应加载器的安装包后再安装；检查网络与缓存目录，必要时清理旧缓存重试。", 40);
 
+            Add(r, "LABYMOD_MISSING_VANILLA", @"GameProvider\$DefaultGameProvider|Cannot invoke ""java\.nio\.file\.Path\.getFileSystem\(\)"" because ""path"" is null|DefaultLabyModLoader\.loadAddons|ReflectLabyModLoader\.invokeLoadAddons", "LabyMod 缺少原版客户端 jar 或加载器依赖",
+                "LabyMod 的 GameProvider 找不到原版 Minecraft 客户端 jar，常见于加载器隔离安装后原版 jar 被清理，或 LabyMod 依赖不完整。",
+                "更新启动器后重新启动 LabyMod，让启动器自动补全原版客户端 jar 到 libraries/net/minecraft/client 缓存；若仍失败，请在版本管理中补全文件或重新安装 LabyMod。", 30);
+
             return r;
         }
 
         public static LaunchErrorAnalysis Analyze(string logText, int exitCode)
         {
-            return AnalyzeInternal(logText, exitCode, new List<string>());
+            return AnalyzeInternal(logText, exitCode, new List<string>(), null);
         }
 
         /// <summary>收集启动期间捕获的 stdout/stderr、游戏 logs/latest.log 和最新 crash-report 后分析。</summary>
@@ -461,10 +465,40 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/LaunchErrorAnalyzer.cs:456");
  }
 
-            return AnalyzeInternal(sb.ToString(), exitCode, files);
+            return AnalyzeInternal(sb.ToString(), exitCode, files, HasAnyMods(gameDir));
         }
 
-        private static LaunchErrorAnalysis AnalyzeInternal(string logText, int exitCode, List<string> files)
+        private static bool? HasAnyMods(string gameDir)
+        {
+            if (string.IsNullOrEmpty(gameDir)) return null;
+            try
+            {
+                var dirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                dirs.Add(Path.Combine(gameDir, "mods"));
+                try { dirs.Add(Path.Combine(App.Config.GameDir, "mods")); } catch { }
+                foreach (string dir in dirs)
+                {
+                    if (!Directory.Exists(dir)) continue;
+                    foreach (string f in Directory.GetFiles(dir, "*.jar"))
+                        return true;
+                }
+                return false;
+            }
+            catch { return null; }
+        }
+
+        private static bool IsModRelatedFinding(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            if (id.StartsWith("MOD_", StringComparison.OrdinalIgnoreCase)) return true;
+            return id.Equals("FABRIC_ENTRYPOINT", StringComparison.OrdinalIgnoreCase) ||
+                   id.Equals("FORGE_MODCRASH", StringComparison.OrdinalIgnoreCase) ||
+                   id.Equals("MIXIN_FAILED", StringComparison.OrdinalIgnoreCase) ||
+                   id.Equals("SHADERS_MOD_OPTIFINE", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static LaunchErrorAnalysis AnalyzeInternal(string logText, int exitCode, List<string> files,
+            bool? hasMods)
         {
             var result = new LaunchErrorAnalysis
             {
@@ -491,6 +525,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/LaunchErrorAnalyzer.cs:484");
  continue; }
                     if (!m.Success) continue;
+                    if (hasMods == false && IsModRelatedFinding(rule.Id)) continue;
                     if (!ids.Add(rule.Id)) continue;
                     LaunchErrorFinding f;
                     try { f = rule.Build(m, logText); }

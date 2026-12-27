@@ -1,7 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Web.Script.Serialization;
 using static Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog;
 
 namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
@@ -59,9 +61,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             if (!string.IsNullOrEmpty(mcVersion))
             {
-                string vanillaJar = Path.Combine(
-                    Path.Combine(Path.Combine(context.MinecraftDir, "versions"), mcVersion),
-                    mcVersion + ".jar");
+                string vanillaJar = EnsureVanillaJar(context, mcVersion);
 
                 if (File.Exists(vanillaJar))
                 {
@@ -82,6 +82,58 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             return entries.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>
+        /// 新版的隔离安装不再保留 versions/&lt;mc&gt;/&lt;mc&gt;.jar。
+        /// LabyMod 的 GameProvider 仍要求 vanilla client jar 出现在 classpath 中，
+        /// 因此将它保存在 libraries 缓存中；已有版本目录或相邻目录有原版 jar 时直接复用，
+        /// 否则按 Mojang 版本 JSON 下载一次（带 SHA-1 校验）。
+        /// </summary>
+        private static string EnsureVanillaJar(LaunchContext context, string mcVersion)
+        {
+            string oldPath = Path.Combine(Path.Combine(Path.Combine(context.MinecraftDir, "versions"), mcVersion), mcVersion + ".jar");
+            if (File.Exists(oldPath) && new FileInfo(oldPath).Length > 0) return oldPath;
+
+            string cache = Path.Combine(context.MinecraftDir, "libraries", "net", "minecraft", "client",
+                mcVersion, mcVersion + "-client.jar");
+            string labymodClient = Path.Combine(Path.Combine(context.MinecraftDir, "versions"),
+                context.VersionName, mcVersion + "-client.jar");
+            if (File.Exists(labymodClient) && new FileInfo(labymodClient).Length > 0) return labymodClient;
+            if (File.Exists(cache) && new FileInfo(cache).Length > 0) return cache;
+            try
+            {
+                if (VanillaPeerCache.TryCopyClientJar(mcVersion, cache)) return cache;
+                var version = VersionManifestScanner.Fetch().FirstOrDefault(v =>
+                    string.Equals(v.Id, mcVersion, StringComparison.OrdinalIgnoreCase));
+                if (version == null || string.IsNullOrEmpty(version.Url)) return null;
+                string json;
+                var req = (HttpWebRequest)WebRequest.Create(version.Url);
+                req.Timeout = 15000;
+                req.ReadWriteTimeout = 15000;
+                using (var resp = (HttpWebResponse)req.GetResponse())
+                using (var reader = new StreamReader(resp.GetResponseStream()))
+                    json = reader.ReadToEnd();
+                var root = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+                var downloads = root != null && root.ContainsKey("downloads")
+                    ? root["downloads"] as Dictionary<string, object> : null;
+                var client = downloads != null && downloads.ContainsKey("client")
+                    ? downloads["client"] as Dictionary<string, object> : null;
+                string url = client != null && client.ContainsKey("url") ? Convert.ToString(client["url"]) : null;
+                string sha1 = client != null && client.ContainsKey("sha1") ? Convert.ToString(client["sha1"]) : null;
+                if (string.IsNullOrEmpty(url)) return null;
+                if (SmartDownloader.DownloadSync(url, cache, null, default(System.Threading.CancellationToken),
+                        expectedSha1: sha1, tempNamePrefix: "laby-client"))
+                {
+                    recordLog(LogLevel.Info, "[LabyMod] 已补全原版客户端 jar 供 classpath 使用: " + cache);
+                    return cache;
+                }
+            }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[LabyMod] 自动补全原版客户端 jar 失败: " + ex.Message);
+            }
+            return null;
         }
     }
 }

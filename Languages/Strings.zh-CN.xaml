@@ -385,12 +385,22 @@
     <s:String x:Key="Api.HttpError">HTTP {0} 错误</s:String>
     <s:String x:Key="Api.ModIdRequired">Mod ID 不能为空</s:String>
 
+    <s:String x:Key="Settings.DarkMode">深色模式</s:String>
+    <s:String x:Key="Settings.DarkModeDesc">使用深色界面，减轻夜间使用的眼睛疲劳</s:String>
     <s:String x:Key="Settings.Language">语言</s:String>
     <s:String x:Key="Settings.LanguageDesc">切换启动器界面语言，切换后立即生效。</s:String>
 
-    <s:String x:Key="Settings.Network.Source">版本列表数据源</s:String>
-    <s:String x:Key="Settings.Network.SourceDesc">安装界面查询加载器版本列表（Forge / NeoForge / Fabric / Quilt）时使用的数据源。官方源数据最新，但大陆访问可能很慢；国内镜像（BMCLAPI）速度快，但可能滞后于官方。</s:String>
-    <s:String x:Key="Settings.Network.Auto">自动（镜像优先，失败回落官方）</s:String>
+    <s:String x:Key="Settings.Network.Source">下载源优先设置</s:String>
+    <s:String x:Key="Settings.Network.SourceDesc">不同资源可分别选择优先源；标明的默认值仅影响优先顺序，失败时会自动切换另一个源。官方源可直连时建议保持自动或官方源，国内访问不稳定时可选择 BMCLAPI 镜像。</s:String>
+    <s:String x:Key="Settings.Network.AssetSource">Asset 资源优先下载源（自动）</s:String>
+    <s:String x:Key="Settings.Network.LibrarySource">Libraries 资源优先下载源（自动）</s:String>
+    <s:String x:Key="Settings.Network.McVersionSource">Minecraft 版本列表优先获取源（自动）</s:String>
+    <s:String x:Key="Settings.Network.LoaderVersionSource">加载器版本列表优先获取源（BMCLAPI）</s:String>
+    <s:String x:Key="Settings.Network.LoaderInstallerSource">加载器安装器优先下载源（BMCLAPI）</s:String>
+    <s:String x:Key="Settings.Network.LoaderLibrarySource">加载器库优先下载源（BMCLAPI）</s:String>
+    <s:String x:Key="Settings.Network.DownloadThreads">下载线程数（并发连接，默认 48）</s:String>
+    <s:String x:Key="Settings.Network.SegmentSize">分片大小 KB（默认 256）</s:String>
+    <s:String x:Key="Settings.Network.Auto">自动（官方优先，失败回落 BMCLAPI）</s:String>
     <s:String x:Key="Settings.Network.Mirror">国内镜像（BMCLAPI）</s:String>
     <s:String x:Key="Settings.Network.Official">官方源</s:String>
 

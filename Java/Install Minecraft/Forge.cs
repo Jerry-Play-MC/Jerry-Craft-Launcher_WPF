@@ -55,7 +55,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         public static string InstallClient(string version, string minecraftDir, string loaderParam,
     TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null,
-    ManualResetEventSlim vanillaClientJarReady = null, string vanillaVersionDir = null)
+    ManualResetEventSlim vanillaClientJarReady = null, string vanillaVersionDir = null,
+    string resolvedForgeVersion = null)
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
@@ -78,7 +79,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             minecraftDir = Path.GetFullPath(minecraftDir);
             recordLog(LogLevel.Info, $"[Forge] 开始安装客户端 Forge {version}");
 
-            string forgeVersion = ResolveForgeVersion(version, loaderParam);
+            string forgeVersion = !string.IsNullOrEmpty(resolvedForgeVersion)
+                ? resolvedForgeVersion
+                : ResolveForgeVersion(version, loaderParam);
             if (string.IsNullOrEmpty(forgeVersion))
                 throw new Exception($"无法找到 Forge {version} 的版本");
             recordLog(LogLevel.Info, $"[Forge] 使用 Forge 版本: {forgeVersion}");
@@ -234,10 +237,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// 安装器通过缓存路径复用，Installer 安装时不会重复下载。
         /// </summary>
         public static string PreDownloadInstaller(string mcVersion, string loaderParam,
-            TaskGroup group = null, SubTaskItem stage = null, CancellationToken ct = default(CancellationToken))
+            TaskGroup group = null, SubTaskItem stage = null, CancellationToken ct = default(CancellationToken),
+            string resolvedForgeVersion = null)
         {
             ct.ThrowIfCancellationRequested();
-            string forgeVersion = ResolveForgeVersion(mcVersion, loaderParam);
+            string forgeVersion = !string.IsNullOrEmpty(resolvedForgeVersion)
+                ? resolvedForgeVersion
+                : ResolveForgeVersion(mcVersion, loaderParam);
             if (string.IsNullOrEmpty(forgeVersion))
                 throw new Exception("无法找到 Forge " + mcVersion + " 的版本");
             return DownloadInstaller(forgeVersion, group, stage, ct);
@@ -410,7 +416,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 // ★ 按「版本列表数据源」设置决定官方/镜像顺序
                 string[] urls = VersionSourceHelper.Build(
                     new[] { FORGE_METADATA },
-                    new[] { BMCL_BASE + "/maven/net/minecraftforge/forge/maven-metadata.xml" });
+                    new[] { BMCL_BASE + "/maven/net/minecraftforge/forge/maven-metadata.xml" },
+                    VersionSourceHelper.CategoryLoaderVersion);
 
                 string xml = null;
                 Exception lastEx = null;
@@ -418,13 +425,26 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     try
                     {
-                        xml = DownloadString(url);
+                        xml = DownloadStringMetadata(url);
                         if (!string.IsNullOrEmpty(xml)) break;
                     }
                     catch (Exception ex)
                     {
                         lastEx = ex;
                         LogEx($"[Forge] 获取版本列表失败({url})，尝试下一个源...", ex, LogLevel.Warn);
+                    }
+                }
+                if (string.IsNullOrEmpty(xml))
+                {
+                    // 元数据快速探测（短超时）全部失败时，再用普通带重试下载兜底一次。
+                    foreach (var url in urls)
+                    {
+                        try
+                        {
+                            xml = DownloadString(url);
+                            if (!string.IsNullOrEmpty(xml)) break;
+                        }
+                        catch (Exception ex) { lastEx = ex; }
                     }
                 }
 
@@ -508,7 +528,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string[] mirrors = VersionSourceHelper.Build(
                 new[] { $"{FORGE_MAVEN}net/minecraftforge/forge/{forgeVersion}/{fileName}" },
-                new[] { $"{BMCL_BASE}/maven/net/minecraftforge/forge/{forgeVersion}/{fileName}" });
+                new[] { $"{BMCL_BASE}/maven/net/minecraftforge/forge/{forgeVersion}/{fileName}" },
+                VersionSourceHelper.CategoryLoaderInstaller);
 
             recordLog(LogLevel.Info, $"[Forge] 下载安装器（{INSTALLER_CHUNKS} 段并行）: {fileName}");
 
@@ -1738,6 +1759,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         {
                             if (nextIndex >= tasks.Count) return;
                             task = tasks[nextIndex++];
+                            if (tasks.Count - nextIndex <= 5) SmartDownloader.SetTailMode(true);
                         }
 
                         try
@@ -1846,7 +1868,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 catch (Exception ex) { throw new Exception($"[Forge] 创建目录失败: {dir}", ex); }
             }
 
-            string tmpPath = dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string tmpPath = DownloadTempPath.Create(dest);
             string[] urls = BuildUrlCandidates(url);
             Exception lastEx = null;
 
@@ -1963,7 +1985,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 string rest = url.Substring(FORGE_MAVEN.Length);
                 return VersionSourceHelper.Build(
                     new[] { url },
-                    new[] { BMCL_BASE + "/maven/" + rest });
+                    new[] { BMCL_BASE + "/maven/" + rest },
+                    VersionSourceHelper.CategoryLoaderLibrary);
+            }
+            // 某些 installer/profile 会直接给出 BMCLAPI 地址；此时也要补上官方回退源。
+            if (url.StartsWith(BMCL_BASE + "/maven/", StringComparison.OrdinalIgnoreCase))
+            {
+                string rest = url.Substring((BMCL_BASE + "/maven/").Length);
+                return VersionSourceHelper.Build(
+                    new[] { FORGE_MAVEN + rest },
+                    new[] { url },
+                    VersionSourceHelper.CategoryLoaderLibrary);
             }
 
             return new[] { url };
@@ -2052,6 +2084,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
             }
             throw new Exception($"下载 {url} 失败: {lastEx?.Message}", lastEx);
+        }
+
+        /// <summary>版本列表元数据用短超时快速探测，避免 BMCLAPI 超时把安装卡住几十秒。</summary>
+        private static string DownloadStringMetadata(string url)
+        {
+            using (var resp = SendRequestIPv4First(url, 8000, 8000))
+            using (var stream = resp.GetResponseStream())
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+                return reader.ReadToEnd();
         }
 
         private static HttpWebResponse SendRequestIPv4First(string url, int timeoutMs, int readWriteTimeoutMs)

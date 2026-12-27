@@ -36,6 +36,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             RefreshIsolationCheck();
             RefreshGameSettings();
             RefreshVersionText();
+            RefreshDarkModeCheck();
             RefreshLanguageBox();
             RefreshVersionSourceBox();
             RefreshTempCleanBox();
@@ -295,6 +296,30 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     App.AppLog.RecordCaught(showEx, "SettingsView.FileCheckSetting_Changed: 显示错误提示失败");
                 }
+            }
+        }
+
+        private void RefreshDarkModeCheck()
+        {
+            if (DarkModeCheck == null) return;
+            bool old = _suppressEvents;
+            _suppressEvents = true;
+            try { DarkModeCheck.IsChecked = SettingsManager.GetDarkMode(); }
+            finally { _suppressEvents = old; }
+        }
+
+        private void DarkModeCheck_Changed(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_suppressEvents || DarkModeCheck == null) return;
+                bool dark = DarkModeCheck.IsChecked == true;
+                SettingsManager.SetDarkMode(dark);
+                ThemeManager.SetDarkMode(dark);
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "SettingsView.DarkModeCheck_Changed");
             }
         }
 
@@ -582,82 +607,96 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void RefreshVersionSourceBox()
         {
-            if (VersionSourceBox == null) return;
+            if (AssetSourceBox == null) return;
 
             _suppressEvents = true;
             try
             {
                 var options = new List<SourceOption>
                 {
-                    new SourceOption
-                    {
-                        Value = VersionSourceHelper.Auto,
-                        Display = LanguageManager.Get("Settings.Network.Auto")
-                    },
-                    new SourceOption
-                    {
-                        Value = VersionSourceHelper.Mirror,
-                        Display = LanguageManager.Get("Settings.Network.Mirror")
-                    },
-                    new SourceOption
-                    {
-                        Value = VersionSourceHelper.Official,
-                        Display = LanguageManager.Get("Settings.Network.Official")
-                    },
+                    new SourceOption { Value = VersionSourceHelper.Auto, Display = LanguageManager.Get("Settings.Network.Auto") },
+                    new SourceOption { Value = VersionSourceHelper.Mirror, Display = LanguageManager.Get("Settings.Network.Mirror") },
+                    new SourceOption { Value = VersionSourceHelper.Official, Display = LanguageManager.Get("Settings.Network.Official") },
                 };
-
-                VersionSourceBox.ItemsSource = options;
-
-                string current = SettingsManager.GetVersionListSource();
-                SourceOption match = null;
-                foreach (var o in options)
+                var boxes = new[] { AssetSourceBox, LibrarySourceBox, McVersionSourceBox,
+                    LoaderVersionSourceBox, LoaderInstallerSourceBox, LoaderLibrarySourceBox };
+                var currents = new[] { SettingsManager.GetAssetSource(), SettingsManager.GetLibrarySource(),
+                    SettingsManager.GetMinecraftVersionListSource(), SettingsManager.GetLoaderVersionListSource(),
+                    SettingsManager.GetLoaderInstallerSource(), SettingsManager.GetLoaderLibrarySource() };
+                for (int i = 0; i < boxes.Length; i++)
                 {
-                    if (string.Equals(o.Value, current, StringComparison.OrdinalIgnoreCase))
-                    {
-                        match = o;
-                        break;
-                    }
+                    boxes[i].ItemsSource = options;
+                    SourceOption match = null;
+                    foreach (var o in options)
+                        if (string.Equals(o.Value, currents[i], StringComparison.OrdinalIgnoreCase)) { match = o; break; }
+                    boxes[i].SelectedItem = match ?? options[0];
                 }
-
-                VersionSourceBox.SelectedItem = match ?? options[0];
+                PopulateNumberBox(DownloadThreadsBox,
+                    new[] { 8, 16, 24, 32, 48, 64, 96, 128 }, SettingsManager.GetDownloadThreadCount());
+                PopulateNumberBox(DownloadSegmentSizeBox,
+                    new[] { 64, 128, 256, 512, 1024, 2048, 4096 }, SettingsManager.GetDownloadSegmentSizeKB());
             }
             finally { _suppressEvents = false; }
         }
 
-        private void VersionSourceBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private static void PopulateNumberBox(ComboBox box, int[] defaults, int current)
         {
-    // __jclUiGuard: 事件/异步入口统一保护，避免未捕获异常导致进程退出或静默失效
-    try
-    {
-
-            if (_suppressEvents) return;
-            if (VersionSourceBox == null) return;
-
-            var opt = VersionSourceBox.SelectedItem as SourceOption;
-            if (opt == null) return;
-
-            SettingsManager.SetVersionListSource(opt.Value);
-        
-    }
-    catch (System.OperationCanceledException __jclCancel)
-    {
-        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclCancel, "UI操作取消: Java/Forms/SettingsView.xaml.cs:407 VersionSourceBox_SelectionChanged");
-    }
-    catch (System.Exception __jclHandlerEx)
-    {
-        global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclHandlerEx, "UI事件异常: Java/Forms/SettingsView.xaml.cs:407 VersionSourceBox_SelectionChanged");
-        try
-        {
-            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.EmbeddedDialogHost.ShowMessage(
-                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages.LanguageManager.Get("Dialog.Error"),
-                __jclHandlerEx.GetType().Name + ": " + __jclHandlerEx.Message);
+            if (box == null) return;
+            var list = new List<int>(defaults);
+            if (!list.Contains(current)) list.Add(current);
+            list.Sort();
+            box.ItemsSource = list;
+            box.SelectedItem = current;
         }
-        catch (System.Exception __jclShowEx)
+
+        private void DownloadNumberBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Forms/SettingsView.xaml.cs:407 VersionSourceBox_SelectionChanged");
+            try
+            {
+                if (_suppressEvents) return;
+                var box = sender as ComboBox;
+                if (box == null || box.SelectedItem == null) return;
+                int value = Convert.ToInt32(box.SelectedItem);
+                if ((box.Tag as string) == "threads") SettingsManager.SetDownloadThreadCount(value);
+                else if ((box.Tag as string) == "segment") SettingsManager.SetDownloadSegmentSizeKB(value);
+            }
+            catch (Exception ex) { App.AppLog.RecordCaught(ex, "SettingsView.DownloadNumberBox_SelectionChanged"); }
         }
-    }
-}
+
+        private void DownloadSourceBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            try
+            {
+                if (_suppressEvents) return;
+                var box = sender as ComboBox;
+                var opt = box != null ? box.SelectedItem as SourceOption : null;
+                if (box == null || opt == null) return;
+                switch (box.Tag as string)
+                {
+                    case "asset": SettingsManager.SetAssetSource(opt.Value); break;
+                    case "library": SettingsManager.SetLibrarySource(opt.Value); break;
+                    case "mcversion": SettingsManager.SetMinecraftVersionListSource(opt.Value); break;
+                    case "loaderversion": SettingsManager.SetLoaderVersionListSource(opt.Value); break;
+                    case "loaderinstaller": SettingsManager.SetLoaderInstallerSource(opt.Value); break;
+                    case "loaderlibrary": SettingsManager.SetLoaderLibrarySource(opt.Value); break;
+                }
+            }
+            catch (Exception ex) { App.AppLog.RecordCaught(ex, "SettingsView.DownloadSourceBox_SelectionChanged"); }
+        }
+
+        private void SettingsSidebar_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+        {
+            try
+            {
+                var sv = sender as ScrollViewer;
+                if (sv == null || e.Delta == 0) return;
+                if (sv.ScrollableHeight <= 0) return;
+                double target = sv.VerticalOffset - Math.Sign(e.Delta) * 48.0;
+                sv.ScrollToVerticalOffset(Math.Max(0, Math.Min(sv.ScrollableHeight, target)));
+                e.Handled = true;
+            }
+            catch { }
+        }
 
         // ============================================================
         //  临时目录清理间隔

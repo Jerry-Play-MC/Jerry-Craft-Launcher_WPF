@@ -21,14 +21,76 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     /// </summary>
     internal static class SmartDownloader
     {
-        private const long MinSizeForSplit = 1024 * 1024;   // 1MB 以下不分段
-        private const int MaxThreadsPerFile = 16;
-        private const long MinPartSize = 1024 * 1024;       // 每段至少 1MB
+        private const int MaxSegmentsPerFile = 64;          // 慢分片继续拆分时的上限
+        private const int MaxSplitDepth = 4;
         private const int MaxRetryPerPart = 3;
-        private const double SlowSpeedBytesPerSecond = 2 * 1024;   // 低于 2KB/s 且持续一段时间才算卡死
-        private const int SlowCheckSeconds = 20;
+        private const double SlowSpeedBytesPerSecond = 8 * 1024;   // 单段低于 8KB/s 持续一段时间就取消重下
+        private const int SlowCheckSeconds = 8;
+        private const double TailSlowSpeedBytesPerSecond = 128 * 1024;
+        private const int TailSlowCheckSeconds = 3;
+        private static volatile bool _tailMode;
+        public static void SetTailMode(bool value) { _tailMode = value; }
+        private sealed class TailSlowException : TimeoutException
+        {
+            public TailSlowException(string message) : base(message) { }
+        }
 
-        private static readonly SemaphoreSlim GlobalSlots = new SemaphoreSlim(48, 48);
+        private static int ThreadLimit { get { return SettingsManager.GetDownloadThreadCount(); } }
+        private static int MaxThreadsPerFile { get { return Math.Max(2, Math.Min(64, ThreadLimit / 2)); } }
+        private static long MinPartSize { get { return SettingsManager.GetDownloadSegmentSizeKB() * 1024L; } }
+        private static long MinSizeForSplit { get { return MinPartSize; } }
+
+        private static readonly DynamicConcurrencyGate GlobalSlots = new DynamicConcurrencyGate();
+        private static readonly SemaphoreSlim BmclSlots = new SemaphoreSlim(8, 8);
+        private static bool IsBmclUrl(string url)
+        {
+            return !string.IsNullOrEmpty(url) &&
+                   (url.IndexOf("bmclapi", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    url.IndexOf("bangbang93", StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
+        private sealed class DynamicConcurrencyGate
+        {
+            private readonly object _lock = new object();
+            private readonly Queue<Waiter> _waiters = new Queue<Waiter>();
+            private int _active;
+            private sealed class Waiter { public TaskCompletionSource<bool> Tcs = new TaskCompletionSource<bool>(); }
+            public async Task WaitAsync(CancellationToken ct)
+            {
+                ct.ThrowIfCancellationRequested();
+                Waiter waiter = null;
+                lock (_lock)
+                {
+                    if (_active < SettingsManager.GetDownloadThreadCount()) { _active++; return; }
+                    waiter = new Waiter();
+                    _waiters.Enqueue(waiter);
+                }
+                using (var reg = ct.Register(() => waiter.Tcs.TrySetCanceled()))
+                {
+                    try { await waiter.Tcs.Task.ConfigureAwait(false); }
+                    catch { throw; }
+                }
+            }
+            public void Release()
+            {
+                List<TaskCompletionSource<bool>> wake = null;
+                lock (_lock)
+                {
+                    if (_active > 0) _active--;
+                    int limit = SettingsManager.GetDownloadThreadCount();
+                    while (_waiters.Count > 0 && _active < limit)
+                    {
+                        var w = _waiters.Dequeue();
+                        if (w.Tcs.Task.IsCompleted) continue;
+                        _active++;
+                        if (wake == null) wake = new List<TaskCompletionSource<bool>>();
+                        wake.Add(w.Tcs);
+                    }
+                }
+                if (wake != null)
+                    foreach (var tcs in wake) tcs.TrySetResult(true);
+            }
+        }
 
         private static readonly HttpClient Client = CreateClient();
 
@@ -96,7 +158,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (canSplit)
                 {
                     int parts = (int)Math.Min(MaxThreadsPerFile,
-                        Math.Max(2, size / (2 * MinPartSize)));
+                        Math.Max(2, size / MinPartSize));
+                    if (IsBmclUrl(url))
+                        parts = Math.Min(parts, Math.Max(2, Math.Min(4, ThreadLimit / 8)));
 
                     if (parts >= 2)
                         ok = await DownloadPartsAsync(url, temp, size, parts, progress, ct);
@@ -253,8 +317,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     timeout.CancelAfter(TimeSpan.FromMinutes(30));
 
                     using (var req = new HttpRequestMessage(HttpMethod.Get, url))
-                    using (var resp = await Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead,
-                               timeout.Token))
+                    using (var resp = await SendWithHeaderTimeoutAsync(req, timeout.Token))
                     {
                         if (!resp.IsSuccessStatusCode) return false;
 
@@ -266,6 +329,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                     long received = 0;
                     var lastCheck = Stopwatch.StartNew();
+                    var lastReport = Stopwatch.StartNew();
                     long lastBytes = 0;
 
                     using (var fs = new FileStream(dest, FileMode.Create, FileAccess.Write,
@@ -273,15 +337,32 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     using (var stream = await resp.Content.ReadAsStreamAsync())
                     {
                         byte[] buffer = new byte[81920];
-                        int read;
-
-                        while ((read = await stream.ReadAsync(buffer, 0, buffer.Length, timeout.Token)) > 0)
+                        while (true)
                         {
+                            int read;
+                            // 单流模式下如果连接完全不再返回数据，15 秒后主动取消并换源。
+                            using (var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token))
+                            {
+                                readTimeout.CancelAfter(TimeSpan.FromSeconds(15));
+                                try
+                                {
+                                    read = await stream.ReadAsync(buffer, 0, buffer.Length, readTimeout.Token);
+                                }
+                                catch (OperationCanceledException)
+                                {
+                                    if (timeout.IsCancellationRequested) throw;
+                                    throw new TimeoutException("单线程下载连接 15 秒无数据，已取消以重试");
+                                }
+                            }
+                            if (read <= 0) break;
                             fs.Write(buffer, 0, read);
                             received += read;
 
-                            if (total > 0 && progress != null)
+                            if (total > 0 && progress != null && lastReport.ElapsedMilliseconds >= 500)
+                            {
+                                lastReport.Restart();
                                 progress((double)received / total);
+                            }
 
                             // 卡死检测：只有连续 SlowCheckSeconds 几乎没有数据才中断
                             if (lastCheck.Elapsed.TotalSeconds >= SlowCheckSeconds)
@@ -314,167 +395,260 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         // ===================== 分段下载 =====================
 
-        private static async Task<bool> DownloadPartsAsync(string url, string dest, long size,
-            int parts, Action<double> progress, CancellationToken ct)
+        private sealed class DownloadSegment
         {
-            var partPaths = new List<string>();
-            var tasks = new List<Task<bool>>();
+            public long Start;
+            public long End;
+            public int Depth;
+            public int Id;
+            public long Length { get { return End - Start + 1; } }
+        }
 
-            long receivedTotal = 0;
-            var progressLock = new object();
-            var lastReport = Stopwatch.StartNew();
+        private sealed class SegmentContext
+        {
+            public int NextId = 0;
+        }
 
-            try
+        private sealed class SegmentTracker
+        {
+            private int _remaining;
+            private readonly object _lock = new object();
+            public SegmentTracker(int count) { _remaining = count; }
+            public bool IsDone { get { return Volatile.Read(ref _remaining) <= 0; } }
+            public void Add(int count)
             {
-                long partSize = size / parts;
-
-                for (int i = 0; i < parts; i++)
-                {
-                    int index = i;
-
-                    long start = index * partSize;
-                    long end = (index == parts - 1) ? size - 1 : (start + partSize - 1);
-
-                    string partPath = dest + ".part" + index;
-                    partPaths.Add(partPath);
-                    TryDelete(partPath);
-
-                    tasks.Add(Task.Run(async () =>
-                    {
-                        bool ok = await DownloadPartWithRetryAsync(
-                            url, partPath, start, end, index,
-                            bytes =>
-                            {
-                                long total;
-                                lock (progressLock)
-                                {
-                                    receivedTotal += bytes;
-                                    total = receivedTotal;
-                                }
-
-                                if (progress != null && size > 0 && lastReport.ElapsedMilliseconds > 200)
-                                {
-                                    lastReport.Restart();
-                                    progress(Math.Min(1.0, (double)total / size));
-                                }
-                            }, ct);
-
-                        return ok;
-                    }, ct));
-                }
-
-                bool[] results = await Task.WhenAll(tasks);
-                foreach (var ok in results)
-                {
-                    if (!ok)
-                    {
-                        CleanupParts(partPaths);
-                        return false;
-                    }
-                }
-
-                // 合并
-                string dir = Path.GetDirectoryName(dest);
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                    Directory.CreateDirectory(dir);
-
-                using (var output = new FileStream(dest, FileMode.Create, FileAccess.Write,
-                                                   FileShare.None, 81920, true))
-                {
-                    foreach (var part in partPaths)
-                    {
-                        using (var input = new FileStream(part, FileMode.Open, FileAccess.Read,
-                                                          FileShare.Read, 81920, true))
-                        {
-                            await input.CopyToAsync(output);
-                        }
-                    }
-                }
-
-                long finalLength = new FileInfo(dest).Length;
-                if (finalLength != size)
-                {
-                    TryDelete(dest);
-                    CleanupParts(partPaths);
-                    return false;
-                }
-
-                if (progress != null) progress(1);
-                CleanupParts(partPaths);
-                return true;
+                lock (_lock) { _remaining += count; }
             }
-            catch (Exception __jclEx) {
-                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:381");
-
-                CleanupParts(partPaths);
-                TryDelete(dest);
-                return false;
+            public void Signal()
+            {
+                lock (_lock) { if (_remaining > 0) _remaining--; }
             }
         }
 
-        private static async Task<bool> DownloadPartWithRetryAsync(string url, string partPath,
-            long start, long end, int index, Action<long> onBytes, CancellationToken ct)
+        /// <summary>
+        /// 参考主流启动器的分段调度：直接写入预分配临时文件的偏移位置，
+        /// 某个分片持续低速时取消它的请求，把剩余范围拆成更小分段重新排队，
+        /// 而不是一直等最后几条慢连接拖到底。
+        /// </summary>
+        private static async Task<bool> DownloadPartsAsync(string url, string dest, long size,
+            int parts, Action<double> progress, CancellationToken ct)
+        {
+            var queue = new System.Collections.Concurrent.ConcurrentQueue<DownloadSegment>();
+            long initialPart = size / parts;
+            int segmentsCreated = 0;
+            for (int i = 0; i < parts; i++)
+            {
+                long start = i * initialPart;
+                long end = (i == parts - 1) ? size - 1 : (start + initialPart - 1);
+                queue.Enqueue(new DownloadSegment { Start = start, End = end, Id = segmentsCreated++, Depth = 0 });
+            }
+
+            var pending = new SegmentTracker(parts);
+            var segmentContext = new SegmentContext { NextId = segmentsCreated };
+            long receivedTotal = 0;
+            double displayedTotal = 0;
+            var progressLock = new object();
+            var lastReport = Stopwatch.StartNew();
+            int failed = 0;
+            using (var runCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                try
+                {
+                    string dir = Path.GetDirectoryName(dest);
+                    if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                        Directory.CreateDirectory(dir);
+                    // 预分配后每个分段用独立 FileStream 写自己的偏移区间。
+                    using (var pre = new FileStream(dest, FileMode.Create, FileAccess.Write,
+                                                    FileShare.ReadWrite, 81920, true))
+                        pre.SetLength(size);
+
+                    var workers = new List<Task>();
+                    int workerCount = Math.Min(parts, MaxThreadsPerFile);
+                    for (int w = 0; w < workerCount; w++)
+                    {
+                        workers.Add(Task.Run(async () =>
+                        {
+                            while (!runCts.IsCancellationRequested)
+                            {
+                                if (pending.IsDone) break;
+                                DownloadSegment seg;
+                                if (!queue.TryDequeue(out seg))
+                                {
+                                    try { await Task.Delay(20, runCts.Token); }
+                                    catch (OperationCanceledException) { break; }
+                                    continue;
+                                }
+                                await ProcessSegmentAsync(url, dest, seg, queue, pending,
+                                    segmentContext, runCts.Token, pt =>
+                                    {
+                                        lock (progressLock)
+                                        {
+                                            receivedTotal += pt;
+                                            if (progress == null || size <= 0 ||
+                                                lastReport.ElapsedMilliseconds < 500) return;
+                                            lastReport.Restart();
+                                            double frac = Math.Min(1.0, (double)receivedTotal / size);
+                                            if (frac < displayedTotal) frac = displayedTotal;
+                                            displayedTotal = frac;
+                                            progress(frac);
+                                        }
+                                    }, () =>
+                                    {
+                                        Interlocked.Exchange(ref failed, 1);
+                                        runCts.Cancel();
+                                    });
+                            }
+                        }, runCts.Token));
+                    }
+                    await Task.WhenAll(workers);
+                }
+                catch (OperationCanceledException)
+                {
+                    if (ct.IsCancellationRequested) throw;
+                    return false;
+                }
+                catch (Exception ex)
+                {
+                    App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                        "[SmartDownloader] 分段下载异常: " + url + " -> " + dest + " | " + ex.Message);
+                    return false;
+                }
+            }
+
+            if (failed != 0) { TryDelete(dest); return false; }
+            try
+            {
+                if (new FileInfo(dest).Length != size) { TryDelete(dest); return false; }
+            }
+            catch { TryDelete(dest); return false; }
+            if (progress != null) progress(1);
+            return true;
+        }
+
+        private static async Task ProcessSegmentAsync(string url, string dest, DownloadSegment seg,
+            System.Collections.Concurrent.ConcurrentQueue<DownloadSegment> queue,
+            SegmentTracker pending, SegmentContext segmentContext, CancellationToken ct, Action<long> onBytes,
+            Action markFailed)
         {
             for (int attempt = 1; attempt <= MaxRetryPerPart; attempt++)
             {
                 try
                 {
-                    await GlobalSlots.WaitAsync(ct);
-                    try
+                    await DownloadSegmentOnceAsync(url, dest, seg, onBytes, ct);
+                    pending.Signal();
+                    return;
+                }
+                catch (OperationCanceledException)
+                {
+                    if (ct.IsCancellationRequested) throw;
+                    // 慢速中断或单段超时，按失败重试/拆分处理。
+                }
+                catch (TailSlowException ex)
+                {
+                    App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                        $"[SmartDownloader] 收尾高速模式：分段 {seg.Start}-{seg.End} 低于 128KB/s，重新请求（不计重试）: {ex.Message}");
+                    attempt--;
+                    try { await Task.Delay(150, ct); }
+                    catch (OperationCanceledException) { throw; }
+                    continue;
+                }
+                catch (Exception ex)
+                {
+                    App.AppLog.recordLog(App.AppLog.LogLevel.Warn,
+                        $"[SmartDownloader] 分段 {seg.Start}-{seg.End} 下载失败（第 {attempt}/{MaxRetryPerPart} 次）: {ex.Message}");
+                }
+
+                // 慢分片不要原样一直重试：把范围拆成更多小段，让空闲连接去下载。
+                if (attempt < MaxRetryPerPart && seg.Length > MinPartSize && seg.Depth < MaxSplitDepth)
+                {
+                    int next = Interlocked.Add(ref segmentContext.NextId, 2);
+                    if (next <= MaxSegmentsPerFile)
                     {
-                        using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                        long middle = seg.Start + seg.Length / 2;
+                        var left = new DownloadSegment { Start = seg.Start, End = middle - 1, Depth = seg.Depth + 1, Id = next - 2 };
+                        var right = new DownloadSegment { Start = middle, End = seg.End, Depth = seg.Depth + 1, Id = next - 1 };
+                        queue.Enqueue(left);
+                        queue.Enqueue(right);
+                        pending.Add(2);
+                        pending.Signal();
+                        return;
+                    }
+                }
+                if (attempt < MaxRetryPerPart)
+                {
+                    try { await Task.Delay(250 * attempt, ct); }
+                    catch (OperationCanceledException) { throw; }
+                }
+            }
+            markFailed();
+            pending.Signal();
+        }
+
+        private static async Task DownloadSegmentOnceAsync(string url, string dest, DownloadSegment seg,
+            Action<long> onBytes, CancellationToken ct)
+        {
+            bool bmcl = IsBmclUrl(url);
+            if (bmcl) await BmclSlots.WaitAsync(ct);
+            try
+            {
+                await GlobalSlots.WaitAsync(ct);
+                try
+                {
+                using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                {
+                    timeout.CancelAfter(TimeSpan.FromMinutes(15));
+                    using (var req = new HttpRequestMessage(HttpMethod.Get, url))
+                    {
+                        req.Headers.Range = new RangeHeaderValue(seg.Start, seg.End);
+                        using (var resp = await SendWithHeaderTimeoutAsync(req, timeout.Token))
                         {
-                            timeout.CancelAfter(TimeSpan.FromMinutes(15));
-
-                            using (var req = new HttpRequestMessage(HttpMethod.Get, url))
+                            if (resp.StatusCode != HttpStatusCode.PartialContent)
+                                throw new IOException("服务器未返回 206 Partial Content: " + resp.StatusCode);
+                            using (var fs = new FileStream(dest, FileMode.Open, FileAccess.Write,
+                                                           FileShare.ReadWrite, 81920, true))
+                            using (var stream = await resp.Content.ReadAsStreamAsync())
                             {
-                                req.Headers.Range = new RangeHeaderValue(start, end);
-
-                                using (var resp = await Client.SendAsync(req,
-                                           HttpCompletionOption.ResponseHeadersRead, timeout.Token))
+                                fs.Seek(seg.Start, SeekOrigin.Begin);
+                                byte[] buffer = new byte[81920];
+                                long received = 0;
+                                long lastBytes = 0;
+                                var lastCheck = Stopwatch.StartNew();
+                                int read;
+                                while ((read = await stream.ReadAsync(buffer, 0, buffer.Length, timeout.Token)) > 0)
                                 {
-                                    if (resp.StatusCode != HttpStatusCode.PartialContent)
-                                        return false;
-
-                                    using (var fs = new FileStream(partPath, FileMode.Create,
-                                                                   FileAccess.Write, FileShare.None, 81920, true))
-                                    using (var stream = await resp.Content.ReadAsStreamAsync())
+                                    fs.Write(buffer, 0, read);
+                                    received += read;
+                                    onBytes(read);
+                                    double checkSeconds = _tailMode ? TailSlowCheckSeconds : SlowCheckSeconds;
+                                    if (lastCheck.Elapsed.TotalSeconds >= checkSeconds)
                                     {
-                                        byte[] buffer = new byte[81920];
-                                        int read;
-
-                                        while ((read = await stream.ReadAsync(buffer, 0, buffer.Length,
-                                                   timeout.Token)) > 0)
+                                        double speed = (received - lastBytes) / lastCheck.Elapsed.TotalSeconds;
+                                        lastBytes = received;
+                                        lastCheck.Restart();
+                                        double minSpeed = _tailMode ? TailSlowSpeedBytesPerSecond : SlowSpeedBytesPerSecond;
+                                        if (received < seg.Length && speed < minSpeed)
                                         {
-                                            fs.Write(buffer, 0, read);
-                                            onBytes(read);
+                                            if (_tailMode) throw new TailSlowException("收尾阶段分片低于最低速度");
+                                            throw new TimeoutException("分片速度过慢，取消并重新分段下载");
                                         }
                                     }
                                 }
+                                if (received != seg.Length)
+                                    throw new IOException("分片长度不完整: " + received + "/" + seg.Length);
                             }
                         }
                     }
-                    finally
-                    {
-                        GlobalSlots.Release();
-                    }
-
-                    if (new FileInfo(partPath).Length == end - start + 1)
-                        return true;
-
-                    TryDelete(partPath);
                 }
-                catch (Exception __jclEx) {
-                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:441");
-
-                    TryDelete(partPath);
                 }
-
-                if (attempt < MaxRetryPerPart)
-                    await Task.Delay(400 * attempt, ct);
+                finally
+                {
+                    GlobalSlots.Release();
+                }
             }
-
-            return false;
+            finally
+            {
+                if (bmcl) BmclSlots.Release();
+            }
         }
 
         // ===================== 工具 =====================
@@ -484,15 +658,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             try
             {
                 using (var req = new HttpRequestMessage(HttpMethod.Head, url))
-                using (var resp = await Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct))
+                using (var resp = await SendWithHeaderTimeoutAsync(req, ct, 8))
                 {
                     if (resp.IsSuccessStatusCode && resp.Content.Headers.ContentLength.HasValue)
                         return resp.Content.Headers.ContentLength.Value;
                 }
             }
             catch (Exception __jclEx) {
-                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:466");
- }
+                App.AppLog.recordLog(App.AppLog.LogLevel.Warn, "[SmartDownloader] HEAD 大小探测失败: " + __jclEx.Message);
+            }
 
             try
             {
@@ -500,7 +674,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     req.Headers.Range = new RangeHeaderValue(0, 0);
 
-                    using (var resp = await Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct))
+                    using (var resp = await SendWithHeaderTimeoutAsync(req, ct, 8))
                     {
                         if (resp.StatusCode == HttpStatusCode.PartialContent &&
                             resp.Content.Headers.ContentRange != null &&
@@ -512,10 +686,29 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
             }
             catch (Exception __jclEx) {
-                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Mod/SmartDownloader.cs:485");
- }
+                App.AppLog.recordLog(App.AppLog.LogLevel.Warn, "[SmartDownloader] Range 大小探测失败: " + __jclEx.Message);
+            }
 
             return -1;
+        }
+
+        /// <summary>只给建立连接/接收响应头设短超时；响应体读取仍由各下载流程的慢速检测控制。</summary>
+        private static async Task<HttpResponseMessage> SendWithHeaderTimeoutAsync(HttpRequestMessage req,
+            CancellationToken ct, int timeoutSeconds = 15)
+        {
+            using (var headerCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                headerCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+                try
+                {
+                    return await Client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, headerCts.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    if (ct.IsCancellationRequested) throw;
+                    throw new TimeoutException("下载响应头超时（" + timeoutSeconds + " 秒），已切换重试");
+                }
+            }
         }
 
         private static bool SupportsSplit(string url)
@@ -524,9 +717,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             string u = url.ToLowerInvariant();
 
-            // 这些源对 Range 支持差，PCL 也是强制单线程
-            if (u.Contains("bmclapi") || u.Contains("bangbang93") ||
-                u.Contains("gh-proxy") || u.Contains("pcl2-server") ||
+            // BMCLAPI 也允许分段，但上面会把单文件分片数压到 4，并用 BmclSlots 限制全局
+            // 同时最多 8 个 BMCL 请求，避免再次触发 429；其它不支持 Range 的代理保持单线程。
+            if (u.Contains("gh-proxy") || u.Contains("pcl2-server") ||
                 u.Contains("meloong"))
             {
                 return false;

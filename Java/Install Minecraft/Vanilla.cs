@@ -41,6 +41,30 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static int _lastProgressTick = 0;
         private static Exception _lastJsonError;
 
+        private sealed class SharedDownloadJob
+        {
+            private readonly object _lock = new object();
+            private double _progress;
+            private string _status;
+            public readonly ManualResetEventSlim Done = new ManualResetEventSlim(false);
+            public Exception Error { get; private set; }
+            public double Progress { get { lock (_lock) return _progress; } }
+            public string Status { get { lock (_lock) return _status; } }
+            public void Report(double progress, string status)
+            {
+                lock (_lock)
+                {
+                    if (progress > _progress) _progress = Math.Min(1, progress);
+                    if (!string.IsNullOrEmpty(status)) _status = status;
+                }
+            }
+            public void Complete() { Report(1, "100%"); Done.Set(); }
+            public void Fail(Exception error) { Error = error; Done.Set(); }
+        }
+        private static readonly object _sharedDownloadLock = new object();
+        private static readonly Dictionary<string, SharedDownloadJob> _sharedDownloads =
+            new Dictionary<string, SharedDownloadJob>(StringComparer.OrdinalIgnoreCase);
+
         private static IWebProxy _cachedProxy;
         private static bool _proxyInitialized;
         private static readonly object _proxyLock = new object();
@@ -59,7 +83,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             bool allowAssetCompression = true,
             string versionDirOverride = null,
             string versionJsonPathOverride = null,
-            string clientJarPathOverride = null)
+            string clientJarPathOverride = null,
+            string sharedDownloadKey = null)
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
@@ -213,7 +238,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     });
                     var libThread = new Thread(() =>
                     {
-                        try { DownloadPhase(libTasks, group, stages?.Libraries, ct, "libraries"); }
+                        try { DownloadPhaseShared(libTasks, group, stages?.Libraries, ct, "libraries", SharedDownloadScope(sharedDownloadKey, minecraftDir) + "|libraries|" + version); }
                         catch (Exception ex)
                         {
                             App.AppLog.RecordCaught(ex, "Vanilla: 下载 libraries 失败");
@@ -222,7 +247,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     });
                     var assetThread = new Thread(() =>
                     {
-                        try { DownloadPhase(assetTasks, group, stages?.Assets, ct, "assets"); }
+                        try { DownloadPhaseShared(assetTasks, group, stages?.Assets, ct, "assets", SharedDownloadScope(sharedDownloadKey, minecraftDir) + "|assets|" + version); }
                         catch (Exception ex)
                         {
                             App.AppLog.RecordCaught(ex, "Vanilla: 下载 assets 失败");
@@ -337,7 +362,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static void DownloadPhase(
             List<DownloadTask> tasks,
             TaskGroup group, SubTaskItem stage,
-            CancellationToken ct, string typeName)
+            CancellationToken ct, string typeName, SharedDownloadJob sharedJob = null)
         {
             ct.ThrowIfCancellationRequested();
 
@@ -354,6 +379,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             if (stage != null) stage.State = TaskState.Running;
+            if (sharedJob != null) sharedJob.Report(0, "0/" + tasks.Count);
+            SmartDownloader.SetTailMode(false);
 
             int total = tasks.Count;
             int done = 0, failed = 0, skipped = 0;
@@ -361,7 +388,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             object statLock = new object();
             int nextIndex = 0;
             object queueLock = new object();
-            int workerCount = Math.Min(MAX_CONCURRENCY, tasks.Count);
+            int workerCount = Math.Min(SettingsManager.GetDownloadThreadCount(), tasks.Count);
 
             recordLog(LogLevel.Info, $"[Vanilla] {typeName} 开始下载 {total} 个文件");
 
@@ -379,13 +406,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         {
                             if (nextIndex >= tasks.Count) return;
                             task = tasks[nextIndex++];
+                            if (tasks.Count - nextIndex <= 5) SmartDownloader.SetTailMode(true);
                         }
 
                         try
                         {
                             bool wasSkipped;
                             DownloadFile(task.Url, task.Dest, task.Sha1, task.Name,
-                                         showProgress: false, strictMode: false, out wasSkipped, ct);
+                                         showProgress: false, strictMode: true, out wasSkipped, ct, task.Size);
 
                             int n;
                             lock (statLock)
@@ -397,6 +425,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             // 每 4 个或最后一个刷新
                             if (stage != null && (n % 4 == 0 || n == total))
                                 group?.UpdateStage(stage, (double)n / total, $"{n}/{total}");
+                            if (sharedJob != null)
+                                sharedJob.Report((double)n / total, $"{n}/{total}");
                         }
                         catch (OperationCanceledException __jclEx) {
                             global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:349");
@@ -439,7 +469,94 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             group?.CompleteStage(stage);
+            if (sharedJob != null) sharedJob.Report(1, "100%");
             recordLog(LogLevel.Info, $"[Vanilla] {typeName} 下载完成 {total}/{total} (skipped {skipped})");
+        }
+
+        private static string SharedDownloadScope(string sharedDownloadKey, string minecraftDir)
+        {
+            if (!string.IsNullOrEmpty(sharedDownloadKey)) return sharedDownloadKey;
+            try { return Path.GetFullPath(minecraftDir); } catch { return minecraftDir; }
+        }
+
+        /// <summary>
+        /// 同版本并行安装时，第一个任务负责真正下载 libraries / assets；
+        /// 其他任务等待并实时镜像它的进度，完成后直接复用文件，避免重复下载。
+        /// </summary>
+        private static void DownloadPhaseShared(List<DownloadTask> tasks, TaskGroup group, SubTaskItem stage,
+            CancellationToken ct, string typeName, string shareKey)
+        {
+            if (tasks.Count == 0)
+            {
+                DownloadPhase(tasks, group, stage, ct, typeName);
+                return;
+            }
+            while (true)
+            {
+                ct.ThrowIfCancellationRequested();
+                SharedDownloadJob job;
+                bool owner = false;
+                lock (_sharedDownloadLock)
+                {
+                    if (!_sharedDownloads.TryGetValue(shareKey, out job))
+                    {
+                        job = new SharedDownloadJob();
+                        _sharedDownloads[shareKey] = job;
+                        owner = true;
+                    }
+                }
+                if (owner)
+                {
+                    try
+                    {
+                        DownloadPhase(tasks, group, stage, ct, typeName, job);
+                        job.Complete();
+                        return;
+                    }
+                    catch (OperationCanceledException ex)
+                    {
+                        job.Fail(ex);
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        job.Fail(ex);
+                        throw;
+                    }
+                    finally
+                    {
+                        lock (_sharedDownloadLock)
+                        {
+                            SharedDownloadJob current;
+                            if (_sharedDownloads.TryGetValue(shareKey, out current) &&
+                                ReferenceEquals(current, job))
+                                _sharedDownloads.Remove(shareKey);
+                        }
+                    }
+                }
+
+                recordLog(LogLevel.Info, $"[Vanilla] {typeName} 正在由其他同版本任务下载，复用其进度: {shareKey}");
+                while (!job.Done.Wait(100))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    group?.UpdateStage(stage, job.Progress, job.Status ?? "等待同版本任务下载...");
+                }
+                if (job.Error == null)
+                {
+                    group?.UpdateStage(stage, 1, "100%");
+                    group?.CompleteStage(stage);
+                    recordLog(LogLevel.Info, $"[Vanilla] 已复用其他任务的 {typeName} 下载结果: {shareKey}");
+                    return;
+                }
+                lock (_sharedDownloadLock)
+                {
+                    SharedDownloadJob current;
+                    if (_sharedDownloads.TryGetValue(shareKey, out current) &&
+                        ReferenceEquals(current, job))
+                        _sharedDownloads.Remove(shareKey);
+                }
+                recordLog(LogLevel.Warn, $"[Vanilla] 共享 {typeName} 下载任务失败，当前任务改为自行下载");
+            }
         }
 
         // ===================== 老并行（无 group 时用，InstallServer 走这条） =====================
@@ -482,9 +599,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                         try
                         {
-                            bool wasSkipped;
-                            DownloadFile(task.Url, task.Dest, task.Sha1, task.Name,
-                                         showProgress: false, strictMode: false, out wasSkipped, ct);
+                    bool wasSkipped;
+                    DownloadFile(task.Url, task.Dest, task.Sha1, task.Name,
+                                 showProgress: false, strictMode: true, out wasSkipped, ct, task.Size);
 
                             lock (statLock)
                             {
@@ -675,6 +792,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string dest = !string.IsNullOrEmpty(clientJarPathOverride)
                 ? clientJarPathOverride
                 : System.IO.Path.Combine(versionDir, version + ".jar");
+            if (!File.Exists(dest)) VanillaPeerCache.TryCopyClientJar(version, dest);
 
             DownloadFile(url, dest, sha1, version + ".jar",
                          showProgress: true, strictMode: true, out _, ct);
@@ -759,6 +877,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                     Url = artifact["url"].ToString(),
                                     Dest = System.IO.Path.Combine(librariesDir, artifact["path"].ToString()),
                                     Sha1 = artifact.ContainsKey("sha1") ? artifact["sha1"].ToString() : null,
+                                    Size = JsonHelper.GetLong(artifact, "size", -1),
                                     Name = artifact["path"].ToString(),
                                     Type = "libraries"
                                 });
@@ -779,6 +898,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                                         Url = native["url"].ToString(),
                                         Dest = System.IO.Path.Combine(librariesDir, native["path"].ToString()),
                                         Sha1 = native.ContainsKey("sha1") ? native["sha1"].ToString() : null,
+                                        Size = JsonHelper.GetLong(native, "size", -1),
                                         Name = native["path"].ToString(),
                                         Type = "libraries"
                                     });
@@ -930,6 +1050,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     Url = url,
                     Dest = dest,
                     Sha1 = hash,
+                    Size = JsonHelper.GetLong(obj, "size", -1),
                     Name = kv.Key,
                     Type = "asset"
                 });
@@ -1023,10 +1144,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static void DownloadFile(
             string url, string dest, string sha1, string displayName,
             bool showProgress, bool strictMode, out bool outSkipped,
-            CancellationToken ct = default(CancellationToken))
+            CancellationToken ct = default(CancellationToken), long expectedSize = -1)
         {
             outSkipped = false;
-            string tmpPath = dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            if (!File.Exists(dest)) VanillaPeerCache.TryCopyRelative(dest, expectedSize);
+            string tmpPath = DownloadTempPath.Create(dest);
 
             if (File.Exists(dest))
             {
@@ -1069,46 +1191,91 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(url))
                 throw new Exception($"下载 {displayName} 失败：URL 为空");
 
+            string[] candidates = BuildVanillaUrlCandidates(url, displayName);
+            bool useSmart = showProgress || expectedSize >= 256 * 1024;
             Exception lastEx = null;
             for (int retry = 0; retry < RETRY_COUNT; retry++)
             {
                 ct.ThrowIfCancellationRequested();
-                try
+                foreach (string candidate in candidates)
                 {
-                    SingleStreamDownload(url, tmpPath, showProgress, ct);
-
-                    if (!string.IsNullOrEmpty(sha1))
+                    try
                     {
-                        // 小文件也必须校验 SHA1：之前 64KB 以下跳过校验，下载被截断的语言文件等
-                        // 会顶着正确的文件名留在 objects 下，游戏加载语言/资源时就会报 JSON 解析错误。
-                        string actual = ComputeSha1(tmpPath);
-                        if (!actual.Equals(sha1, StringComparison.OrdinalIgnoreCase))
+                        if (useSmart)
                         {
-                            try { File.Delete(tmpPath); } catch (Exception __jclEx) {
-    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1015");
- }
-                            throw new Exception($"SHA1 校验失败: 期望 {sha1}, 实际 {actual}");
+                            // 大库/客户端 jar 走多连接分段 + 慢分片重下；小资源继续走下面的单流。
+                            if (SmartDownloader.DownloadSync(candidate, dest, null, ct,
+                                    expectedSha1: sha1, tempNamePrefix: "vanilla"))
+                                return;
                         }
-                    }
 
-                    MoveOrReplace(tmpPath, dest);
-                    return;
-                }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception ex)
-                {
-                    lastEx = ex;
-                    LogEx($"[Vanilla] 下载 {displayName} 失败（第 {retry + 1}/{RETRY_COUNT} 次）", ex, LogLevel.Warn);
-                    if (retry < RETRY_COUNT - 1)
-                    {
-                        if (ct.WaitHandle.WaitOne(500 * (retry + 1)))
-                            ct.ThrowIfCancellationRequested();
+                        SingleStreamDownload(candidate, tmpPath, showProgress, ct);
+
+                        if (!string.IsNullOrEmpty(sha1))
+                        {
+                            string actual = ComputeSha1(tmpPath);
+                            if (!actual.Equals(sha1, StringComparison.OrdinalIgnoreCase))
+                            {
+                                try { File.Delete(tmpPath); } catch (Exception __jclEx) {
+                                    global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1015");
+                                }
+                                throw new Exception($"SHA1 校验失败: 期望 {sha1}, 实际 {actual}");
+                            }
+                        }
+
+                        MoveOrReplace(tmpPath, dest);
+                        return;
                     }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex)
+                    {
+                        lastEx = ex;
+                        // 不每次输出完整堆栈：下载源失败很常见，精简日志避免几十 MB 日志拖慢整体。
+                        recordLog(LogLevel.Warn, $"[Vanilla] {displayName} 下载失败（{retry + 1}/{RETRY_COUNT}，{GetHostSafe(candidate)}）: {ex.Message}");
+                        // 释放短临时文件占用，避免重试时 416 或移动失败。
+                        try { if (File.Exists(tmpPath)) File.Delete(tmpPath); }
+                        catch (Exception cleanupEx) { App.AppLog.RecordCaught(cleanupEx, "Vanilla 清理下载失败临时文件: " + tmpPath); }
+                    }
+                }
+                if (retry < RETRY_COUNT - 1)
+                {
+                    if (ct.WaitHandle.WaitOne(500 * (retry + 1)))
+                        ct.ThrowIfCancellationRequested();
                 }
             }
 
             throw new Exception(
                 $"下载 {displayName} 失败（重试 {RETRY_COUNT} 次）: {lastEx?.Message}", lastEx);
+        }
+
+        private static string[] BuildVanillaUrlCandidates(string url, string displayName)
+        {
+            var official = new List<string> { url };
+            var mirror = new List<string>();
+            const string librariesPrefix = "https://libraries.minecraft.net/";
+            if (url.StartsWith(librariesPrefix, StringComparison.OrdinalIgnoreCase))
+                mirror.Add("https://bmclapi2.bangbang93.com/maven/" + url.Substring(librariesPrefix.Length));
+            else if (url.StartsWith(OFFICIAL_RESOURCES + "/", StringComparison.OrdinalIgnoreCase))
+                mirror.Add("https://bmclapi2.bangbang93.com/assets/" +
+                           url.Substring((OFFICIAL_RESOURCES + "/").Length));
+            else if ((url.StartsWith("https://launcher.mojang.com/", StringComparison.OrdinalIgnoreCase) ||
+                      url.StartsWith("https://piston-data.mojang.com/", StringComparison.OrdinalIgnoreCase)) &&
+                     displayName != null && displayName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) &&
+                     !displayName.Equals("server.jar", StringComparison.OrdinalIgnoreCase))
+            {
+                string id = displayName.Substring(0, displayName.Length - 4);
+                mirror.Add("https://bmclapi2.bangbang93.com/version/" + Uri.EscapeDataString(id) + "/client");
+            }
+            if (mirror.Count == 0) return official.ToArray();
+            string category = url.StartsWith("https://libraries.minecraft.net/", StringComparison.OrdinalIgnoreCase)
+                ? VersionSourceHelper.CategoryLibrary
+                : VersionSourceHelper.CategoryAsset;
+            return VersionSourceHelper.Build(official.ToArray(), mirror.ToArray(), category);
+        }
+
+        private static string GetHostSafe(string url)
+        {
+            try { return new Uri(url).Host; } catch { return "source"; }
         }
 
         private static void MoveOrReplace(string src, string dst)
@@ -1231,7 +1398,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             catch (WebException ex) when (IsRangeNotSatisfiable(ex))
             {
-                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(ex, "Java/Install Minecraft/Vanilla.cs:1146");
+                recordLog(LogLevel.Warn, "[Vanilla] 服务器返回 416（Range 已失效），清理临时文件后重新下载: " + Path.GetFileName(dest));
 
                 if (ex.Response != null) { try { ex.Response.Close(); } catch (Exception __jclEx) {
     global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "Java/Install Minecraft/Vanilla.cs:1148");
@@ -1448,6 +1615,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             public string Url { get; set; }
             public string Dest { get; set; }
             public string Sha1 { get; set; }
+            public long Size { get; set; }
             public string Name { get; set; }
             public string Type { get; set; }
         }

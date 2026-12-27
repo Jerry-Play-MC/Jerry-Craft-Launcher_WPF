@@ -137,7 +137,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 foreach (var file in SafeEnumerateFiles(librariesDir))
                 {
                     string rel = GetRelativePath(librariesDir, file);
-                    if (keepLibraries.Contains(rel))
+                    if (keepLibraries.Contains(rel) || IsLoaderRuntimeLibrary(rel))
                     {
                         result.KeptLibraryFiles++;
                         continue;
@@ -167,6 +167,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 版本 JSON 引用收集 =====================
+
+        /// <summary>
+        /// Forge 1.13+ / 1.16.5 等版本的 version.json 只引用普通 forge jar，
+        /// 但 FML 运行时还会按固定路径读取 installer 提供的 universal jar。
+        /// 它不在任何 version.json 的 libraries 中，清理构建库时不能误删。
+        /// </summary>
+        private static bool IsLoaderRuntimeLibrary(string relativePath)
+        {
+            if (string.IsNullOrEmpty(relativePath)) return false;
+            string rel = relativePath.Replace('\\', '/');
+            string file = Path.GetFileName(rel);
+            if (!file.EndsWith("-universal.jar", StringComparison.OrdinalIgnoreCase)) return false;
+            return rel.StartsWith("net/minecraftforge/forge/", StringComparison.OrdinalIgnoreCase) ||
+                   rel.StartsWith("net/neoforged/neoforge/", StringComparison.OrdinalIgnoreCase) ||
+                   rel.StartsWith("net/neoforged/forge/", StringComparison.OrdinalIgnoreCase);
+        }
 
         private static void AddParentReferences(string versionName, string versionsDir,
             HashSet<string> keepLibraries, HashSet<string> keepIndexes,

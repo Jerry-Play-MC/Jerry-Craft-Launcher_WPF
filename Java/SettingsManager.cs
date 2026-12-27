@@ -60,6 +60,71 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             WriteString("Launcher", "VersionListSource", value);
         }
 
+        // ---------- 分项下载源优先设置（默认严格按产品要求） ----------
+        private static string ReadDownloadSource(string name, string defaultValue)
+        {
+            string v = ReadString("Download", name, defaultValue);
+            if (string.Equals(v, "official", StringComparison.OrdinalIgnoreCase)) return "official";
+            if (string.Equals(v, "mirror", StringComparison.OrdinalIgnoreCase)) return "mirror";
+            return "auto";
+        }
+        private static void WriteDownloadSource(string name, string value)
+        {
+            if (string.IsNullOrEmpty(value)) value = "auto";
+            WriteString("Download", name, value);
+        }
+        public static string GetAssetSource() { return ReadDownloadSource("AssetSource", "auto"); }
+        public static void SetAssetSource(string v) { WriteDownloadSource("AssetSource", v); }
+        public static string GetLibrarySource() { return ReadDownloadSource("LibrarySource", "auto"); }
+        public static void SetLibrarySource(string v) { WriteDownloadSource("LibrarySource", v); }
+        public static string GetMinecraftVersionListSource() { return ReadDownloadSource("MinecraftVersionListSource", "auto"); }
+        public static void SetMinecraftVersionListSource(string v) { WriteDownloadSource("MinecraftVersionListSource", v); }
+        public static string GetLoaderVersionListSource() { return ReadDownloadSource("LoaderVersionListSource", "mirror"); }
+        public static void SetLoaderVersionListSource(string v) { WriteDownloadSource("LoaderVersionListSource", v); }
+        public static string GetLoaderInstallerSource() { return ReadDownloadSource("LoaderInstallerSource", "mirror"); }
+        public static void SetLoaderInstallerSource(string v) { WriteDownloadSource("LoaderInstallerSource", v); }
+        public static string GetLoaderLibrarySource() { return ReadDownloadSource("LoaderLibrarySource", "mirror"); }
+        public static void SetLoaderLibrarySource(string v) { WriteDownloadSource("LoaderLibrarySource", v); }
+
+        public static int GetDownloadThreadCount()
+        {
+            int v = ReadInt("Download", "ThreadCount", 48);
+            if (v < 4) v = 4;
+            if (v > 128) v = 128;
+            return v;
+        }
+        public static void SetDownloadThreadCount(int value)
+        {
+            if (value < 4) value = 4;
+            if (value > 128) value = 128;
+            WriteInt("Download", "ThreadCount", value);
+        }
+        public static int GetDownloadSegmentSizeKB()
+        {
+            int v = ReadInt("Download", "SegmentSizeKB", 256);
+            if (v < 64) v = 64;
+            if (v > 4096) v = 4096;
+            return v;
+        }
+        public static void SetDownloadSegmentSizeKB(int value)
+        {
+            if (value < 64) value = 64;
+            if (value > 4096) value = 4096;
+            WriteInt("Download", "SegmentSizeKB", value);
+        }
+
+        // ---------- Launcher.DarkMode ----------
+
+        public static bool GetDarkMode()
+        {
+            return ReadBool("Launcher", "DarkMode", false);
+        }
+
+        public static void SetDarkMode(bool value)
+        {
+            WriteBool("Launcher", "DarkMode", value);
+        }
+
         // ---------- Launcher.TempCleanIntervalMinutes ----------
         // 启动器临时目录清理间隔（分钟）：默认 10；-1 表示永不清理
 

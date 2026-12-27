@@ -275,7 +275,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         public static void InstallClient(string version, string minecraftDir, string loaderParam,
     TaskGroup group = null, CancellationToken ct = default(CancellationToken), InstallStages stages = null,
-    ManualResetEventSlim vanillaClientJarReady = null, string vanillaVersionDir = null)
+    ManualResetEventSlim vanillaClientJarReady = null, string vanillaVersionDir = null,
+    string resolvedNeoForgeVersion = null)
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
@@ -298,7 +299,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             minecraftDir = Path.GetFullPath(minecraftDir);
             recordLog(LogLevel.Info, $"[NeoForge] 开始安装客户端 NeoForge {version}");
 
-            string neoVersion = ResolveNeoForgeVersion(version, loaderParam);
+            string neoVersion = !string.IsNullOrEmpty(resolvedNeoForgeVersion)
+                ? resolvedNeoForgeVersion
+                : ResolveNeoForgeVersion(version, loaderParam);
             if (string.IsNullOrEmpty(neoVersion))
                 throw new Exception($"无法找到 NeoForge {version} 的版本");
             recordLog(LogLevel.Info, $"[NeoForge] 使用 NeoForge 版本: {neoVersion}");
@@ -457,10 +460,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// 安装器通过缓存路径复用，Installer 安装时不会重复下载。
         /// </summary>
         public static string PreDownloadInstaller(string mcVersion, string loaderParam,
-            TaskGroup group = null, SubTaskItem stage = null, CancellationToken ct = default(CancellationToken))
+            TaskGroup group = null, SubTaskItem stage = null, CancellationToken ct = default(CancellationToken),
+            string resolvedNeoForgeVersion = null)
         {
             ct.ThrowIfCancellationRequested();
-            string neoVersion = ResolveNeoForgeVersion(mcVersion, loaderParam);
+            string neoVersion = !string.IsNullOrEmpty(resolvedNeoForgeVersion)
+                ? resolvedNeoForgeVersion
+                : ResolveNeoForgeVersion(mcVersion, loaderParam);
             if (string.IsNullOrEmpty(neoVersion))
                 throw new Exception("无法找到 NeoForge " + mcVersion + " 的版本");
             return DownloadInstaller(neoVersion, group, stage, ct);
@@ -614,10 +620,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private static string GetLatestNeoForgeVersion(string mcVersion)
         {
-            string mode = VersionSourceHelper.Current;
+            string mode = VersionSourceHelper.PowerFor(VersionSourceHelper.CategoryLoaderVersion);
 
-            // 1. 优先使用 BMCLAPI 的专用 JSON 接口（用户强制官方源时跳过）
-            if (mode != VersionSourceHelper.Official)
+            // 1. 优先使用 BMCLAPI 的专用 JSON 接口（官方/自动模式跳过，自动模式走官方优先）
+            if (mode == VersionSourceHelper.Mirror)
             try
             {
                 recordLog(LogLevel.Info, $"[NeoForge] 尝试从 BMCLAPI 获取版本列表...");
@@ -759,7 +765,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 new[]
                 {
                     $"{BMCL_BASE}/maven/net/neoforged/neoforge/{neoVersion}/{fileName}",
-                });
+                }, VersionSourceHelper.CategoryLoaderInstaller);
 
             recordLog(LogLevel.Info, $"[NeoForge] 下载安装器（{INSTALLER_CHUNKS} 段并行，最多 {INSTALLER_ROUNDS} 轮）: {fileName}");
 
@@ -2174,7 +2180,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             lock (queueLock)
                             {
                                 if (nextIndex >= pending.Count) return;
-                                task = pending[nextIndex++];
+                            task = pending[nextIndex++];
+                            if (pending.Count - nextIndex <= 5) SmartDownloader.SetTailMode(true);
                             }
 
                             try
@@ -2286,7 +2293,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
 
-            string tmpPath = dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string tmpPath = DownloadTempPath.Create(dest);
             string[] urls = BuildUrlCandidates(url);
             var urlErrors = new Dictionary<string, DownloadErrorKind>(StringComparer.OrdinalIgnoreCase);
             bool isJarFile = dest.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) ||
@@ -2421,7 +2428,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     new[]
                     {
                         BMCL_BASE + "/maven/" + rest,
-                    });
+                    }, VersionSourceHelper.CategoryLoaderLibrary);
+            }
+            if (url.StartsWith(BMCL_BASE + "/maven/", StringComparison.OrdinalIgnoreCase))
+            {
+                string rest = url.Substring((BMCL_BASE + "/maven/").Length);
+                return VersionSourceHelper.Build(
+                    new[]
+                    {
+                        NEOFORGE_MAVEN + rest,
+                        "https://neoforged.forgecdn.net/releases/" + rest,
+                    },
+                    new[] { url }, VersionSourceHelper.CategoryLoaderLibrary);
             }
 
             return new[] { url };

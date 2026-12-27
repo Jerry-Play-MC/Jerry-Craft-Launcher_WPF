@@ -12,11 +12,22 @@
                     <ControlTemplate TargetType="ProgressBar">
                         <Grid>
                             <Border Background="{TemplateBinding Background}" CornerRadius="3"/>
+                            <!-- WPF ProgressBar 需要 PART_Track 才能计算 PART_Indicator 宽度；
+                                 之前只有 PART_Indicator，所以界面上始终只有文字、看不到进度条。 -->
+                            <Border x:Name="PART_Track"
+                                    Background="{TemplateBinding Background}"
+                                    CornerRadius="3"/>
                             <Border x:Name="PART_Indicator"
                                     HorizontalAlignment="Left"
                                     Background="{TemplateBinding Foreground}"
                                     CornerRadius="3"/>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsIndeterminate" Value="True">
+                                <Setter TargetName="PART_Indicator" Property="HorizontalAlignment" Value="Stretch"/>
+                                <Setter TargetName="PART_Indicator" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -65,17 +76,45 @@
         <ItemsControl ItemsSource="{Binding Groups}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <Border Margin="0,6" Padding="10,8"
-                            Background="#FAFAFA" BorderBrush="#E0E0E0" BorderThickness="1"
-                            CornerRadius="6">
+                    <Border Margin="0,6" Padding="10,8" CornerRadius="6">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="#FAFAFA"/>
+                                <Setter Property="BorderBrush" Value="#E0E0E0"/>
+                                <Setter Property="BorderThickness" Value="1"/>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Opacity" Value="0.95"/>
+                                    </Trigger>
+                                    <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Running}">
+                                        <Setter Property="BorderBrush" Value="#B8CDF8"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Success}">
+                                        <Setter Property="Background" Value="#F5FBF6"/>
+                                        <Setter Property="BorderBrush" Value="#A7D7B0"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Failed}">
+                                        <Setter Property="Background" Value="#FFF5F5"/>
+                                        <Setter Property="BorderBrush" Value="#EF4444"/>
+                                        <Setter Property="BorderThickness" Value="1.5"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Canceled}">
+                                        <Setter Property="BorderBrush" Value="#D1D5DB"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <!-- 右键菜单：以后要加自定义项，在下面加 MenuItem + Click 处理即可 -->
                         <Border.ContextMenu>
-                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                            <ContextMenu Style="{StaticResource ModernContextMenuStyle}"
+                                         DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
                                          Opened="TaskMenu_Opened">
-                                <MenuItem Tag="cancel"
+                                <MenuItem Style="{StaticResource ModernMenuItemStyle}"
+                                          Tag="cancel"
                                           Header="{DynamicResource Task.Menu.Cancel}"
                                           Click="TaskMenu_CancelClick"/>
-                                <MenuItem Tag="remove"
+                                <MenuItem Style="{StaticResource ModernMenuItemStyle}"
+                                          Tag="remove"
                                           Header="{DynamicResource Task.Menu.Remove}"
                                           Click="TaskMenu_RemoveClick"/>
                             </ContextMenu>
@@ -92,19 +131,65 @@
                                     </Grid.ColumnDefinitions>
 
                                     <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding GroupName}"
-                                                   FontWeight="SemiBold" FontSize="13"/>
+                                        <TextBlock Text="{Binding GroupName}" FontWeight="SemiBold" FontSize="13">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#333333"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Failed}">
+                                                            <Setter Property="Foreground" Value="#B91C1C"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Success}">
+                                                            <Setter Property="Foreground" Value="#166534"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Canceled}">
+                                                            <Setter Property="Foreground" Value="#6B7280"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                         <TextBlock Text="{Binding CurrentAction}"
-                                                   FontSize="10" Foreground="#999"
+                                                   FontSize="10"
                                                    TextTrimming="CharacterEllipsis"
                                                    ToolTip="{Binding CurrentAction}"
-                                                   Margin="0,2,0,0"/>
+                                                   Margin="0,2,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#999999"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Failed}">
+                                                            <Setter Property="Foreground" Value="#DC2626"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Success}">
+                                                            <Setter Property="Foreground" Value="#4B7A57"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                     </StackPanel>
 
                                     <TextBlock Grid.Column="1" Text="{Binding SummaryText}"
-                                               Foreground="#888" FontSize="12"
-                                               Margin="12,0,12,0"
-                                               VerticalAlignment="Center"/>
+                                               FontSize="12" Margin="12,0,12,0" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="#888888"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Failed}">
+                                                        <Setter Property="Foreground" Value="#DC2626"/>
+                                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Success}">
+                                                        <Setter Property="Foreground" Value="#15803D"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Canceled}">
+                                                        <Setter Property="Foreground" Value="#6B7280"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
 
                                     <ProgressBar Grid.Column="2"
                                                  Style="{StaticResource GroupProgressBar}"
@@ -128,18 +213,54 @@
                                                     <ColumnDefinition Width="60"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding Name}"
-                                                           FontSize="12" Foreground="#333"
+                                                           FontSize="12"
                                                            TextTrimming="CharacterEllipsis"
                                                            ToolTip="{Binding Name}"
-                                                           VerticalAlignment="Center"/>
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#333333"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Failed}">
+                                                                    <Setter Property="Foreground" Value="#B91C1C"/>
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Canceled}">
+                                                                    <Setter Property="Foreground" Value="#9CA3AF"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                                 <TextBlock Grid.Column="1" Text="{Binding StatusText}"
-                                                           FontSize="11" Foreground="#888"
+                                                           FontSize="11"
                                                            HorizontalAlignment="Right"
                                                            Margin="8,0,8,0"
                                                            MaxWidth="160"
                                                            TextTrimming="CharacterEllipsis"
                                                            ToolTip="{Binding StatusText}"
-                                                           VerticalAlignment="Center"/>
+                                                           VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#888888"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Failed}">
+                                                                    <Setter Property="Foreground" Value="#DC2626"/>
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Success}">
+                                                                    <Setter Property="Foreground" Value="#15803D"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Skipped}">
+                                                                    <Setter Property="Foreground" Value="#9CA3AF"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:TaskState.Canceled}">
+                                                                    <Setter Property="Foreground" Value="#6B7280"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
                                                 <ProgressBar Grid.Column="2"
                                                              Style="{StaticResource SubProgressBar}"
                                                              Height="4" Maximum="1"

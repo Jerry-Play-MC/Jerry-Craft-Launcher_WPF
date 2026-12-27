@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
@@ -110,7 +111,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private bool _suppressEvents;
 
         // 上次拉取版本列表时使用的数据源（官方/镜像），用于设置变化后判断是否需要重拉
-        private string _lastVersionSource = VersionSourceHelper.Current;
+        private string _lastVersionSource = VersionSourceHelper.PowerFor(VersionSourceHelper.CategoryLoaderVersion);
 
         private readonly Dictionary<string, LoaderVersionResult> _loaderVersionCache =
             new Dictionary<string, LoaderVersionResult>(StringComparer.OrdinalIgnoreCase);
@@ -123,6 +124,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private int _activeInstalls;
         private readonly HashSet<string> _runningInstalls =
             new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, TaskGroup> _installGroups =
+            new Dictionary<string, TaskGroup>(StringComparer.OrdinalIgnoreCase);
         private TextWriter _originalOut;
         private TextWriter _originalErr;
         private LogWriter _uiWriter;
@@ -162,7 +165,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             SettingsManager.SettingsChanged += OnSettingsChanged;
 
             // 离开这段时间里可能在设置页改过数据源，回到本页时补一次刷新
-            if (!string.Equals(VersionSourceHelper.Current, _lastVersionSource, StringComparison.Ordinal))
+            if (!string.Equals(VersionSourceHelper.PowerFor(VersionSourceHelper.CategoryLoaderVersion), _lastVersionSource, StringComparison.Ordinal))
                 OnSettingsChanged();
         
     }
@@ -217,7 +220,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void OnSettingsChanged()
         {
-            string source = VersionSourceHelper.Current;
+            string source = VersionSourceHelper.PowerFor(VersionSourceHelper.CategoryLoaderVersion);
             if (string.Equals(source, _lastVersionSource, StringComparison.Ordinal)) return;
             _lastVersionSource = source;
 
@@ -401,7 +404,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (LoadersWithoutVersionChoice.Contains(loaderName)) return;
 
             // 数据源也进缓存键：切换「官方/镜像」后不会复用旧数据源的缓存
-            string cacheKey = loaderName + "|" + _gameVersion + "|" + VersionSourceHelper.Current;
+            string cacheKey = loaderName + "|" + _gameVersion + "|" + VersionSourceHelper.PowerFor(VersionSourceHelper.CategoryLoaderVersion);
 
             if (_loaderVersionCache.ContainsKey(cacheKey))
             {
@@ -560,7 +563,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var result = new LoaderVersionResult();
             string[] urls = VersionSourceHelper.Build(
                 FORGE_MAVEN + "/net/minecraftforge/forge/maven-metadata.xml",
-                BMCL_BASE + "/maven/net/minecraftforge/forge/maven-metadata.xml");
+                BMCL_BASE + "/maven/net/minecraftforge/forge/maven-metadata.xml",
+                VersionSourceHelper.CategoryLoaderVersion);
 
             string xml = null;
             string lastError = null;
@@ -611,7 +615,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var result = new LoaderVersionResult();
             string[] urls = VersionSourceHelper.Build(
                 NEOFORGE_MAVEN + "/net/neoforged/neoforge/maven-metadata.xml",
-                BMCL_BASE + "/maven/net/neoforged/neoforge/maven-metadata.xml");
+                BMCL_BASE + "/maven/net/neoforged/neoforge/maven-metadata.xml",
+                VersionSourceHelper.CategoryLoaderVersion);
 
             string xml = null;
             string lastError = null;
@@ -667,7 +672,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 string[] urls = VersionSourceHelper.Build(
                     "https://meta.fabricmc.net/v2/versions/loader/" + Uri.EscapeDataString(mcVersion),
-                    BMCL_BASE + "/fabric-meta/v2/versions/loader/" + Uri.EscapeDataString(mcVersion));
+                    BMCL_BASE + "/fabric-meta/v2/versions/loader/" + Uri.EscapeDataString(mcVersion),
+                    VersionSourceHelper.CategoryLoaderVersion);
                 string json = null;
                 foreach (var url in urls)
                 {
@@ -748,7 +754,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 string[] urls = VersionSourceHelper.Build(
                     "https://meta.quiltmc.org/v3/versions/loader/" + Uri.EscapeDataString(mcVersion),
-                    BMCL_BASE + "/quilt-meta/v3/versions/loader/" + Uri.EscapeDataString(mcVersion));
+                    BMCL_BASE + "/quilt-meta/v3/versions/loader/" + Uri.EscapeDataString(mcVersion),
+                    VersionSourceHelper.CategoryLoaderVersion);
                 string json = null;
                 foreach (var url in urls)
                 {
@@ -1435,8 +1442,23 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string installKey = gameVersion + "|" + loaderType;
             if (_runningInstalls.Contains(installKey))
             {
-                LanguageManager.ShowInfo("ClientInstall.AlreadyInstalling", gameVersion);
-                return;
+                TaskGroup existingGroup;
+                bool stillActive = _installGroups.TryGetValue(installKey, out existingGroup) &&
+                    existingGroup != null &&
+                    TaskCenter.Instance.Groups.Contains(existingGroup) &&
+                    (existingGroup.State == TaskState.Running || existingGroup.State == TaskState.Pending);
+                if (stillActive)
+                {
+                    LanguageManager.ShowInfo("ClientInstall.AlreadyInstalling", gameVersion);
+                    return;
+                }
+                // 任务已被右键删除 / 已取消但结束回调尚未到达：清掉陈旧占位，允许立即重试。
+                if (existingGroup != null && existingGroup.State == TaskState.Running)
+                {
+                    try { existingGroup.Cancel(); } catch { }
+                }
+                _runningInstalls.Remove(installKey);
+                _installGroups.Remove(installKey);
             }
 
             // ★ 建组（组名按界面语言）
@@ -1456,7 +1478,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             _activeInstalls++;
             _runningInstalls.Add(installKey);
+            _installGroups[installKey] = group;
             InstallStatusText.Text = LanguageManager.Get("ClientInstall.Installing");
+            InstallStatusText.Foreground = SetStatusBrush("#4F46E5");
 
             // 表单不再禁用：装 A 的同时可以切加载器装 B，各自进任务页
 
@@ -1546,10 +1570,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     group.State = success ? TaskState.Success : TaskState.Failed;
                     group.SummaryText = TaskText.Summary(success ? TaskState.Success : TaskState.Failed);
                     TaskCenter.Instance.NotifyStateChanged();
+                    if (success)
+                    {
+                        InstallStatusText.Foreground = SetStatusBrush("#15803D");
+                    }
+                    else
+                    {
+                        InstallStatusText.Foreground = SetStatusBrush("#DC2626");
+                        if (string.IsNullOrWhiteSpace(InstallStatusText.Text))
+                            InstallStatusText.Text = TaskText.Summary(TaskState.Failed);
+                    }
                 }
 
                 _activeInstalls = Math.Max(0, _activeInstalls - 1);
-                _runningInstalls.Remove(installKey);
+                // 如果旧任务的 finally 晚于同一 key 的新任务，不能把新任务的占位一起删掉。
+                TaskGroup mappedGroup;
+                if (_installGroups.TryGetValue(installKey, out mappedGroup) &&
+                    ReferenceEquals(mappedGroup, group))
+                {
+                    _installGroups.Remove(installKey);
+                    _runningInstalls.Remove(installKey);
+                }
 
                 InstallButton.IsEnabled = true;
                 CancelButton.IsEnabled = true;
@@ -1577,6 +1618,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// <summary>
         /// 把安装器输出的最后一行显示到安装页状态栏，避免"原版下完了、加载器在装却一个字都没有"。
         /// </summary>
+        private static Brush SetStatusBrush(string hex)
+        {
+            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+            brush.Freeze();
+            return brush;
+        }
+
         private void UpdateInstallStatus(string line)
         {
             if (InstallStatusText == null || string.IsNullOrEmpty(line)) return;

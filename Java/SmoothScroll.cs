@@ -84,8 +84,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     state.Timer.Tick += (s, a) => OnTick(sv, state);
                 }
                 double baseOffset = state.Running ? state.Target : sv.VerticalOffset;
-                double step = Math.Abs(e.Delta) / 120.0 * 96.0;
-                if (step < 24) step = 24;
+                // 一档滚轮约 48px（原先 96px 在版本列表这种较高卡片上会像一次跳好几行）。
+                double step = Math.Abs(e.Delta) / 120.0 * 48.0;
+                if (step < 12) step = 12;
                 double target = baseOffset - Math.Sign(e.Delta) * step;
                 target = Math.Max(0, Math.Min(sv.ScrollableHeight, target));
                 state.Position = sv.VerticalOffset;

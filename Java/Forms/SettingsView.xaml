@@ -14,6 +14,8 @@
         <!-- 子侧边栏 -->
         <Border Grid.Column="0" Background="#FAFAFA"
                 BorderBrush="#E0E0E0" BorderThickness="0,0,1,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          PreviewMouseWheel="SettingsSidebar_PreviewMouseWheel">
             <StackPanel Margin="8,16,8,0">
                 <RadioButton GroupName="SettingsSubNav"
                              Content="{DynamicResource Settings.Launcher}"
@@ -41,6 +43,7 @@
                              Checked="SubNav_Checked"
                              Margin="0,2,0,0"/>
             </StackPanel>
+            </ScrollViewer>
         </Border>
 
         <!-- 内容区 -->
@@ -96,6 +99,59 @@
                         </Grid>
                     </Border>
 
+                    <!-- 深色模式卡片 -->
+                    <Border Background="#F7F7F7"
+                            CornerRadius="8"
+                            Padding="16"
+                            Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{DynamicResource Settings.DarkMode}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Settings.DarkModeDesc}"
+                                           FontSize="11" Foreground="#999999"
+                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <CheckBox Grid.Column="1"
+                                      x:Name="DarkModeCheck"
+                                      VerticalAlignment="Center"
+                                      Width="44" Height="24"
+                                      Checked="DarkModeCheck_Changed"
+                                      Unchecked="DarkModeCheck_Changed">
+                                <CheckBox.Template>
+                                    <ControlTemplate TargetType="CheckBox">
+                                        <Border x:Name="track"
+                                                Width="44" Height="24"
+                                                CornerRadius="12"
+                                                Background="#DDDDDD">
+                                            <Border x:Name="thumb"
+                                                    Width="18" Height="18"
+                                                    CornerRadius="9"
+                                                    Background="White"
+                                                    HorizontalAlignment="Left"
+                                                    Margin="3,0,0,0"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="track" Property="Background" Value="#4F46E5"/>
+                                                <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
+                                                <Setter TargetName="thumb" Property="Margin" Value="0,0,3,0"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="track" Property="Opacity" Value="0.9"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </CheckBox.Template>
+                            </CheckBox>
+                        </Grid>
+                    </Border>
+
                     <!-- 语言切换卡片 -->
                     <Border Background="#F7F7F7"
                             CornerRadius="8"
@@ -127,44 +183,59 @@
                         </Grid>
                     </Border>
 
-                    <!-- 版本列表数据源卡片 -->
+                    <!-- 分项下载源设置 -->
                     <Border Background="#F7F7F7"
                             CornerRadius="8"
                             Padding="16"
                             Margin="0,10,0,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0" Margin="0,0,16,0"
-                                        VerticalAlignment="Center">
-                                <TextBlock Text="{DynamicResource Settings.Network.Source}"
-                                           FontSize="14" FontWeight="SemiBold"
-                                           Foreground="#333333"/>
-                                <TextBlock Text="{DynamicResource Settings.Network.SourceDesc}"
-                                           FontSize="11" Foreground="#999999"
-                                           Margin="0,4,0,0"
-                                           TextWrapping="Wrap"/>
-                            </StackPanel>
-
-                            <ComboBox Grid.Column="1"
-                                      x:Name="VersionSourceBox"
-                                      Style="{StaticResource ModernComboBoxStyle}"
-                                      Width="200"
-                                      VerticalAlignment="Center"
-                                      SelectionChanged="VersionSourceBox_SelectionChanged">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Display}"
-                                                   FontSize="13"
-                                                   Foreground="#333333"
-                                                   TextTrimming="CharacterEllipsis"/>
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </Grid>
+                        <StackPanel>
+                            <TextBlock Text="{DynamicResource Settings.Network.Source}"
+                                       FontSize="14" FontWeight="SemiBold"
+                                       Foreground="#333333"/>
+                            <TextBlock Text="{DynamicResource Settings.Network.SourceDesc}"
+                                       FontSize="11" Foreground="#999999"
+                                       Margin="0,4,0,8" TextWrapping="Wrap"/>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{DynamicResource Settings.Network.AssetSource}" VerticalAlignment="Center" FontSize="13" Foreground="#333333"/>
+                                <ComboBox Grid.Column="1" x:Name="AssetSourceBox" Tag="asset" Width="200" Style="{StaticResource ModernComboBoxStyle}" DisplayMemberPath="Display" SelectionChanged="DownloadSourceBox_SelectionChanged"/>
+                            </Grid>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{DynamicResource Settings.Network.LibrarySource}" VerticalAlignment="Center" FontSize="13" Foreground="#333333"/>
+                                <ComboBox Grid.Column="1" x:Name="LibrarySourceBox" Tag="library" Width="200" Style="{StaticResource ModernComboBoxStyle}" DisplayMemberPath="Display" SelectionChanged="DownloadSourceBox_SelectionChanged"/>
+                            </Grid>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{DynamicResource Settings.Network.McVersionSource}" VerticalAlignment="Center" FontSize="13" Foreground="#333333"/>
+                                <ComboBox Grid.Column="1" x:Name="McVersionSourceBox" Tag="mcversion" Width="200" Style="{StaticResource ModernComboBoxStyle}" DisplayMemberPath="Display" SelectionChanged="DownloadSourceBox_SelectionChanged"/>
+                            </Grid>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{DynamicResource Settings.Network.LoaderVersionSource}" VerticalAlignment="Center" FontSize="13" Foreground="#333333"/>
+                                <ComboBox Grid.Column="1" x:Name="LoaderVersionSourceBox" Tag="loaderversion" Width="200" Style="{StaticResource ModernComboBoxStyle}" DisplayMemberPath="Display" SelectionChanged="DownloadSourceBox_SelectionChanged"/>
+                            </Grid>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{DynamicResource Settings.Network.LoaderInstallerSource}" VerticalAlignment="Center" FontSize="13" Foreground="#333333"/>
+                                <ComboBox Grid.Column="1" x:Name="LoaderInstallerSourceBox" Tag="loaderinstaller" Width="200" Style="{StaticResource ModernComboBoxStyle}" DisplayMemberPath="Display" SelectionChanged="DownloadSourceBox_SelectionChanged"/>
+                            </Grid>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{DynamicResource Settings.Network.LoaderLibrarySource}" VerticalAlignment="Center" FontSize="13" Foreground="#333333"/>
+                                <ComboBox Grid.Column="1" x:Name="LoaderLibrarySourceBox" Tag="loaderlibrary" Width="200" Style="{StaticResource ModernComboBoxStyle}" DisplayMemberPath="Display" SelectionChanged="DownloadSourceBox_SelectionChanged"/>
+                            </Grid>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{DynamicResource Settings.Network.DownloadThreads}" VerticalAlignment="Center" FontSize="13" Foreground="#333333"/>
+                                <ComboBox Grid.Column="1" x:Name="DownloadThreadsBox" Tag="threads" Width="200" Style="{StaticResource ModernComboBoxStyle}" SelectionChanged="DownloadNumberBox_SelectionChanged"/>
+                            </Grid>
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{DynamicResource Settings.Network.SegmentSize}" VerticalAlignment="Center" FontSize="13" Foreground="#333333"/>
+                                <ComboBox Grid.Column="1" x:Name="DownloadSegmentSizeBox" Tag="segment" Width="200" Style="{StaticResource ModernComboBoxStyle}" SelectionChanged="DownloadNumberBox_SelectionChanged"/>
+                            </Grid>
+                        </StackPanel>
                     </Border>
 
                     <!-- 临时目录清理间隔卡片 -->

@@ -696,6 +696,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 if (kv.Key == "inheritsFrom") continue;
                 if (kv.Key == "libraries") continue;
                 if (kv.Key == "arguments") continue;
+                if (kv.Key == "minecraftArguments") continue;
                 merged[kv.Key] = kv.Value;
             }
 
@@ -703,41 +704,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             merged["id"] = optifineVersionId;
             merged["jar"] = optifineVersionId;
 
-            // ---- 合并 libraries ----
-            var mergedLibs = new List<object>();
-            var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            if (parentRoot.ContainsKey("libraries"))
-            {
-                var parentLibs = parentRoot["libraries"] as ArrayList;
-                if (parentLibs != null)
-                {
-                    foreach (var lib in parentLibs)
-                    {
-                        var d = lib as Dictionary<string, object>;
-                        string n = d != null && d.ContainsKey("name") ? d["name"].ToString() : null;
-                        if (n != null && seenNames.Add(n))
-                            mergedLibs.Add(lib);
-                    }
-                }
-            }
-
-            if (optifineRoot.ContainsKey("libraries"))
-            {
-                var ofLibs = optifineRoot["libraries"] as ArrayList;
-                if (ofLibs != null)
-                {
-                    foreach (var lib in ofLibs)
-                    {
-                        var d = lib as Dictionary<string, object>;
-                        string n = d != null && d.ContainsKey("name") ? d["name"].ToString() : null;
-                        if (n != null && seenNames.Add(n))
-                            mergedLibs.Add(lib);
-                    }
-                }
-            }
-
-            merged["libraries"] = mergedLibs;
+            // ---- 合并 libraries：OptiFine 优先，同名时保留带 native classifiers 的条目 ----
+            merged["libraries"] = VersionJsonMergeHelper.MergeLibraries(optifineRoot, parentRoot);
 
             // ---- 合并 arguments ----
             var parentArgs = parentRoot.ContainsKey("arguments")
@@ -798,6 +766,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
                 merged["arguments"] = mergedArgs;
             }
+            string combinedMcArgs = VersionJsonMergeHelper.CombineMinecraftArguments(optifineRoot, parentRoot);
+            if (combinedMcArgs != null)
+                merged["minecraftArguments"] = combinedMcArgs;
 
             try
             {
@@ -988,7 +959,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 catch (Exception ex) { throw new Exception($"[OptiFine] 创建目录失败: {dir}", ex); }
             }
 
-            string tmpPath = dest + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string tmpPath = DownloadTempPath.Create(dest);
             Exception lastEx = null;
 
             for (int retry = 0; retry < RETRY_COUNT; retry++)

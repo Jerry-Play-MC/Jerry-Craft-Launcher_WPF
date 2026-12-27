@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 {
@@ -92,6 +95,17 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public ObservableCollection<SubTaskItem> Children { get; } = new ObservableCollection<SubTaskItem>();
         public ObservableCollection<string> LogLines { get; } = new ObservableCollection<string>();
 
+        private sealed class PendingStageUpdate
+        {
+            public double Progress;
+            public string Status;
+        }
+
+        private readonly Dictionary<SubTaskItem, PendingStageUpdate> _pendingStageUpdates =
+            new Dictionary<SubTaskItem, PendingStageUpdate>();
+        private readonly object _pendingUpdateLock = new object();
+        private bool _stageUpdateDispatchScheduled;
+
         // ============ UI 线程辅助 ============
         private static void Dispatch(Action action)
         {
@@ -122,19 +136,63 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public void UpdateStage(SubTaskItem stage, double progress, string status = null)
         {
             if (stage == null) return;
-            Dispatch(() =>
+            double p = Math.Max(0, Math.Min(1, progress));
+            var app = Application.Current;
+            if (app == null || app.Dispatcher.CheckAccess())
             {
-                if (stage.State == TaskState.Pending) stage.State = TaskState.Running;
-                stage.Progress = Math.Max(0, Math.Min(1, progress));
-                if (status != null) stage.StatusText = status;
-
-                // 让任务组头部/安装页也能看到"当前正在做什么"
-                CurrentAction = string.IsNullOrEmpty(stage.StatusText)
-                    ? stage.Name
-                    : stage.Name + " · " + stage.StatusText;
-
+                ApplyStageUpdate(stage, p, status);
                 RecomputeInternal();
-            });
+                return;
+            }
+
+            // 后台下载器可能每秒上报几十次进度。合并成一次 Dispatcher 更新，
+            // 避免 UI 线程被大量 BeginInvoke/Recompute 淹没造成莫名卡顿。
+            lock (_pendingUpdateLock)
+            {
+                PendingStageUpdate pending;
+                if (!_pendingStageUpdates.TryGetValue(stage, out pending))
+                {
+                    pending = new PendingStageUpdate();
+                    _pendingStageUpdates[stage] = pending;
+                }
+                pending.Progress = p;
+                if (status != null) pending.Status = status;
+                if (_stageUpdateDispatchScheduled) return;
+                _stageUpdateDispatchScheduled = true;
+            }
+            app.Dispatcher.BeginInvoke(new Action(FlushStageUpdates), DispatcherPriority.Normal);
+        }
+
+        private void FlushStageUpdates()
+        {
+            List<KeyValuePair<SubTaskItem, PendingStageUpdate>> batch;
+            lock (_pendingUpdateLock)
+            {
+                batch = _pendingStageUpdates.ToList();
+                _pendingStageUpdates.Clear();
+                _stageUpdateDispatchScheduled = false;
+            }
+            foreach (var kv in batch)
+            {
+                var stage = kv.Key;
+                if (stage.State == TaskState.Success || stage.State == TaskState.Skipped ||
+                    stage.State == TaskState.Failed || stage.State == TaskState.Canceled)
+                    continue;
+                ApplyStageUpdate(stage, kv.Value.Progress, kv.Value.Status);
+            }
+            RecomputeInternal();
+        }
+
+        private void ApplyStageUpdate(SubTaskItem stage, double progress, string status)
+        {
+            if (stage.State == TaskState.Pending) stage.State = TaskState.Running;
+            stage.Progress = progress;
+            if (status != null) stage.StatusText = status;
+
+            // 让任务组头部/安装页也能看到"当前正在做什么"
+            CurrentAction = string.IsNullOrEmpty(stage.StatusText)
+                ? stage.Name
+                : stage.Name + " · " + stage.StatusText;
         }
 
         public void CompleteStage(SubTaskItem stage)
@@ -190,6 +248,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             OverallProgress = totalWeight > 0 ? weighted / totalWeight : 0;
+            // 一旦拿到真实进度，就让进度条进入确定模式；否则永远停在无限滚动样式。
+            if (_isIndeterminate && OverallProgress > 0) IsIndeterminate = false;
             SummaryText = failed > 0
                 ? $"{ok}/{Children.Count} ({failed} failed)"
                 : $"{ok}/{Children.Count}";
