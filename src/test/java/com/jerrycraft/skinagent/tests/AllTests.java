@@ -1,0 +1,63 @@
+package com.jerrycraft.skinagent.tests;
+
+/**
+ * Zero-dependency test runner.  Run scripts/test.ps1 (uses JDK 8 javac/java).
+ */
+public final class AllTests {
+    private static int passed;
+    private static int failed;
+
+    private AllTests() {
+    }
+
+    public static void main(String[] args) {
+        System.setProperty("java.awt.headless", "true");
+        run("MiniJson parse/round-trip", UtilityTests::miniJsonRoundTrip);
+        run("ProGuard mapping bidirectional index", UtilityTests::proguardBidirectionalMapping);
+        run("MappingResolver modes", UtilityTests::mappingResolverModes);
+        run("Official mapping auto-download uses vanilla-versioned file", MappingDownloadTests::downloadsMissingMappingIntoVersionedFile);
+        run("Mapping download integrity failures leave no file", MappingDownloadTests::downloadIntegrityFailuresLeaveNoMapping);
+        run("Temporary cache cleanup preserves mappings", MappingDownloadTests::temporaryCacheCleanupPreservesMappings);
+        run("VersionProbe args/classpath/version directory", UtilityTests::versionProbeFromArgumentsAndClasspath);
+        run("26.1 deobfuscation boundary", UtilityTests::deobfuscationBoundary);
+        run("Versioned mapping file uses vanilla Minecraft version", UtilityTests::versionedMappingFileNameUsesVanillaGameVersion);
+        run("PNG-only skin model detection", UtilityTests::pngModelAndAlphaInspection);
+        run("SkinCatalog import/persist/verify", CatalogHttpTests::catalogImportPersistenceAndRemoteValidation);
+        run("Local HTTP hash URLs/loopback", CatalogHttpTests::httpServesHashedAssetsOnLoopbackOnly);
+        run("Authlib old-generation hooks", AuthlibHookTests::oldAuthlibInjectionAndWhitelistBypass);
+        run("Authlib packed textures hooks + SIGNED + refresh", AuthlibHookTests::packedAuthlibInjectionSignedAndRefresh);
+        run("TCP asset transfer + hash verification", SyncTests::tcpServerAndFetcherVerifyContentHash);
+        run("UDP presence/digest + TCP pull end-to-end", SyncTests::multicastPresenceDigestAndPullEndToEnd);
+        run("Positional arguments: cache, skin, cape", UtilityTests::positionalAgentArguments);
+        run("Bootstrap binds positional skin and cape using --username", UtilityTests::bootstrapBindsSkinAndCapeToLaunchUsername);
+        run("Shared catalog refreshes from another instance", CatalogHttpTests::sharedCatalogSeesAnotherInstancesLaterWrites);
+        run("First positional argument selects a temporary hidden cache", UtilityTests::bootstrapUsesFirstPositionalCacheDirectory);
+        run("Cache-only first argument starts without local asset import", UtilityTests::bootstrapCacheOnlyStartsWithoutLocalAssetImport);
+        run("Versioned mapping in cache subfolder infers refresh injection targets", UtilityTests::mappingInCacheSubfolderInfersRefreshInjectionTargets);
+        run("Missing or wrong-version mapping degrades even if unversioned file exists", UtilityTests::wrongOrUnversionedCacheMappingDegrades);
+        run("Deobfuscated versions skip the cache mapping table", UtilityTests::deobfuscatedVersionSkipsCacheMappingTable);
+
+        System.out.println();
+        System.out.println("TESTS PASSED: " + passed + ", FAILED: " + failed);
+        if (failed > 0) {
+            System.exit(1);
+        }
+    }
+
+    private static void run(String name, TestBody body) {
+        long start = System.nanoTime();
+        try {
+            body.run();
+            passed++;
+            System.out.println("[PASS] " + name + " (" + ((System.nanoTime() - start) / 1_000_000L) + " ms)");
+        } catch (Throwable error) {
+            failed++;
+            System.out.println("[FAIL] " + name);
+            error.printStackTrace(System.out);
+        }
+    }
+
+    private interface TestBody {
+        void run() throws Throwable;
+    }
+}
