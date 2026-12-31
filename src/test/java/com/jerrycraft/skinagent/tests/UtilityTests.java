@@ -2,6 +2,7 @@ package com.jerrycraft.skinagent.tests;
 
 import com.jerrycraft.skinagent.agent.AgentConfig;
 import com.jerrycraft.skinagent.agent.AgentContext;
+import com.jerrycraft.skinagent.agent.OfflineSocialFix;
 import com.jerrycraft.skinagent.agent.SkinAgent;
 import com.jerrycraft.skinagent.hook.AuthlibHooks;
 import com.jerrycraft.skinagent.mapping.MappingLocator;
@@ -285,6 +286,46 @@ final class UtilityTests {
         Map<String, String> options = VersionProbe.parseOptions(
                 Arrays.asList("--username", "Steve", "--version", "26.2"));
         equal("Steve", options.get("--username"), "--username is read from game arguments");
+    }
+
+    static void legacyOfflineSocialFixPolicyAndConfig() {
+        Path cachePath = Paths.get(System.getProperty("java.io.tmpdir"), "skin agent test", ".JCLSkinAgent");
+        equal(OfflineSocialFix.MODE_AUTO, AgentConfig.fromAgentArgs(cachePath.toString()).offlineSocialFix(),
+                "offline social fix defaults to automatic");
+        equal(OfflineSocialFix.MODE_FORCE,
+                AgentConfig.fromAgentArgs("cacheDir=" + cachePath + ";offlineSocialFix=true").offlineSocialFix(),
+                "true enables forced offline social fix for 1.16.4/1.16.5");
+        equal(OfflineSocialFix.MODE_OFF,
+                AgentConfig.fromAgentArgs("cacheDir=" + cachePath + ";offlineSocialFix=false").offlineSocialFix(),
+                "false disables the offline social fix");
+        expectThrows(IllegalArgumentException.class,
+                () -> AgentConfig.fromAgentArgs("cacheDir=" + cachePath + ";offlineSocialFix=maybe"),
+                "invalid offline social fix mode is rejected");
+
+        check(OfflineSocialFix.isAffectedVersion("1.16.4"), "1.16.4 is affected");
+        check(OfflineSocialFix.isAffectedVersion("1.16.5"), "1.16.5 is affected");
+        check(!OfflineSocialFix.isAffectedVersion("1.16.3"), "1.16.3 predates social interactions");
+        check(!OfflineSocialFix.isAffectedVersion("1.16.6"), "unknown patch release is not targeted");
+        check(!OfflineSocialFix.isAffectedVersion("1.17"), "1.17 ships fixed authlib");
+        check(!OfflineSocialFix.isAffectedVersion("1.21.11"), "modern versions are not targeted");
+        check(!OfflineSocialFix.isAffectedVersion("26.2"), "26.x is not targeted");
+        check(!OfflineSocialFix.isAffectedVersion(null), "unknown version is not targeted");
+
+        List<String> placeholder = Arrays.asList("--accessToken", "0", "--userType", "legacy");
+        List<String> noToken = Arrays.asList("--username", "Steve", "--version", "1.16.5");
+        List<String> online = Arrays.asList("--accessToken", "eyJhbGciOiJIUzI1NiJ9.payload.signature",
+                "--userType", "msa");
+        check(OfflineSocialFix.isOfflineSession(placeholder), "token 0 is an offline placeholder");
+        check(OfflineSocialFix.isOfflineSession(noToken), "absent token is offline");
+        check(!OfflineSocialFix.isOfflineSession(online), "real-looking online token is not offline");
+        check(OfflineSocialFix.shouldApply("auto", "1.16.5", placeholder), "auto mode fixes offline 1.16.5");
+        check(!OfflineSocialFix.shouldApply("auto", "1.16.5", online), "auto mode leaves online 1.16.5 alone");
+        check(OfflineSocialFix.shouldApply("force", "1.16.5", online),
+                "force mode supports offline launchers that use a fake non-placeholder token");
+        check(!OfflineSocialFix.shouldApply("force", "1.17", placeholder),
+                "force mode still never targets unaffected game versions");
+        check(!OfflineSocialFix.shouldApply("off", "1.16.5", placeholder), "off mode disables the fix");
+        check(!OfflineSocialFix.shouldApply("auto", "1.16.3", placeholder), "1.16.3 is never targeted");
     }
 
     static void bootstrapBindsSkinAndCapeToLaunchUsername() throws Exception {

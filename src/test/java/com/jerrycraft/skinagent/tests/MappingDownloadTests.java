@@ -9,6 +9,7 @@ import com.jerrycraft.skinagent.mapping.MappingResolver;
 import com.jerrycraft.skinagent.mapping.MojangMappingDownloader;
 import com.jerrycraft.skinagent.refresh.RefreshPlanner;
 import com.jerrycraft.skinagent.skin.HashUtil;
+import com.jerrycraft.skinagent.util.AgentLog;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -21,7 +22,9 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.jerrycraft.skinagent.tests.TestSupport.check;
@@ -211,6 +214,52 @@ final class MappingDownloadTests {
         }
     }
 
+    static void downloadProgressIsLoggedAboutOncePerSecond() throws Exception {
+        Path work = Files.createTempDirectory("skin-agent-mapping-progress-test-");
+        byte[] mapping = new byte[256 * 1024];
+        Arrays.fill(mapping, (byte) 'a');
+        FakeMojang mojang = new FakeMojang(VANILLA_VERSION, mapping, sha1(mapping));
+        Path log = work.resolve("progress.log");
+        try {
+            mojang.start();
+            // Two chunks with a 2.3 s gap between them: the timer must still
+            // emit progress while the socket read is waiting for the second.
+            mojang.mappingChunkSize = 128 * 1024;
+            mojang.mappingChunkDelayMs = 2300L;
+            AgentLog.setLogFile(log);
+            long started = System.nanoTime();
+            Path downloaded = new MojangMappingDownloader(mojang.manifestUrl())
+                    .download(VANILLA_VERSION, work.resolve("cache"));
+            long elapsedMs = (System.nanoTime() - started) / 1_000_000L;
+            AgentLog.setLogFile(null);
+
+            List<String> progress = new ArrayList<String>();
+            for (String line : Files.readAllLines(log, StandardCharsets.UTF_8)) {
+                if (line.contains("Downloading mapping:")) {
+                    progress.add(line);
+                }
+            }
+            check(elapsedMs >= 1800L, "slow fixture should keep the transfer open for multiple progress ticks");
+            check(progress.size() >= 4,
+                    "progress logs start, heartbeat during a stalled read, and completion");
+            int maxExpected = (int) (elapsedMs / 1000L) + 3;
+            check(progress.size() <= maxExpected,
+                    "progress must be throttled instead of emitted for every read (got "
+                            + progress.size() + " lines in " + elapsedMs + " ms)");
+            check(progress.get(0).contains("Downloading mapping: 0.0% (0 / 262,144 bytes)"),
+                    "initial progress line reports 0% and byte counters");
+            check(progress.get(progress.size() - 1)
+                            .contains("Downloading mapping: 100.0% (262,144 / 262,144 bytes)"),
+                    "final progress line reports 100% and the complete byte count");
+            check(Arrays.equals(mapping, Files.readAllBytes(downloaded)),
+                    "progress logging does not alter the downloaded mapping");
+        } finally {
+            AgentLog.setLogFile(null);
+            mojang.close();
+            TestSupport.deleteRecursively(work);
+        }
+    }
+
     private static void checkNoDownloadLeftovers(Path mappingDirectory) throws IOException {
         if (!Files.isDirectory(mappingDirectory)) {
             return;
@@ -247,6 +296,8 @@ final class MappingDownloadTests {
         private volatile String sha1;
         private volatile String versionJsonId;
         private volatile long size;
+        private volatile int mappingChunkSize;
+        private volatile long mappingChunkDelayMs;
         private HttpServer server;
         private String baseUrl;
 
@@ -278,7 +329,11 @@ final class MappingDownloadTests {
             });
             server.createContext("/mapping.txt", exchange -> {
                 mappingHits.incrementAndGet();
-                respond(exchange, mapping, "text/plain; charset=utf-8");
+                if (mappingChunkSize > 0) {
+                    respondSlowly(exchange, mapping, mappingChunkSize, mappingChunkDelayMs);
+                } else {
+                    respond(exchange, mapping, "text/plain; charset=utf-8");
+                }
             });
             server.createContext("/wrong-version.json", exchange -> {
                 wrongVersionHits.incrementAndGet();
@@ -296,6 +351,27 @@ final class MappingDownloadTests {
             exchange.sendResponseHeaders(HttpURLConnection.HTTP_OK, body.length);
             try (OutputStream output = exchange.getResponseBody()) {
                 output.write(body);
+            }
+        }
+
+        private static void respondSlowly(HttpExchange exchange, byte[] body, int chunkSize,
+                                          long delayMs) throws IOException {
+            exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+            exchange.sendResponseHeaders(HttpURLConnection.HTTP_OK, body.length);
+            try (OutputStream output = exchange.getResponseBody()) {
+                for (int offset = 0; offset < body.length; offset += chunkSize) {
+                    int length = Math.min(chunkSize, body.length - offset);
+                    output.write(body, offset, length);
+                    output.flush();
+                    if (offset + length < body.length && delayMs > 0) {
+                        try {
+                            Thread.sleep(delayMs);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException("interrupted while streaming test mapping", e);
+                        }
+                    }
+                }
             }
         }
 

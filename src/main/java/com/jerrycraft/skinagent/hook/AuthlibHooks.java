@@ -28,7 +28,13 @@ import java.util.WeakHashMap;
  * local {@code textures} property only when the profile has no valid external
  * textures property.  Exit hook: {@code unpackTextures(Property)} results are
  * re-wrapped with {@code SignatureState.SIGNED} when the skin URL points at
- * our loopback endpoint.</p>
+ * our loopback endpoint.  For authlib 3.5.41–5.x, whose old
+ * {@code getTextures(profile, true)} requires a signed {@code textures}
+ * property, the secure-property getter skips signature verification only for
+ * the unsigned property generated here for our own loopback URLs; the old
+ * {@code getTextures} entry hook also clears {@code requireSecure} for that
+ * same local-only property, which covers inline signature checks (for example
+ * authlib 2.1.28 on Minecraft 1.16.5).</p>
  */
 public final class AuthlibHooks {
     private static final String TEXTURES = "textures";
@@ -123,6 +129,106 @@ public final class AuthlibHooks {
     public static boolean shouldAllowTextureUrl(String url) {
         AgentContext context = AgentContext.current();
         return context != null && context.isOwnAssetUrl(url);
+    }
+
+    /**
+     * Called at entry of authlib's getSecurePropertyValue(Property).
+     *
+     * <p>authlib 3.5.41 through 5.x parse textures from a signed
+     * {@code textures} property when getTextures(profile, true) is used.
+     * The agent's old-generation injection has no Mojang signature, so it
+     * would be rejected with "Signature is missing from Property textures".
+     * Return the value only when this is a confirmed unsigned property whose
+     * entire payload consists of this process's loopback asset URLs.  Signed
+     * properties and every external or mixed payload still go through the
+     * original verification.</p>
+     */
+    public static String unsignedLocalTexturesValue(Object property) {
+        if (property == null) {
+            return null;
+        }
+        try {
+            AgentContext context = AgentContext.current();
+            if (context == null) {
+                return null;
+            }
+            Object name = tryInvokeAny(property, "getName", "name");
+            if (!TEXTURES.equals(name)) {
+                return null;
+            }
+            Object signed = tryInvokeAny(property, "hasSignature");
+            if (!Boolean.FALSE.equals(signed)) {
+                // Unknown API shape or an actually signed property: keep the
+                // original signature validation path.
+                return null;
+            }
+            String value = stringPropertyValue(property);
+            if (value == null) {
+                return null;
+            }
+            Map<String, Object> payload = decodeTexturesPayload(value);
+            if (payload == null) {
+                return null;
+            }
+            Map<String, Object> textures = asStringObjectMap(payload.get("textures"));
+            if (textures == null || textures.isEmpty()) {
+                return null;
+            }
+            boolean hasUrl = false;
+            for (Object entryObject : textures.entrySet()) {
+                Map.Entry<?, ?> entry = (Map.Entry<?, ?>) entryObject;
+                Map<String, Object> texture = asStringObjectMap(entry.getValue());
+                String url = texture == null ? null : asString(texture.get("url"));
+                if (url == null || url.isEmpty()) {
+                    continue;
+                }
+                hasUrl = true;
+                if (!context.isOwnAssetUrl(url)) {
+                    return null;
+                }
+            }
+            if (!hasUrl) {
+                return null;
+            }
+            AgentLog.debug("allowing unsigned local textures property through secure-property getter");
+            return value;
+        } catch (Throwable error) {
+            AgentLog.warn("could not inspect textures property signature", error);
+            return null;
+        }
+    }
+
+    /**
+     * Called at entry of the old getTextures(GameProfile, boolean) after
+     * onTexturesLookup injected/checked the local textures property.  Returns
+     * true only when the first textures property is the unsigned local-only
+     * property generated here.  The transformer then clears the
+     * requireSecure argument so authlib 2.1.28's inline signature check (and
+     * equivalent old-generation checks) does not reject it.  The domain
+     * allowlist still runs and online/signed/external properties never cause
+     * this relaxation.
+     */
+    public static boolean shouldRelaxOldTextureSecurity(Object profile) {
+        if (profile == null) {
+            return false;
+        }
+        try {
+            AgentContext context = AgentContext.current();
+            if (context == null) {
+                return false;
+            }
+            Object properties = invokeAny(profile, "getProperties", "properties");
+            if (properties == null) {
+                return false;
+            }
+            for (Object property : propertyValues(properties, TEXTURES)) {
+                return unsignedLocalTexturesValue(property) != null;
+            }
+            return false;
+        } catch (Throwable error) {
+            AgentLog.warn("could not inspect old textures security requirement", error);
+            return false;
+        }
     }
 
     /** Re-applies injection to profiles whose authlib lookup was already observed. */

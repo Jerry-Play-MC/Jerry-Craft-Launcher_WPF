@@ -12,6 +12,7 @@ import com.jerrycraft.skinagent.transform.AuthlibTransformer;
 import com.jerrycraft.skinagent.version.GameVersion;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -81,6 +82,27 @@ final class AuthlibHookTests {
             Object bob = newProfile(loader, "Bob");
             check(textureUrls(getTextures.invoke(service, bob, Boolean.FALSE)).isEmpty(), "unknown offline user gets no textures");
             equal(0, texturePropertyCount(bob), "unknown user profile untouched");
+
+            // authlib 3.5.41–5.x (Minecraft 1.19–1.20.2) calls the secure
+            // getter for offline skin lookup.  Our unsigned local property
+            // must be accepted, while unrelated unsigned external textures
+            // must still fail the normal signature check.
+            Object secureSteve = newProfile(loader, "Steve");
+            Map<String, String> secureTextures = textureUrls(
+                    getTextures.invoke(service, secureSteve, Boolean.TRUE));
+            equal(fixture.context.assetUrl(AssetKind.SKIN, skinHash), secureTextures.get("SKIN"),
+                    "secure old getTextures accepts the agent's unsigned local textures property");
+
+            Object unsignedExternal = newProfile(loader, "Steve");
+            putTexturesProperty(loader, unsignedExternal, remoteUrl);
+            boolean rejected = false;
+            try {
+                getTextures.invoke(service, unsignedExternal, Boolean.TRUE);
+            } catch (InvocationTargetException error) {
+                rejected = error.getCause() instanceof IllegalStateException
+                        && error.getCause().getMessage().contains("Signature is missing");
+            }
+            check(rejected, "unrelated unsigned external textures still fail signature validation");
         }
     }
 
@@ -149,6 +171,65 @@ final class AuthlibHookTests {
             check(!resultUrl(refreshed, "skin").contains(skinHash), "old hash no longer used");
             equal("SIGNED", signatureState(refreshed), "refreshed result remains SIGNED");
             equal(0, texturePropertyCount(steve), "refresh still does not mutate the profile");
+        }
+    }
+
+    static void offlineSocialInteractionsFixOnlyWhenEnabled() throws Throwable {
+        AuthlibTransformer disabled = new AuthlibTransformer();
+        Class<?> originalClass = new TransformingClassLoader(disabled)
+                .loadClass("com.mojang.authlib.yggdrasil.YggdrasilSocialInteractionsService");
+        Object original = originalClass.getConstructor().newInstance();
+        equal(Boolean.FALSE, originalClass.getMethod("serversAllowed").invoke(original),
+                "social getters stay untouched without the offline fix");
+        equal(Boolean.FALSE, originalClass.getMethod("realmsAllowed").invoke(original),
+                "realms getter stays untouched without the offline fix");
+        equal(Boolean.FALSE, originalClass.getMethod("chatAllowed").invoke(original),
+                "chat getter stays untouched without the offline fix");
+        check(disabled.hookedMethods() == 0, "default transformer has no offline social hook");
+
+        AuthlibTransformer enabled = new AuthlibTransformer(true);
+        Class<?> fixedClass = new TransformingClassLoader(enabled)
+                .loadClass("com.mojang.authlib.yggdrasil.YggdrasilSocialInteractionsService");
+        Object fixed = fixedClass.getConstructor().newInstance();
+        equal(Boolean.TRUE, fixedClass.getMethod("serversAllowed").invoke(fixed),
+                "offline fix allows multiplayer");
+        equal(Boolean.TRUE, fixedClass.getMethod("realmsAllowed").invoke(fixed),
+                "offline fix matches OfflineSocialInteractions for Realms");
+        equal(Boolean.TRUE, fixedClass.getMethod("chatAllowed").invoke(fixed),
+                "offline fix allows chat");
+        equal(Boolean.TRUE, fixedClass.getMethod("isBlockedPlayer", java.util.UUID.class)
+                        .invoke(fixed, java.util.UUID.randomUUID()),
+                "unrelated social methods are not rewritten");
+        check(enabled.hookedMethods() == 3, "exactly three privilege getters are hooked");
+    }
+
+    static void inlineLegacyTextureSignatureBypass() throws Throwable {
+        try (Fixture fixture = new Fixture()) {
+            byte[] skin = TestSupport.classicSkin(0x2277aa);
+            String skinHash = fixture.catalog.importAsset(AssetKind.SKIN, "Steve", skin);
+            AuthlibTransformer transformer = new AuthlibTransformer();
+            TransformingClassLoader loader = new TransformingClassLoader(transformer);
+            Class<?> serviceClass = loader.loadClass(
+                    "com.mojang.authlib.yggdrasil.FakeLegacyInlineSessionService");
+            Object service = serviceClass.getConstructor().newInstance();
+            Class<?> profileClass = loader.loadClass("com.mojang.authlib.GameProfile");
+            Method getTextures = serviceClass.getMethod("getTextures", profileClass, boolean.class);
+
+            Object steve = newProfile(loader, "Steve");
+            Map<String, String> secure = textureUrls(getTextures.invoke(service, steve, Boolean.TRUE));
+            equal(fixture.context.assetUrl(AssetKind.SKIN, skinHash), secure.get("SKIN"),
+                    "inline old-generation signature check accepts the agent's unsigned local textures");
+
+            Object online = newProfile(loader, "Steve");
+            putTexturesProperty(loader, online, "https://textures.minecraft.net/texture/online-skin");
+            boolean rejected = false;
+            try {
+                getTextures.invoke(service, online, Boolean.TRUE);
+            } catch (InvocationTargetException error) {
+                rejected = error.getCause() instanceof IllegalStateException
+                        && error.getCause().getMessage().contains("Signature is missing");
+            }
+            check(rejected, "inline old-generation signature check still rejects unsigned external textures");
         }
     }
 

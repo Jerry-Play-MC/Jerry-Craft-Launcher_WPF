@@ -73,6 +73,8 @@ public final class SkinAgent {
         }
         String classpath = System.getProperty("java.class.path", "");
         GameVersion version = VersionProbe.probe(arguments, classpath);
+        boolean offlineSocialFix = OfflineSocialFix.shouldApply(
+                config.offlineSocialFix(), version.vanillaVersion(), arguments);
 
         // The first positional argument (.JCLSkinAgent path) is required by
         // AgentConfig.fromAgentArgs; it is hidden and its transient data is
@@ -88,6 +90,15 @@ public final class SkinAgent {
                         : " (persistent override, kept)");
         if (logFile != null) {
             AgentLog.info("agent log file: " + logFile);
+        }
+        if (offlineSocialFix) {
+            AgentLog.info("legacy offline social-interactions fix active for Minecraft %s (mode=%s): "
+                            + "serversAllowed/realmsAllowed/chatAllowed -> true",
+                    version.vanillaVersion(), config.offlineSocialFix());
+        } else if (OfflineSocialFix.isAffectedVersion(version.vanillaVersion())) {
+            AgentLog.info("legacy offline social-interactions fix not active for Minecraft %s "
+                            + "(mode=%s): online session or disabled",
+                    version.vanillaVersion(), config.offlineSocialFix());
         }
 
         MappingResolver mappings = loadMappings(version, config);
@@ -106,7 +117,7 @@ public final class SkinAgent {
             final AgentContext installedContext = context;
 
             if (instrumentation != null) {
-                AuthlibTransformer transformer = new AuthlibTransformer();
+                AuthlibTransformer transformer = new AuthlibTransformer(offlineSocialFix);
                 instrumentation.addTransformer(transformer);
             } else {
                 AgentLog.warn("no Instrumentation supplied; authlib transformer was not installed");

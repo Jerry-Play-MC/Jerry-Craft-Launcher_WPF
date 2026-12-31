@@ -26,10 +26,17 @@ import java.util.concurrent.atomic.AtomicInteger;
  *       because authlib 9+ PropertyMap is immutable)</li>
  *   <li>{@code ARETURN} of {@code unpackTextures(Property)} (mark local result SIGNED)</li>
  *   <li>entry of authlib's texture-domain checks (allow only our loopback URLs)</li>
+ *   <li>when explicitly enabled for an offline 1.16.4/1.16.5 session, the
+ *       three privilege getters of
+ *       {@code YggdrasilSocialInteractionsService} return true (the normal
+ *       offline fallback behaviour); see
+ *       {@link com.jerrycraft.skinagent.agent.OfflineSocialFix}</li>
  * </ul>
  */
 public final class AuthlibTransformer implements ClassFileTransformer {
     private static final String HOOK_OWNER = "com/jerrycraft/skinagent/hook/AuthlibHooks";
+    private static final String SOCIAL_SERVICE_OWNER =
+            "com/mojang/authlib/yggdrasil/YggdrasilSocialInteractionsService";
     private static final String LOOKUP_DESC =
             "(Lcom/mojang/authlib/GameProfile;Z)Ljava/util/Map;";
     private static final String PACKED_DESC =
@@ -37,9 +44,26 @@ public final class AuthlibTransformer implements ClassFileTransformer {
     private static final String UNPACK_DESC =
             "(Lcom/mojang/authlib/properties/Property;)Lcom/mojang/authlib/minecraft/MinecraftProfileTextures;";
     private static final String DOMAIN_CHECK_DESC = "(Ljava/lang/String;)Z";
+    private static final String SECURE_PROPERTY_DESC =
+            "(Lcom/mojang/authlib/properties/Property;)Ljava/lang/String;";
 
     private final AtomicInteger hookedClasses = new AtomicInteger();
     private final AtomicInteger hookedMethods = new AtomicInteger();
+    private final boolean offlineSocialFix;
+
+    public AuthlibTransformer() {
+        this(false);
+    }
+
+    /**
+     * @param offlineSocialFix when true, an offline 1.16.4/1.16.5 social
+     *                         service reports multiplayer, Realms and chat as
+     *                         allowed instead of its buggy online-check
+     *                         result; online sessions must not enable this.
+     */
+    public AuthlibTransformer(boolean offlineSocialFix) {
+        this.offlineSocialFix = offlineSocialFix;
+    }
 
     @Override
     public byte[] transform(ClassLoader loader, String className, Class<?> classBeingRedefined,
@@ -52,7 +76,7 @@ public final class AuthlibTransformer implements ClassFileTransformer {
             ClassReader reader = new ClassReader(classfileBuffer);
             ClassWriter writer = new SafeClassWriter(reader,
                     ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS, loader);
-            HookClassVisitor visitor = new HookClassVisitor(writer, className);
+            HookClassVisitor visitor = new HookClassVisitor(writer, className, offlineSocialFix);
             reader.accept(visitor, 0);
             if (visitor.changed == 0) {
                 return null;
@@ -87,11 +111,13 @@ public final class AuthlibTransformer implements ClassFileTransformer {
 
     private static final class HookClassVisitor extends ClassVisitor {
         private final String className;
+        private final boolean offlineSocialFix;
         private int changed;
 
-        private HookClassVisitor(ClassVisitor delegate, String className) {
+        private HookClassVisitor(ClassVisitor delegate, String className, boolean offlineSocialFix) {
             super(Opcodes.ASM9, delegate);
             this.className = className;
+            this.offlineSocialFix = offlineSocialFix;
         }
 
         @Override
@@ -102,6 +128,17 @@ public final class AuthlibTransformer implements ClassFileTransformer {
                 return base;
             }
             boolean instance = (access & Opcodes.ACC_STATIC) == 0;
+            boolean offlineSocialPrivilege = offlineSocialFix
+                    && SOCIAL_SERVICE_OWNER.equals(className)
+                    && instance
+                    && "()Z".equals(descriptor)
+                    && ("serversAllowed".equals(name)
+                    || "realmsAllowed".equals(name)
+                    || "chatAllowed".equals(name));
+            if (offlineSocialPrivilege) {
+                changed++;
+                return new AllowOfflineSocialMethodVisitor(base);
+            }
             boolean oldLookup = instance && "getTextures".equals(name) && LOOKUP_DESC.equals(descriptor);
             boolean packedLookup = instance && "getPackedTextures".equals(name) && PACKED_DESC.equals(descriptor);
             boolean unpack = instance && "unpackTextures".equals(name) && UNPACK_DESC.equals(descriptor);
@@ -112,11 +149,35 @@ public final class AuthlibTransformer implements ClassFileTransformer {
             // Hook every authlib method with this name and (String)Z shape.
             boolean domainCheck = DOMAIN_CHECK_DESC.equals(descriptor)
                     && ("isAllowedTextureDomain".equals(name) || "isWhitelistedDomain".equals(name));
-            if (!oldLookup && !packedLookup && !unpack && !domainCheck) {
+            // authlib 3.5.41 through 5.x require a signed ProfileProperty for
+            // getTextures(profile, true).  Allow only the unsigned property
+            // generated in this process for our loopback textures; all other
+            // properties keep the normal signature validation.
+            boolean secureProperty = instance && "getSecurePropertyValue".equals(name)
+                    && SECURE_PROPERTY_DESC.equals(descriptor);
+            if (!oldLookup && !packedLookup && !unpack && !domainCheck && !secureProperty) {
                 return base;
             }
             changed++;
-            return new HookMethodVisitor(base, oldLookup, packedLookup, unpack, domainCheck, access);
+            return new HookMethodVisitor(base, oldLookup, packedLookup, unpack, domainCheck, secureProperty, access);
+        }
+    }
+
+    /**
+     * Matches OfflineSocialInteractions for these getters: the original
+     * checkPrivileges result is irrelevant for an offline 1.16.4/1.16.5
+     * launch.  Only installed when OfflineSocialFix.shouldApply allowed it.
+     */
+    private static final class AllowOfflineSocialMethodVisitor extends MethodVisitor {
+        private AllowOfflineSocialMethodVisitor(MethodVisitor delegate) {
+            super(Opcodes.ASM9, delegate);
+        }
+
+        @Override
+        public void visitCode() {
+            super.visitCode();
+            super.visitInsn(Opcodes.ICONST_1);
+            super.visitInsn(Opcodes.IRETURN);
         }
     }
 
@@ -125,17 +186,21 @@ public final class AuthlibTransformer implements ClassFileTransformer {
         private final boolean packedLookup;
         private final boolean unpack;
         private final boolean domainCheck;
+        private final boolean secureProperty;
         private final int argumentLocal;
         private final Label originalCode = new Label();
         private final Label packedContinue = new Label();
+        private final Label secureContinue = new Label();
+        private final Label oldLookupContinue = new Label();
 
         private HookMethodVisitor(MethodVisitor delegate, boolean oldLookup, boolean packedLookup,
-                                  boolean unpack, boolean domainCheck, int access) {
+                                  boolean unpack, boolean domainCheck, boolean secureProperty, int access) {
             super(Opcodes.ASM9, delegate);
             this.oldLookup = oldLookup;
             this.packedLookup = packedLookup;
             this.unpack = unpack;
             this.domainCheck = domainCheck;
+            this.secureProperty = secureProperty;
             this.argumentLocal = (access & Opcodes.ACC_STATIC) != 0 ? 0 : 1;
         }
 
@@ -151,11 +216,37 @@ public final class AuthlibTransformer implements ClassFileTransformer {
                 super.visitInsn(Opcodes.IRETURN);
                 super.visitLabel(originalCode);
             }
+            if (secureProperty) {
+                // Property p = getSecurePropertyValue(property);
+                //   String local = unsignedLocalTexturesValue(property);
+                //   if (local != null) return local;
+                //   original signature validation runs otherwise.
+                super.visitVarInsn(Opcodes.ALOAD, 1);
+                super.visitMethodInsn(Opcodes.INVOKESTATIC, HOOK_OWNER, "unsignedLocalTexturesValue",
+                        "(Ljava/lang/Object;)Ljava/lang/String;", false);
+                super.visitInsn(Opcodes.DUP);
+                super.visitJumpInsn(Opcodes.IFNULL, secureContinue);
+                super.visitInsn(Opcodes.ARETURN);
+                super.visitLabel(secureContinue);
+                super.visitInsn(Opcodes.POP);
+            }
             if (oldLookup) {
                 // Instance method: local 1 is the GameProfile argument.
                 super.visitVarInsn(Opcodes.ALOAD, 1);
                 super.visitMethodInsn(Opcodes.INVOKESTATIC, HOOK_OWNER, "onTexturesLookup",
                         "(Ljava/lang/Object;)V", false);
+                // Older generations check the signature inline inside
+                // getTextures(profile, requireSecure).  The same decision
+                // also clears requireSecure (local 2) for our unsigned local
+                // property; signed or external profiles stay on the original
+                // secure path.
+                super.visitVarInsn(Opcodes.ALOAD, 1);
+                super.visitMethodInsn(Opcodes.INVOKESTATIC, HOOK_OWNER, "shouldRelaxOldTextureSecurity",
+                        "(Ljava/lang/Object;)Z", false);
+                super.visitJumpInsn(Opcodes.IFEQ, oldLookupContinue);
+                super.visitInsn(Opcodes.ICONST_0);
+                super.visitVarInsn(Opcodes.ISTORE, 2);
+                super.visitLabel(oldLookupContinue);
             }
             if (packedLookup) {
                 // Property hook(Object profile):

@@ -1,5 +1,6 @@
 package com.jerrycraft.skinagent.mapping;
 
+import com.jerrycraft.skinagent.util.AgentLog;
 import com.jerrycraft.skinagent.util.MiniJson;
 
 import java.io.ByteArrayOutputStream;
@@ -19,6 +20,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Downloads Mojang's official client mapping table for one vanilla Minecraft
@@ -37,6 +39,7 @@ public final class MojangMappingDownloader {
     private static final int READ_TIMEOUT_MS = 60000;
     private static final int MAX_JSON_BYTES = 8 * 1024 * 1024;
     private static final long MAX_MAPPING_BYTES = 64L * 1024 * 1024;
+    private static final long PROGRESS_INTERVAL_NANOS = 1_000_000_000L;
     private static final String USER_AGENT = "JerryCraftSkinAgent/0.1 (mapping downloader)";
     private static final char[] HEX = "0123456789abcdef".toCharArray();
 
@@ -189,33 +192,130 @@ public final class MojangMappingDownloader {
     }
 
     private static void downloadToFile(MappingInfo info, Path temporary) throws IOException {
-        HttpURLConnection connection = open(info.url);
-        MessageDigest sha1 = sha1();
-        long total = 0;
-        try (InputStream input = connection.getInputStream();
-             OutputStream output = Files.newOutputStream(temporary)) {
-            byte[] buffer = new byte[16 * 1024];
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                total += count;
-                if (total > info.size) {
-                    throw new IOException("client_mappings download is larger than declared size " + info.size);
+        ProgressReporter progress = new ProgressReporter(info.size);
+        progress.start();
+        try {
+            HttpURLConnection connection = open(info.url);
+            MessageDigest sha1 = sha1();
+            long total = 0;
+            try (InputStream input = connection.getInputStream();
+                 OutputStream output = Files.newOutputStream(temporary)) {
+                byte[] buffer = new byte[16 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    total += count;
+                    if (total > info.size) {
+                        throw new IOException("client_mappings download is larger than declared size " + info.size);
+                    }
+                    output.write(buffer, 0, count);
+                    sha1.update(buffer, 0, count);
+                    progress.update(total);
                 }
-                output.write(buffer, 0, count);
-                sha1.update(buffer, 0, count);
+                output.flush();
+            } finally {
+                connection.disconnect();
             }
-            output.flush();
+            if (total != info.size) {
+                throw new IOException("client_mappings size mismatch: expected " + info.size
+                        + " bytes, received " + total);
+            }
+            progress.complete();
+            String actualSha1 = hex(sha1.digest());
+            if (!info.sha1.equals(actualSha1)) {
+                throw new IOException("client_mappings SHA-1 mismatch: expected " + info.sha1
+                        + ", received " + actualSha1);
+            }
         } finally {
-            connection.disconnect();
+            progress.stop();
         }
-        if (total != info.size) {
-            throw new IOException("client_mappings size mismatch: expected " + info.size
-                    + " bytes, received " + total);
+    }
+
+    private static String formatProgress(long downloaded, long total) {
+        double percent = total <= 0 ? 100.0 : (downloaded * 100.0) / total;
+        if (total > 0 && downloaded < total) {
+            percent = Math.min(percent, 99.9);
         }
-        String actualSha1 = hex(sha1.digest());
-        if (!info.sha1.equals(actualSha1)) {
-            throw new IOException("client_mappings SHA-1 mismatch: expected " + info.sha1
-                    + ", received " + actualSha1);
+        return String.format(Locale.ROOT,
+                "Downloading mapping: %.1f%% (%,d / %,d bytes)", percent, downloaded, total);
+    }
+
+    /**
+     * Reports at a fixed cadence even while a socket read is blocked.  The
+     * reporter is stopped and joined before the download method returns or
+     * throws, including on integrity failures.
+     */
+    private static final class ProgressReporter {
+        private final long total;
+        private final AtomicLong downloaded = new AtomicLong();
+        private final Object lock = new Object();
+        private volatile boolean running;
+        private Thread thread;
+        private long lastReported = -1;
+
+        private ProgressReporter(long total) {
+            this.total = total;
+        }
+
+        private void start() {
+            lastReported = 0;
+            AgentLog.info(formatProgress(0, total));
+            running = true;
+            thread = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    while (running) {
+                        try {
+                            Thread.sleep(PROGRESS_INTERVAL_NANOS / 1_000_000L);
+                        } catch (InterruptedException e) {
+                            return;
+                        }
+                        if (!running) {
+                            return;
+                        }
+                        synchronized (lock) {
+                            if (!running) {
+                                return;
+                            }
+                            long bytes = downloaded.get();
+                            AgentLog.info(formatProgress(bytes, total));
+                            lastReported = bytes;
+                        }
+                    }
+                }
+            }, "skin-agent-mapping-progress");
+            thread.setDaemon(true);
+            thread.start();
+        }
+
+        private void update(long bytes) {
+            downloaded.set(bytes);
+        }
+
+        private void complete() {
+            stop();
+            synchronized (lock) {
+                if (lastReported != total) {
+                    AgentLog.info(formatProgress(total, total));
+                    lastReported = total;
+                }
+            }
+        }
+
+        private void stop() {
+            Thread toJoin;
+            synchronized (lock) {
+                running = false;
+                toJoin = thread;
+                thread = null;
+            }
+            if (toJoin != null) {
+                toJoin.interrupt();
+                try {
+                    toJoin.join(2000L);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
         }
     }
 

@@ -21,10 +21,11 @@ public class FakeOldSessionService {
         Map<MinecraftProfileTexture.Type, MinecraftProfileTexture> result =
                 new EnumMap<MinecraftProfileTexture.Type, MinecraftProfileTexture>(MinecraftProfileTexture.Type.class);
         for (Property property : profile.getProperties().get("textures")) {
+            String value = requireSecure ? getSecurePropertyValue(property) : property.getValue();
             Map<String, Object> payload;
             try {
                 payload = MiniJson.parseObject(new String(
-                        Base64.getDecoder().decode(property.getValue()), StandardCharsets.UTF_8));
+                        Base64.getDecoder().decode(value), StandardCharsets.UTF_8));
             } catch (RuntimeException invalid) {
                 continue;
             }
@@ -50,5 +51,13 @@ public class FakeOldSessionService {
             }
         }
         return result;
+    }
+
+    /** Mirrors authlib 3.5.41–5.x: secure texture lookups require a signature. */
+    public String getSecurePropertyValue(Property property) {
+        if (!property.hasSignature()) {
+            throw new IllegalStateException("Signature is missing from Property textures");
+        }
+        return property.getValue();
     }
 }

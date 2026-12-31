@@ -106,7 +106,9 @@ public final class VersionProbe {
         if (arguments == null) {
             return options;
         }
-        String[] interesting = {"--version", "--assetIndex", "--gameDir", "--username"};
+        String[] interesting = {
+                "--version", "--assetIndex", "--gameDir", "--username", "--accessToken", "--session"
+        };
         for (int i = 0; i < arguments.size(); i++) {
             String token = arguments.get(i);
             if (token == null) {

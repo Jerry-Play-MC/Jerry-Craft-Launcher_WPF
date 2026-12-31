@@ -9,7 +9,7 @@
 环境：Windows PowerShell；JDK 8 或更高版本（构建脚本优先使用 `SKINAGENT_JDK`、`D:\Program\Java JDK\8`、`JAVA_HOME`、PATH 中的 JDK）。
 
 ```powershell
-cd "D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\Java版皮肤注入agent"
+cd "D:\WindowsApp\DSH\Data\Jerry Craft Launcher代码维护\JESkinAgent"
 
 powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
@@ -102,6 +102,7 @@ src\test\java\
 - **映射加载与注入类推断**（在任何 HTTP / 变换器 / 同步启动之前）：
   - 固定子目录为 **`<cacheDir>\mappings`**；唯一文件名是 **`<原版Minecraft版本>.txt`**（`cacheDir` 就是必传的第一个位置参数）。例如 Forge `1.21.11-61.2.6` 只匹配 `mappings\1.21.11.txt`。**不会扫描其他映射文件**：`client.txt`、其他版本的 `<版本号>.txt`、旧 `.map`/`.proguard` 等都不再作为回退。
   - **自动下载**：混淆版本缺少当前版本的映射表时，默认从 Mojang 官方 `version_manifest_v2.json` 查找该原版版本，再读取对应版本 JSON 的 `downloads.client_mappings`，下载并用官方 `size`、`sha1` 校验。下载先写入同目录的临时 `.download` 文件，校验通过后才原子重命名为 `<原版版本号>.txt`；失败、截断或摘要不符会删除临时文件，不会留下伪映射表。已有正确的版本化文件时直接加载，不发起下载请求。
+  - **下载进度**：进度同时输出到 stderr 和 Agent 日志文件，格式为 `Downloading mapping: 43.0% (5,064,704 / 11,779,287 bytes)`。开始时立即输出 0%，传输期间由独立计时线程**每秒输出一行**（已下载 / 总字节数及百分比；即使暂时没有新数据也会输出当前进度），下载完成或失败时立即停止该线程，成功完成时明确输出 100%。
   - 官方来源与超时：默认清单为 `https://piston-meta.mojang.com/mc/game/version_manifest_v2.json`；连接超时 15 秒、读取超时 60 秒。可通过调试属性 `-Dskinagent.downloadMappings=false` 关闭自动下载，或用 `-Dskinagent.mappingManifestUrl=...` 更换清单地址（自定义地址必须是 http/https，映射本身仍校验版本 JSON 声明的大小与 SHA-1）。
   - 26.1+：identity 模式，直接使用可读类名，不加载映射表（即使存在 `mappings\26.2.txt` 这样的文件也跳过）。
   - 混淆版本：`ProguardMapping` 解析出可读↔混淆的类、字段、方法双向索引；随后立即用 `RefreshPlanner` 推断刷新注入目标类（`PlayerInfo`、`Player` 可读名候选 → 运行时混淆名），并把 `可读名 -> 混淆名` 写入日志 `MC refresh injection targets inferred: ...`。
@@ -129,11 +130,12 @@ src\test\java\
 | `peerTimeoutMs` | `15000` | 对端失联时间 |
 | `downloadMappings` | `true` | 当前原版版本的映射表缺失时，自动从 Mojang 官方清单下载 `client_mappings` |
 | `mappingManifestUrl` | `https://piston-meta.mojang.com/mc/game/version_manifest_v2.json` | 自动下载使用的版本清单；可改为 http/https 调试地址 |
+| `offlineSocialFix` | `auto` | 仅 MC 1.16.4/1.16.5：离线会话的多人/Realms/聊天权限修复；`auto` 自动识别离线令牌，`force` 对这两个版本强制启用，`off` 关闭。也可用 `-Dskinagent.offlineSocialFix=...` |
 | `skinagent.debug=true` | 关 | 打开调试日志 |
 
 ### 2. Authlib 注入（`AuthlibTransformer` + `AuthlibHooks`）
 
-注入点全部在**未混淆的 authlib** 中；转换器按“方法名 + 描述符”匹配，从不按 MC 版本号分支。
+注入点全部在**未混淆的 authlib** 中。皮肤纹理钩子按“方法名 + 描述符”匹配，从不按 MC 版本号分支；唯一的按游戏版本额外启用项是 1.16.4/1.16.5 的离线社交权限修复，见下文。
 
 **旧世代**（`Map getTextures(GameProfile, boolean)`，实测于 authlib 1.5.25 / 2.1.28 / 3.11.49 / 4.0.43）：
 
@@ -142,6 +144,8 @@ src\test\java\
 3. 已有**合法外部** textures（能解码、至少有一条非空 URL 且域名不是本 Agent 的 loopback 地址）→ 原样返回，绝不覆盖在线玩家；
 4. 没有合法外部 textures（空或无效）→ 生成 Base64 JSON 属性并写入（旧版 `PropertyMap` 可变）。
    若已有的是本 Agent 的旧 URL → 视为可替换的本地上传属性。
+5. **1.19–1.20.2 的旧世代签名校验**（authlib 3.5.41–5.0.47）：这些版本通过 `getTextures(profile, true)` 调用 `getSecurePropertyValue(Property)`，要求 `textures` 属性带 Mojang 签名，否则日志报 `Signature is missing from Property textures` 并丢弃皮肤。转换器在该 getter 入口接入检查：只有“**确认无签名** + payload 中所有纹理 URL 都是本进程 127.0.0.1 HTTP 资产 URL”的属性才直接返回值；已有签名或包含外部 URL 的属性仍走原版验签。这样不伪造签名，也不放宽在线/外部纹理的安全检查。
+6. **1.16.5/authlib 2.1.28 的内联 payload 签名校验**：2.1.28 在 `getTextures(profile, true)` 方法体内直接检查 `Property.hasSignature()`，失败时日志报 `Signature is missing from textures payload`。因此旧世代 `getTextures` 入口在注入/检查本地属性后，若首个 `textures` 属性确认无签名且全部指向本进程 loopback 资产，就把该次调用的 `requireSecure` 参数设为 `false`；原方法后续仍执行域名白名单检查。外部未签名属性不会触发该放宽，仍走原有签名拒绝逻辑。
 
 **新世代**（`getPackedTextures(GameProfile)` / `unpackTextures(Property)`，实测于 authlib 6.0.54 / 9.0.75 / 10.0.77）：
 
@@ -170,6 +174,16 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 - 1.5.25–3.x：`YggdrasilMinecraftSessionService.isWhitelistedDomain/isAllowedTextureDomain`；
 - 4.x–9.x：`TextureUrlChecker.isAllowedTextureDomain`；
 - 10.0.77：`MinecraftServicesDiscoveryService.isAllowedTextureDomain`（`TextureUrlChecker` 在该版本已不存在）。
+
+**1.16.4 / 1.16.5 离线多人/聊天修复**：
+
+这两个正式版使用 authlib 2.1.28，其 `YggdrasilSocialInteractionsService` 在“能联网但使用离线账号”时会得到 `serversAllowed=false`、`realmsAllowed=false`、`chatAllowed=false`，导致多人按钮和聊天被锁。完全离线时原版走 `OfflineSocialInteractions`，这三项反而是允许的。
+
+- 仅在 `offlineSocialFix` 允许时，转换器把 `YggdrasilSocialInteractionsService.serversAllowed()/realmsAllowed()/chatAllowed()` 三个 getter 改为直接返回 `true`；`isBlockedPlayer(UUID)` 和其他 authlib 方法不改。
+- `auto`（默认）：`--accessToken` 或 `--session` 缺失、为空或等于 `0` 时启用；有正常在线令牌时不启用。当前启动器的离线账号使用 `0`，因此无需新增 JVM 参数。
+- `force`：仅对 1.16.4/1.16.5 强制启用，用于离线启动器使用随机假 token、无法被 `auto` 识别的情况。`off` 关闭修复。可用 `-Dskinagent.offlineSocialFix=force|off` 或旧 `key=value` 调试形式设置。
+- 版本白名单只有原版版本号 `1.16.4` 和 `1.16.5`（Forge 等同原版基础的实例也会识别）。1.16.1–1.16.3 没有这项社交权限查询，1.17 的 authlib 2.3.31 已按正确方式处理认证失败；这些版本及 1.21.11、26.x 都不会安装该钩子。
+- 这只解决离线/局域网客户端的界面与聊天限制，**不会让离线账号通过正版在线服务器的验证**，也不会关闭在线账号自身的权限检查（使用 `force` 时由用户明确对这两个旧版本启用）。
 
 **载荷格式**（有意保持最小、确定）：
 
@@ -235,7 +249,7 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 
 ## 测试与验证结果
 
-### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：24/24；另用 JDK 21 的 `--release 8` 构建路径也跑通 24/24）
+### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：28/28；另用 JDK 21 的 `--release 8` 构建路径也跑通 28/28）
 
 | 测试 | 覆盖 |
 |---|---|
@@ -244,6 +258,7 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 | MappingResolver | identity / ProGuard / authlib-only |
 | 映射自动下载 | 本地模拟 Mojang 清单：缺失时按原版版本号下载并解析、选出正确版本条目、写入 `1.21.11.txt`、推断注入类；已有文件不重复请求 |
 | 映射下载完整性 | 错误 SHA-1、错误大小、版本 JSON 的 id 与请求原版版本不符均拒绝安装；最终映射不存在，`.download` 临时文件被清理 |
+| 下载进度输出 | 慢速传输（包括数据暂时阻塞）时输出 0% 起始行、按 1 秒计时心跳行和 100% 完成行，百分比/字节计数格式正确且下载内容不变 |
 | 临时缓存清理持久化 | 退出清理只删除 catalog、皮肤/披风 blob 和临时文件；`mappings` 与已下载版本化映射保留并仍可被定位；无 `mappings` 的临时缓存仍整体删除 |
 | VersionProbe | `--version`、classpath `versions/<id>`、`--assetIndex`、`--gameDir` |
 | 去混淆边界 | 26.0 vs 26.1/26.1.1/26.2、loader 后缀、LabyMod id、快照未知 |
@@ -251,8 +266,11 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 | PNG 模型 | 64x64 Classic/Slim、64x32 恒 Classic、单列 alpha、调色板 PNG、尺寸/垃圾输入拒绝 |
 | SkinCatalog | 导入、hash 文件、持久化重载、监听器、篡改 hash 拒绝 |
 | 本地 HTTP | loopback、随机端口、哈希 URL、头部、404、路径穿越拒绝 |
-| Authlib 旧世代钩子 | 真字节码转换测试替身：注入、幂等、在线皮肤优先、白名单只放行本地 URL |
+| Authlib 旧世代钩子 | 真字节码转换测试替身：注入、幂等、在线皮肤优先、白名单只放行本地 URL；1.19–1.20.2 安全 getter 只放行本 Agent 的未签名本地属性，外部未签名属性仍被拒绝 |
+| Authlib 2.1.28 内联签名路径 | 按 1.16.5 的结构实现 `getTextures` 内联检查：本地未签名属性通过，外部未签名属性仍拒绝；断言 `requireSecure` 仅对本地属性放宽 |
 | Authlib packed 钩子 | 合成 Property 不改 GameProfile、SIGNED、在线保留、下一次 lookup 获得新 hash |
+| 1.16 离线社交修复策略 | 仅 1.16.4/1.16.5 生效；`auto` 识别 `0`/缺失 token，在线 token 不触发；`force`/`off` 与配置解析；其他版本不触发 |
+| 1.16 离线社交 authlib 钩子 | 默认不安装；启用时三个权限 getter 返回 true；`isBlockedPlayer` 等无关方法保持原样 |
 | TCP 传输 | 拉取、缺失拒绝、非法请求拒绝、伪造服务器 hash 不匹配客户端拒绝 |
 | UDP 发现+TCP 拉取端到端 | 两个 SyncService 同机多播：presence → 摘要 → 拉取 skin/cape → 持久化；被动监听者从不收到 digest |
 | 位置参数 Agent 配置 | 第 1 必传缓存、第 2 皮肤、第 3 披风；空槽、分号/竖线分隔、引号路径；缺首参/空首参/超 3 段报错；旧 key=value 仍兼容 |
@@ -264,10 +282,13 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 
 ### 真实 authlib 产物冒烟（手动运行，不属于日常自动测试）
 
-测试程序在 `src/test/java/.../RealAuthlibTransformCheck.java` 与 `RealAuthlibRuntimeCheck.java`。
+测试程序在 `src/test/java/.../RealAuthlibTransformCheck.java`、`RealAuthlibRuntimeCheck.java`、`RealLegacyTextureSignatureCheck.java` 与 `RealOfflineSocialFixCheck.java`。
 
 - **转换冒烟**：把本机/临时获取的正版 authlib 1.5.25、2.1.28、3.11.49、4.0.43、6.0.54、9.0.75、10.0.77 的类文件喂给
   `AuthlibTransformer`，ASM 重新解析通过，每个 JAR 都命中预期钩子（旧世代 3 个方法，6–9 为 3 个，10 为 3 个：包含移动后的白名单方法）。
+- **1.16.5 离线多人修复冒烟（真实 authlib 2.1.28）**：在隔离加载器中加载真实 `YggdrasilSocialInteractionsService`；默认转换时 `serversAllowed/realmsAllowed/chatAllowed` 保持 `false`，启用修复后三者均为 `true`，且转换器记录 1 个类、3 个方法。
+- **真实 `-javaagent` 离线修复联动（JDK 8）**：以 `--version 1.16.5 --accessToken 0 --userType legacy` 启动，挂载最终 `skin-agent.jar` 并加载真实 authlib 2.1.28；日志显示 `mode=auto` 激活、`YggdrasilSocialInteractionsService` 安装了 3 个方法钩子，实际调用三个 getter 均返回 `true`。
+- **真实旧世代签名修复冒烟（JDK 21）**：`RealLegacyTextureSignatureCheck` 分别对 authlib 3.11.49、3.18.38、4.0.43、5.0.47（对应 Minecraft 1.19.2 / 1.19.4 / 1.20.1 / 1.20.2）的真实类运行；本地未签名的 `textures` 属性均能通过安全 getter，外部未签名属性仍抛 `InsecurePublicKeyException`，确认不是全局关闭签名校验。
 - **运行期反射冒烟（JDK 21）**：真实 authlib 9.0.75 与 10.0.77 的 `GameProfile` 记录、`properties()`、`Property`、`PropertyMap`
   与 `MinecraftProfileTextures` 通过反射可读；`packedTexturesFallback` 生成合法合成 `Property`；已有外部属性时返回 null；
   `onUnpackedTextures` 把真实记录重新包装为 SIGNED 且不改外部结果。

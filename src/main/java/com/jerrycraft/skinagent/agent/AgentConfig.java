@@ -21,7 +21,7 @@ public final class AgentConfig {
     private static final String[] KEY_VALUE_KEYS = {
             "cacheDir", "sync", "group", "discoveryPort", "httpPort", "tcpPort",
             "presenceIntervalMs", "digestIntervalMs", "peerTimeoutMs", "skinFile", "capeFile",
-            "downloadMappings", "mappingManifestUrl"
+            "downloadMappings", "mappingManifestUrl", "offlineSocialFix"
     };
 
     // The positional first argument is the required .JCLSkinAgent cache dir
@@ -35,6 +35,7 @@ public final class AgentConfig {
     private boolean syncEnabled = true;
     private boolean downloadMappings = true;
     private String mappingManifestUrl = MojangMappingDownloader.DEFAULT_VERSION_MANIFEST_URL;
+    private String offlineSocialFix = OfflineSocialFix.MODE_AUTO;
     private String multicastGroup = "239.255.77.77";
     private int discoveryPort = 47831;
     private int httpPort = 0;
@@ -130,6 +131,9 @@ public final class AgentConfig {
                 break;
             case "mappingManifestUrl":
                 config.mappingManifestUrl = stripQuotes(value);
+                break;
+            case "offlineSocialFix":
+                config.offlineSocialFix = OfflineSocialFix.normalizeMode(value);
                 break;
             case "group":
                 config.multicastGroup = value;
@@ -229,6 +233,11 @@ public final class AgentConfig {
     /** Mojang version manifest used when automatic mapping download is enabled. */
     public String mappingManifestUrl() {
         return mappingManifestUrl;
+    }
+
+    /** Offline 1.16.4/1.16.5 social-interactions workaround mode: auto, force or off. */
+    public String offlineSocialFix() {
+        return offlineSocialFix;
     }
 
     public AgentConfig multicastGroup(String value) {
