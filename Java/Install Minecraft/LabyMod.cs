@@ -283,7 +283,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// 如果版本目录里本来就有 labymod-neo（真实目录/文件/旧链接），先删掉再链接。
         /// 用 junction 而不是符号链接：不需要管理员权限或开发者模式。
         /// </summary>
-        private static void EnsureLabyModNeoLink(string versionDir, string labyModNeoDir)
+        internal static void EnsureLabyModNeoLink(string versionDir, string labyModNeoDir)
         {
             try
             {

@@ -70,6 +70,12 @@
                                  Style="{StaticResource TopNavButtonStyle}"
                                  Tag="Toolbox"
                                  Checked="TopNav_Checked"/>
+                    <RadioButton x:Name="OnlineNavButton"
+                                 GroupName="TopNav"
+                                 Content="{DynamicResource Nav.Online}"
+                                 Style="{StaticResource TopNavButtonStyle}"
+                                 Tag="Online"
+                                 Checked="TopNav_Checked"/>
                     <RadioButton x:Name="TasksNavButton"
                                  GroupName="TopNav"
                                  Content="{DynamicResource Task.Title}"

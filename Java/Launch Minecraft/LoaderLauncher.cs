@@ -319,7 +319,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                          "/forge-" + forgeVersion + "-universal.jar";
             string full = Path.Combine(context.MinecraftDir, "libraries",
                 rel.Replace('/', Path.DirectorySeparatorChar));
-            if (File.Exists(full) && new FileInfo(full).Length > 0) return;
+            if (File.Exists(full) && new FileInfo(full).Length > 0)
+            {
+                EnsureForgeClientJar(context, forgeVersion);
+                return;
+            }
 
             string official = "https://maven.minecraftforge.net/" + rel;
             string mirror = "https://bmclapi2.bangbang93.com/maven/" + rel;
@@ -342,6 +346,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             throw new InvalidDataException("下载内容不是有效 jar");
                     }
                     recordLog(LogLevel.Info, $"[Forge] 已自动补全 Forge universal jar: {full}");
+                    EnsureForgeClientJar(context, forgeVersion);
                     return;
                 }
                 catch (Exception ex)
@@ -353,6 +358,18 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
             }
             throw new Exception("[Forge] 缺少运行库且自动补全失败: " + rel, lastEx);
+        }
+
+        private static void EnsureForgeClientJar(LaunchContext context, string forgeVersion)
+        {
+            string rel = "net/minecraftforge/forge/" + forgeVersion +
+                         "/forge-" + forgeVersion + "-client.jar";
+            string full = Path.Combine(context.MinecraftDir, "libraries",
+                rel.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(full) && new FileInfo(full).Length > 0) return;
+            throw new Exception("[Forge] 缺少运行时补丁 jar: " + full +
+                "。它由 Forge 安装器处理器生成，不在 Maven 上；旧版本的文件清理曾误删它。" +
+                "请在版本管理中重新安装同版本 Forge（更新启动器后不会再被清理）。");
         }
 
         protected void CheckAndDownloadFiles(

@@ -390,8 +390,8 @@
     <s:String x:Key="Settings.Network.LoaderVersionSource">載入器版本列表優先取得源（BMCLAPI）</s:String>
     <s:String x:Key="Settings.Network.LoaderInstallerSource">載入器安裝器優先下載源（BMCLAPI）</s:String>
     <s:String x:Key="Settings.Network.LoaderLibrarySource">載入器庫優先下載源（BMCLAPI）</s:String>
-    <s:String x:Key="Settings.Network.DownloadThreads">下載執行緒數（並行連線，預設 48）</s:String>
-    <s:String x:Key="Settings.Network.SegmentSize">分片大小 KB（預設 256）</s:String>
+    <s:String x:Key="Settings.Network.DownloadThreads">下載執行緒數（並行連線，SSD 預設 48 / 機械硬碟預設 16）</s:String>
+    <s:String x:Key="Settings.Network.SegmentSize">分片大小 KB（SSD 預設 256 / 機械硬碟預設 1024）</s:String>
     <s:String x:Key="Settings.Network.Auto">自動（官方優先，失敗回落 BMCLAPI）</s:String>
     <s:String x:Key="Settings.Network.Mirror">國內鏡像（BMCLAPI）</s:String>
     <s:String x:Key="Settings.Network.Official">官方源</s:String>
@@ -521,6 +521,8 @@
     <s:String x:Key="Settings.TempClean.Unit">分鐘</s:String>
 
     <s:String x:Key="Settings.Storage">儲存</s:String>
+    <s:String x:Key="Settings.About">關於</s:String>
+    <s:String x:Key="Settings.Feedback">回饋</s:String>
     <s:String x:Key="Settings.Storage.Title">儲存空間</s:String>
     <s:String x:Key="Settings.Storage.DiskFree">硬碟剩餘空間</s:String>
     <s:String x:Key="Settings.Storage.Calculating">正在計算…</s:String>
@@ -584,6 +586,7 @@
     <s:String x:Key="Settings.Storage.ClearGameFailed">清理遊戲檔案失敗：</s:String>
 
     <s:String x:Key="Nav.Toolbox">百寶箱</s:String>
+    <s:String x:Key="Nav.Online">連線</s:String>
     <s:String x:Key="Toolbox.Title">百寶箱</s:String>
     <s:String x:Key="Toolbox.Subtitle">實用工具</s:String>
     <s:String x:Key="Toolbox.ExtractResources">擷取資源</s:String>
@@ -613,6 +616,8 @@
     <s:String x:Key="Toolbox.ScanFailed">讀取資源索引失敗：</s:String>
 
     <s:String x:Key="Toolbox.OfficialResources">官啟工具</s:String>
+    <s:String x:Key="Toolbox.SkinEditor">皮膚繪製</s:String>
+    <s:String x:Key="Toolbox.OfficialApiTools">官啟API工具</s:String>
     <s:String x:Key="Toolbox.Official.Title">官啟工具</s:String>
     <s:String x:Key="Toolbox.Official.Desc">用於資料遷移、匯入匯出官方啟動器和修復版本顯示。操作前請先關閉官方啟動器。</s:String>
     <s:String x:Key="Toolbox.Official.CloseOfficialFirst">偵測到官方啟動器正在執行，請先關閉官啟後再操作。</s:String>

@@ -80,11 +80,16 @@
                                 CornerRadius="36"
                                 Background="#4F46E5"
                                 HorizontalAlignment="Center">
-                            <TextBlock x:Name="AvatarText" Text="?"
-                                       FontSize="32" FontWeight="SemiBold"
-                                       Foreground="White"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
+                            <Grid>
+                                <TextBlock x:Name="AvatarText" Text="?"
+                                           FontSize="32" FontWeight="SemiBold"
+                                           Foreground="White"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
+                                <Image x:Name="AvatarImage" Width="72" Height="72"
+                                       Stretch="UniformToFill" Visibility="Collapsed" IsHitTestVisible="False"
+                                       RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                            </Grid>
                         </Border>
                         <TextBlock x:Name="RoleNameText"
                                    Text="{DynamicResource Launch.NotLoggedIn}"
@@ -372,15 +377,21 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
 
-                                <Border Grid.Column="0"
+                                <Border x:Name="RoleAvatarBorder" Grid.Column="0"
                                         Width="40" Height="40"
                                         CornerRadius="20"
                                         Background="#4F46E5">
-                                    <TextBlock Text="{Binding Initial}"
-                                               FontSize="18" FontWeight="SemiBold"
-                                               Foreground="White"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"/>
+                                    <Grid>
+                                        <TextBlock x:Name="RoleInitialText" Text="{Binding Initial}"
+                                                   FontSize="18" FontWeight="SemiBold"
+                                                   Foreground="White"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"/>
+                                        <Image x:Name="RoleAvatarImage" Width="40" Height="40"
+                                               Source="{Binding AvatarImage}" Stretch="UniformToFill"
+                                               RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                               Visibility="Collapsed" IsHitTestVisible="False"/>
+                                    </Grid>
                                 </Border>
 
                                 <StackPanel Grid.Column="1"
@@ -407,6 +418,12 @@
                                         Click="RefreshRoleToken_Click"/>
                             </Grid>
                             <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding HasAvatar}" Value="True">
+                                    <Setter TargetName="RoleInitialText" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="RoleAvatarImage" Property="Visibility" Value="Visible"/>
+                                    <Setter TargetName="RoleAvatarBorder" Property="CornerRadius" Value="0"/>
+                                    <Setter TargetName="RoleAvatarBorder" Property="Background" Value="Transparent"/>
+                                </DataTrigger>
                                 <DataTrigger Binding="{Binding IsMicrosoft}" Value="False">
                                     <Setter TargetName="RefreshTokenBtn"
                                             Property="Visibility"

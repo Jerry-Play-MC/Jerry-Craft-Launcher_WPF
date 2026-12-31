@@ -115,7 +115,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
 
                 var progress = new Progress<double>(p =>
                 {
-                    group.UpdateStage(downloadStage, p, (int)(p * 100) + "%");
+                    double normalized = Math.Max(0, Math.Min(1, p));
+                    group.IsIndeterminate = false;
+                    group.OverallProgress = normalized;
+                    group.SummaryText = (int)(normalized * 100) + "%";
+                    group.UpdateStage(downloadStage, normalized, (int)(normalized * 100) + "%");
                 });
 
                 string zipPath = await UpdateService.DownloadAsync(info, progress, cts.Token);

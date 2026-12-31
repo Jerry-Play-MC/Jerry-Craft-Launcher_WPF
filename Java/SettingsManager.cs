@@ -88,7 +88,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         public static int GetDownloadThreadCount()
         {
-            int v = ReadInt("Download", "ThreadCount", 48);
+            int v = ReadInt("Download", "ThreadCount", -1);
+            if (v <= 0) v = DrivePerformanceDetector.IsGameDriveHardDisk() ? 16 : 48;
             if (v < 4) v = 4;
             if (v > 128) v = 128;
             return v;
@@ -101,7 +102,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
         public static int GetDownloadSegmentSizeKB()
         {
-            int v = ReadInt("Download", "SegmentSizeKB", 256);
+            int v = ReadInt("Download", "SegmentSizeKB", -1);
+            if (v <= 0) v = DrivePerformanceDetector.IsGameDriveHardDisk() ? 1024 : 256;
             if (v < 64) v = 64;
             if (v > 4096) v = 4096;
             return v;
@@ -453,7 +455,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         /// <summary>检查文件时是否跳过 SHA-1 校验（仍检查文件存在与大小）。</summary>
         public static bool GetSkipFileSha1Check()
         {
-            return ReadBool("Game", "SkipFileSha1Check", false);
+            // 机械硬盘默认跳过已有文件的 SHA-1 全量复算（仍检查存在与大小），
+            // 新下载文件仍会做 SHA-1 校验；用户显式保存过该选项时以保存值为准。
+            return ReadBool("Game", "SkipFileSha1Check",
+                DrivePerformanceDetector.IsGameDriveHardDisk());
         }
 
         public static void SetSkipFileSha1Check(bool value)

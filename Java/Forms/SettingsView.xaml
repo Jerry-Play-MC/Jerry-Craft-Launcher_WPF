@@ -42,6 +42,18 @@
                              Tag="Storage"
                              Checked="SubNav_Checked"
                              Margin="0,2,0,0"/>
+                <RadioButton GroupName="SettingsSubNav"
+                             Content="{DynamicResource Settings.About}"
+                             Style="{StaticResource SubNavButtonStyle}"
+                             Tag="About"
+                             Checked="SubNav_Checked"
+                             Margin="0,2,0,0"/>
+                <RadioButton GroupName="SettingsSubNav"
+                             Content="{DynamicResource Settings.Feedback}"
+                             Style="{StaticResource SubNavButtonStyle}"
+                             Tag="Feedback"
+                             Checked="SubNav_Checked"
+                             Margin="0,2,0,0"/>
             </StackPanel>
             </ScrollViewer>
         </Border>
@@ -975,7 +987,108 @@
                 </StackPanel>
             </Grid>
 
-            <!-- 关于（占位） -->
+            <!-- 关于 -->
+            <Grid x:Name="AboutPanel" Visibility="Collapsed">
+                <StackPanel Margin="32,24,32,24">
+                    <TextBlock Text="{DynamicResource Settings.About}"
+                               FontSize="22" FontWeight="SemiBold"
+                               Foreground="#333333"
+                               Margin="0,0,0,20"/>
+
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="作者" FontSize="14" FontWeight="SemiBold" Foreground="#333333"/>
+                                <TextBlock x:Name="AboutAuthorText" Text="Jerry-Play-MC" FontSize="12"
+                                           Foreground="#888888" Margin="0,6,0,0"/>
+                            </StackPanel>
+                            <Ellipse Grid.Column="1" Width="64" Height="64"
+                                     Stroke="#D8D8D8" StrokeThickness="1"
+                                     HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Ellipse.Fill>
+                                    <ImageBrush x:Name="AboutAvatarBrush" Stretch="UniformToFill"/>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="项目仓库" FontSize="14" FontWeight="SemiBold" Foreground="#333333"/>
+                                <TextBlock Text="https://github.com/Jerry-Play-MC/Jerry-Craft-Launcher_WPF"
+                                           FontSize="12" Foreground="#4F46E5" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="打开仓库" Height="32" Padding="14,0"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    VerticalAlignment="Center" Click="OpenSourceCode_Click"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- 反馈：在启动器内通过 GitHub REST Issues API 提交 -->
+            <Grid x:Name="FeedbackPanel" Visibility="Collapsed">
+                <StackPanel Margin="32,24,32,24">
+                    <TextBlock Text="{DynamicResource Settings.Feedback}"
+                               FontSize="22" FontWeight="SemiBold"
+                               Foreground="#333333"
+                               Margin="0,0,0,20"/>
+
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock Text="选择反馈类型" FontSize="14" FontWeight="SemiBold" Foreground="#333333"/>
+                                <TextBlock Text="Bug 反馈提交到 bug 标签；新功能建议提交到 enhancement 标签。" FontSize="12" Foreground="#888888" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Bug 反馈" Height="34" Padding="16,0" Margin="0,0,8,0"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    VerticalAlignment="Center" Click="BugFeedback_Click"/>
+                            <Button Grid.Column="2" Content="新功能建议" Height="34" Padding="16,0"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    VerticalAlignment="Center" Click="FeatureFeedback_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock x:Name="FeedbackKindText" FontSize="13" FontWeight="SemiBold" Foreground="#4F46E5" Text="当前类型：Bug 反馈"/>
+                            <TextBlock Text="标题" FontSize="12" Foreground="#666666" Margin="0,10,0,4"/>
+                            <TextBox x:Name="FeedbackTitleBox" Height="32" Style="{StaticResource InputTextBoxStyle}" VerticalContentAlignment="Center"/>
+                            <TextBlock Text="详细描述" FontSize="12" Foreground="#666666" Margin="0,10,0,4"/>
+                            <TextBox x:Name="FeedbackBodyBox" Height="180" AcceptsReturn="True" TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                                     Style="{StaticResource InputTextBoxStyle}"/>
+                            <TextBlock Text="GitHub Token（仅保存在本机当前 Windows 用户下，使用 DPAPI 加密；需要 public_repo 或 Issues 写权限）"
+                                       FontSize="11" Foreground="#888888" Margin="0,10,0,4" TextWrapping="Wrap"/>
+                            <PasswordBox x:Name="FeedbackTokenBox" Height="32" VerticalContentAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <Button x:Name="SubmitFeedbackButton" Content="提交 Issue" Height="34" Padding="18,0"
+                                        Style="{StaticResource PrimaryButtonStyle}" Click="SubmitFeedback_Click"/>
+                                <Button Content="清除 Token" Height="34" Padding="12,0" Margin="8,0,0,0"
+                                        Style="{StaticResource SecondaryButtonStyle}" Click="ClearFeedbackToken_Click"/>
+                                <TextBlock x:Name="FeedbackStatusText" FontSize="11" Foreground="#4F46E5"
+                                           Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <TextBlock FontSize="11" Foreground="#999999" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Text="提交在启动器内直接调用 GitHub REST API（POST /repos/Jerry-Play-MC/Jerry-Craft-Launcher_WPF/issues），不会打开浏览器。未填写 Token 时无法通过 API 创建 Issue。"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
                 </Grid>
             </ScrollViewer>
         </Grid>

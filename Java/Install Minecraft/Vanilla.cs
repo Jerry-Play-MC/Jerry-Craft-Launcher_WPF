@@ -225,7 +225,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     {
                         try
                         {
-                            DownloadClientJar(versionRoot, versionDir, version, ct, clientJarPathOverride);
+                        DownloadClientJar(versionRoot, versionDir, version, ct, clientJarPathOverride,
+                            (done, total) => group?.UpdateStage(stages?.ClientJar,
+                                total > 0 ? (double)done / total : 0,
+                                FormatBytesForStatus(done) + " / " + FormatBytesForStatus(total)));
                             try { if (clientJarReady != null) clientJarReady.Set(); }
                             catch (Exception sigEx) { App.AppLog.RecordCaught(sigEx, "Vanilla: 通知主 jar 下载完成信号失败"); }
                             group?.CompleteStage(stages?.ClientJar);
@@ -304,7 +307,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ===================== 主入口（服务端） =====================
         public static void InstallServer(
             string version, string serverDir, string localManifestDir,
-            CancellationToken ct = default(CancellationToken))
+            CancellationToken ct = default(CancellationToken),
+            TaskGroup group = null, SubTaskItem stage = null)
         {
             if (string.IsNullOrEmpty(version))
                 throw new ArgumentException("版本号不能为空", "version");
@@ -317,6 +321,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             CleanupTempFiles(serverDir);
 
             string manifestText = LoadManifestText(localManifestDir);
+            group?.UpdateStage(stage, 0.02, "已获取版本列表，读取服务端信息...");
             string versionJsonUrl = FindVersionJsonUrl(manifestText, version);
             if (string.IsNullOrEmpty(versionJsonUrl))
                 throw new Exception($"version_manifest.json 中未找到版本 {version}");
@@ -326,7 +331,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             try
             {
                 DownloadFile(versionJsonUrl, tempJsonPath, ExtractSha1FromUrl(versionJsonUrl),
-                             "version.json", showProgress: false, strictMode: true, out _, ct);
+                             "version.json", showProgress: false, strictMode: true, out _, ct,
+                             mirrorVersionId: version);
 
                 var versionRoot = ParseJsonObject(ReadAllTextShared(tempJsonPath));
                 if (versionRoot == null)
@@ -341,12 +347,22 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 var server = downloads["server"] as Dictionary<string, object>;
                 string serverUrl = server["url"].ToString();
                 string serverSha1 = server.ContainsKey("sha1") ? server["sha1"].ToString() : null;
+                long serverSize = JsonHelper.GetLong(server, "size", -1);
 
                 Directory.CreateDirectory(serverDir);
                 string serverJarPath = System.IO.Path.Combine(serverDir, "server.jar");
 
+                group?.UpdateStage(stage, 0.05, "准备下载服务端核心...");
                 DownloadFile(serverUrl, serverJarPath, serverSha1, "server.jar",
-                             showProgress: true, strictMode: true, out _, ct);
+                             showProgress: true, strictMode: true, out _, ct,
+                             expectedSize: serverSize,
+                             onProgress: (done, total) =>
+                             {
+                                 group?.UpdateStage(stage,
+                                     total > 0 ? 0.05 + 0.95 * done / total : 0.5,
+                                     FormatBytesForStatus(done) + " / " + FormatBytesForStatus(total));
+                             },
+                             mirrorVersionId: version);
                 recordLog(LogLevel.Info, $"[Vanilla] 服务端核心已下载: {serverJarPath}");
             }
             finally
@@ -758,6 +774,19 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     return ReadAllTextShared(localPath);
                 }
             }
+            Exception last = null;
+            foreach (var u in VersionSourceHelper.Build(OFFICIAL_MANIFEST,
+                         "https://bmclapi2.bangbang93.com/mc/game/version_manifest.json",
+                         VersionSourceHelper.CategoryMinecraftVersion))
+            {
+                try
+                {
+                    string s = DownloadString(u);
+                    if (!string.IsNullOrEmpty(s)) return s;
+                }
+                catch (Exception ex) { last = ex; }
+            }
+            if (last != null) throw last;
             return DownloadString(OFFICIAL_MANIFEST);
         }
 
@@ -780,7 +809,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // ===================== client.jar =====================
         private static void DownloadClientJar(
             Dictionary<string, object> versionRoot, string versionDir, string version,
-            CancellationToken ct, string clientJarPathOverride = null)
+            CancellationToken ct, string clientJarPathOverride = null,
+            Action<long, long> onProgress = null)
         {
             if (!versionRoot.ContainsKey("downloads")) return;
             var downloads = versionRoot["downloads"] as Dictionary<string, object>;
@@ -789,13 +819,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var client = downloads["client"] as Dictionary<string, object>;
             string sha1 = client.ContainsKey("sha1") ? client["sha1"].ToString() : null;
             string url = client.ContainsKey("url") ? client["url"].ToString() : null;
+            long size = JsonHelper.GetLong(client, "size", -1);
             string dest = !string.IsNullOrEmpty(clientJarPathOverride)
                 ? clientJarPathOverride
                 : System.IO.Path.Combine(versionDir, version + ".jar");
             if (!File.Exists(dest)) VanillaPeerCache.TryCopyClientJar(version, dest);
 
             DownloadFile(url, dest, sha1, version + ".jar",
-                         showProgress: true, strictMode: true, out _, ct);
+                         showProgress: true, strictMode: true, out _, ct,
+                         expectedSize: size, onProgress: onProgress, mirrorVersionId: version);
         }
 
         // ===================== assetIndex =====================
@@ -1144,7 +1176,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private static void DownloadFile(
             string url, string dest, string sha1, string displayName,
             bool showProgress, bool strictMode, out bool outSkipped,
-            CancellationToken ct = default(CancellationToken), long expectedSize = -1)
+            CancellationToken ct = default(CancellationToken), long expectedSize = -1,
+            Action<long, long> onProgress = null, string mirrorVersionId = null)
         {
             outSkipped = false;
             if (!File.Exists(dest)) VanillaPeerCache.TryCopyRelative(dest, expectedSize);
@@ -1191,7 +1224,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(url))
                 throw new Exception($"下载 {displayName} 失败：URL 为空");
 
-            string[] candidates = BuildVanillaUrlCandidates(url, displayName);
+            string[] candidates = BuildVanillaUrlCandidates(url, displayName, mirrorVersionId);
             bool useSmart = showProgress || expectedSize >= 256 * 1024;
             Exception lastEx = null;
             for (int retry = 0; retry < RETRY_COUNT; retry++)
@@ -1204,7 +1237,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         if (useSmart)
                         {
                             // 大库/客户端 jar 走多连接分段 + 慢分片重下；小资源继续走下面的单流。
-                            if (SmartDownloader.DownloadSync(candidate, dest, null, ct,
+                            Action<double> percentProgress = null;
+                            if (onProgress != null)
+                                percentProgress = p =>
+                                {
+                                    long total = expectedSize > 0 ? expectedSize : 0;
+                                    long done = total > 0 ? (long)Math.Min(total, Math.Max(0, p * total)) : 0;
+                                    try { onProgress(done, total); } catch { }
+                                };
+                            if (SmartDownloader.DownloadSync(candidate, dest, percentProgress, ct,
                                     expectedSha1: sha1, tempNamePrefix: "vanilla"))
                                 return;
                         }
@@ -1248,7 +1289,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 $"下载 {displayName} 失败（重试 {RETRY_COUNT} 次）: {lastEx?.Message}", lastEx);
         }
 
-        private static string[] BuildVanillaUrlCandidates(string url, string displayName)
+        private static string[] BuildVanillaUrlCandidates(string url, string displayName,
+            string mirrorVersionId = null)
         {
             var official = new List<string> { url };
             var mirror = new List<string>();
@@ -1261,21 +1303,52 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             else if ((url.StartsWith("https://launcher.mojang.com/", StringComparison.OrdinalIgnoreCase) ||
                       url.StartsWith("https://piston-data.mojang.com/", StringComparison.OrdinalIgnoreCase)) &&
                      displayName != null && displayName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) &&
-                     !displayName.Equals("server.jar", StringComparison.OrdinalIgnoreCase))
+                     !string.IsNullOrEmpty(mirrorVersionId) &&
+                     displayName.Equals("server.jar", StringComparison.OrdinalIgnoreCase))
             {
-                string id = displayName.Substring(0, displayName.Length - 4);
-                mirror.Add("https://bmclapi2.bangbang93.com/version/" + Uri.EscapeDataString(id) + "/client");
+                mirror.Add("https://bmclapi2.bangbang93.com/version/" +
+                           Uri.EscapeDataString(mirrorVersionId) + "/server");
+            }
+            else if (url.StartsWith("https://launcher.mojang.com/", StringComparison.OrdinalIgnoreCase) ||
+                     url.StartsWith("https://piston-data.mojang.com/", StringComparison.OrdinalIgnoreCase))
+            {
+                string id = !string.IsNullOrEmpty(mirrorVersionId)
+                    ? mirrorVersionId
+                    : (displayName != null && displayName.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) &&
+                       !displayName.Equals("server.jar", StringComparison.OrdinalIgnoreCase)
+                        ? displayName.Substring(0, displayName.Length - 4) : null);
+                if (!string.IsNullOrEmpty(id))
+                    mirror.Add("https://bmclapi2.bangbang93.com/version/" + Uri.EscapeDataString(id) + "/client");
+            }
+            if (!string.IsNullOrEmpty(mirrorVersionId) &&
+                (url.StartsWith("https://piston-meta.mojang.com/", StringComparison.OrdinalIgnoreCase) ||
+                 url.StartsWith("https://launchermeta.mojang.com/", StringComparison.OrdinalIgnoreCase)))
+            {
+                mirror.Add("https://bmclapi2.bangbang93.com/version/" +
+                           Uri.EscapeDataString(mirrorVersionId) + "/json");
             }
             if (mirror.Count == 0) return official.ToArray();
             string category = url.StartsWith("https://libraries.minecraft.net/", StringComparison.OrdinalIgnoreCase)
                 ? VersionSourceHelper.CategoryLibrary
-                : VersionSourceHelper.CategoryAsset;
+                : (url.StartsWith("https://piston-meta.mojang.com/", StringComparison.OrdinalIgnoreCase) ||
+                   url.StartsWith("https://launchermeta.mojang.com/", StringComparison.OrdinalIgnoreCase))
+                    ? VersionSourceHelper.CategoryMinecraftVersion
+                    : VersionSourceHelper.CategoryAsset;
             return VersionSourceHelper.Build(official.ToArray(), mirror.ToArray(), category);
         }
 
         private static string GetHostSafe(string url)
         {
             try { return new Uri(url).Host; } catch { return "source"; }
+        }
+
+        private static string FormatBytesForStatus(long bytes)
+        {
+            if (bytes < 0) return "0 B";
+            if (bytes >= 1024L * 1024 * 1024) return (bytes / 1024.0 / 1024 / 1024).ToString("0.##") + " GB";
+            if (bytes >= 1024L * 1024) return (bytes / 1024.0 / 1024).ToString("0.##") + " MB";
+            if (bytes >= 1024) return (bytes / 1024.0).ToString("0.#") + " KB";
+            return bytes + " B";
         }
 
         private static void MoveOrReplace(string src, string dst)

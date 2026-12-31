@@ -137,7 +137,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 foreach (var file in SafeEnumerateFiles(librariesDir))
                 {
                     string rel = GetRelativePath(librariesDir, file);
-                    if (keepLibraries.Contains(rel) || IsLoaderRuntimeLibrary(rel))
+                    if (keepLibraries.Contains(rel))
                     {
                         result.KeptLibraryFiles++;
                         continue;
@@ -178,7 +178,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(relativePath)) return false;
             string rel = relativePath.Replace('\\', '/');
             string file = Path.GetFileName(rel);
-            if (!file.EndsWith("-universal.jar", StringComparison.OrdinalIgnoreCase)) return false;
+            bool forgeRuntime = file.EndsWith("-universal.jar", StringComparison.OrdinalIgnoreCase) ||
+                                file.EndsWith("-client.jar", StringComparison.OrdinalIgnoreCase) ||
+                                file.EndsWith("-server.jar", StringComparison.OrdinalIgnoreCase);
+            if (!forgeRuntime) return false;
             return rel.StartsWith("net/minecraftforge/forge/", StringComparison.OrdinalIgnoreCase) ||
                    rel.StartsWith("net/neoforged/neoforge/", StringComparison.OrdinalIgnoreCase) ||
                    rel.StartsWith("net/neoforged/forge/", StringComparison.OrdinalIgnoreCase);

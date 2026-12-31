@@ -1,0 +1,399 @@
+<UserControl x:Class="Jerry_Craft_Launcher.NET_Framework_4._5_WPF.ToolboxView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:skin="clr-namespace:Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Toolbox.SkinEditor"
+             xmlns:api="clr-namespace:Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Toolbox.OfficialApiTools"
+             mc:Ignorable="d"
+             d:DesignHeight="600" d:DesignWidth="900">
+    <Grid Background="White">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 百宝箱侧边栏：工具变多后可滚动 -->
+        <Border Grid.Column="0" Background="#FAFAFA"
+                BorderBrush="#E0E0E0" BorderThickness="0,0,1,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False">
+                <StackPanel Margin="10,22,10,22">
+                    <TextBlock Text="{DynamicResource Toolbox.Title}"
+                               FontSize="20" FontWeight="Bold"
+                               Foreground="#333333"
+                               Margin="10,0,0,2"/>
+                    <TextBlock Text="{DynamicResource Toolbox.Subtitle}"
+                               FontSize="11" Foreground="#999999"
+                               Margin="10,0,0,14"/>
+                    <StackPanel x:Name="ToolboxNavPanel">
+                        <RadioButton x:Name="ExtractNavButton"
+                                     GroupName="ToolboxSubNav"
+                                     Content="{DynamicResource Toolbox.ExtractResources}"
+                                     Style="{StaticResource SubNavButtonStyle}"
+                                     Tag="Extract"
+                                     IsChecked="True"
+                                     Checked="ToolboxNav_Checked"
+                                     Margin="0,0,0,2"/>
+                        <RadioButton x:Name="OfficialNavButton"
+                                     GroupName="ToolboxSubNav"
+                                     Content="{DynamicResource Toolbox.OfficialResources}"
+                                     Style="{StaticResource SubNavButtonStyle}"
+                                     Tag="Official"
+                                     Checked="ToolboxNav_Checked"
+                                     Margin="0,2,0,0"/>
+                        <RadioButton x:Name="SkinNavButton"
+                                     GroupName="ToolboxSubNav"
+                                     Content="{DynamicResource Toolbox.SkinEditor}"
+                                     Style="{StaticResource SubNavButtonStyle}"
+                                     Tag="Skin"
+                                     Checked="ToolboxNav_Checked"
+                                     Margin="0,2,0,0"/>
+                        <RadioButton x:Name="ApiToolsNavButton"
+                                     GroupName="ToolboxSubNav"
+                                     Content="{DynamicResource Toolbox.OfficialApiTools}"
+                                     Style="{StaticResource SubNavButtonStyle}"
+                                     Tag="ApiTools"
+                                     Checked="ToolboxNav_Checked"
+                                     Margin="0,2,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- 工具内容区 -->
+        <Grid Grid.Column="1" Background="White">
+            <Grid x:Name="ExtractPanel">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="64"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="28,22,28,0">
+                    <TextBlock Text="{DynamicResource Toolbox.Extract.Title}"
+                               FontSize="22" FontWeight="SemiBold"
+                               Foreground="#333333"/>
+                    <TextBlock Text="{DynamicResource Toolbox.Extract.Desc}"
+                               FontSize="11" Foreground="#999999"
+                               Margin="0,5,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <!-- 搜索 + 分类 -->
+                <Grid Grid.Row="1" Margin="28,12,28,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="{DynamicResource Toolbox.Search}"
+                                   FontSize="11" Foreground="#888888"
+                                   Margin="0,0,0,4"/>
+                        <TextBox x:Name="SearchBox"
+                                 Style="{StaticResource InputTextBoxStyle}"
+                                 Height="34"
+                                 TextChanged="SearchBox_TextChanged"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                        <TextBlock Text="{DynamicResource Toolbox.Category}"
+                                   FontSize="11" Foreground="#888888"
+                                   Margin="0,0,0,4"/>
+                        <ComboBox x:Name="CategoryBox"
+                                  Style="{StaticResource ModernComboBoxStyle}"
+                                  Width="170" Height="34"
+                                  SelectionChanged="CategoryBox_SelectionChanged">
+                            <ComboBoxItem Tag="all" IsSelected="True"
+                                          Content="{DynamicResource Toolbox.Category.All}"/>
+                            <ComboBoxItem Tag="records"
+                                          Content="{DynamicResource Toolbox.Category.Records}"/>
+                            <ComboBoxItem Tag="music"
+                                          Content="{DynamicResource Toolbox.Category.Music}"/>
+                            <ComboBoxItem Tag="other"
+                                          Content="{DynamicResource Toolbox.Category.Other}"/>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 音效列表 -->
+                <Border Grid.Row="2" Margin="28,12,28,10"
+                        Background="#F7F7F7" CornerRadius="8"
+                        Padding="6">
+                    <Grid>
+                        <ListBox x:Name="SoundList"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 SelectionMode="Extended"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 VirtualizingStackPanel.IsVirtualizing="True"
+                                 VirtualizingStackPanel.VirtualizationMode="Recycling"
+                                 SelectionChanged="SoundList_SelectionChanged">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Margin" Value="0,0,0,3"/>
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="rowBg"
+                                                        Background="#FFFFFF"
+                                                        CornerRadius="6"
+                                                        Padding="10,8">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="rowBg" Property="Background" Value="#F1F2FA"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="rowBg" Property="Background" Value="#E7E9FF"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="32" Height="32" CornerRadius="16"
+                                                Background="#EEF0FF"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="♫" FontSize="16"
+                                                       Foreground="#4F46E5"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="10,0,8,0"
+                                                    VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding DisplayName}"
+                                                       FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="#333333"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding AssetKey}"
+                                                       FontSize="10" Foreground="#999999"
+                                                       Margin="0,2,0,0"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2"
+                                                    VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding SizeText}"
+                                                       FontSize="11" Foreground="#666666"
+                                                       HorizontalAlignment="Right"/>
+                                            <TextBlock Text="{Binding StatusText}"
+                                                       Foreground="{Binding StatusBrush}"
+                                                       FontSize="10"
+                                                       HorizontalAlignment="Right"
+                                                       Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <!-- 加载中 -->
+                        <StackPanel x:Name="LoadingPanel"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                            <ProgressBar IsIndeterminate="True"
+                                         Width="160" Height="4"
+                                         Foreground="#4F46E5"
+                                         Background="#E8E8E8"/>
+                            <TextBlock Text="{DynamicResource Toolbox.Loading}"
+                                       FontSize="11" Foreground="#999999"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,8,0,0"/>
+                        </StackPanel>
+
+                        <!-- 无匹配结果 -->
+                        <TextBlock x:Name="EmptyText"
+                                   Text="{DynamicResource Toolbox.Empty}"
+                                   FontSize="12" Foreground="#BBBBBB"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Visibility="Collapsed"/>
+                    </Grid>
+                </Border>
+
+                <!-- 底部操作栏 -->
+                <Border Grid.Row="3"
+                        Background="White"
+                        BorderBrush="#E5E5E5" BorderThickness="0,1,0,0">
+                    <Grid Margin="28,0">
+                        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <TextBlock x:Name="SelectionText"
+                                       FontSize="12" Foreground="#666666"/>
+                            <TextBlock x:Name="ExportStatusText"
+                                       FontSize="11" Foreground="#4F46E5"
+                                       Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center">
+                            <Button Content="{DynamicResource Toolbox.SelectAll}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Height="32" Padding="12,0"
+                                    Margin="0,0,8,0"
+                                    Click="SelectAll_Click"/>
+                            <Button Content="{DynamicResource Toolbox.ClearSelection}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Height="32" Padding="12,0"
+                                    Margin="0,0,8,0"
+                                    Click="ClearSelection_Click"/>
+                            <Button x:Name="ExportButton"
+                                    Content="{DynamicResource Toolbox.Export}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Height="32" Padding="16,0"
+                                    Click="ExportButton_Click"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- 官启工具 -->
+            <ScrollViewer x:Name="OfficialPanel"
+                          Visibility="Collapsed"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="28,22,28,24">
+                    <TextBlock Text="{DynamicResource Toolbox.Official.Title}"
+                               FontSize="22" FontWeight="SemiBold"
+                               Foreground="#333333"/>
+                    <TextBlock Text="{DynamicResource Toolbox.Official.Desc}"
+                               FontSize="11" Foreground="#999999"
+                               Margin="0,5,0,14" TextWrapping="Wrap"/>
+
+                    <!-- 持续监测官方启动器：运行中时显示提示并禁用本页全部操作按钮 -->
+                    <Border x:Name="OfficialRunningBanner"
+                            Visibility="Collapsed"
+                            Background="#FFF4E5"
+                            BorderBrush="#FFB74D"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,10"
+                            Margin="0,0,0,12">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="⚠"
+                                       FontSize="16" Foreground="#E65100"
+                                       Margin="0,0,8,0"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Toolbox.Official.CloseOfficialFirst}"
+                                       FontSize="12" Foreground="#8A4B08"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{DynamicResource Toolbox.Official.Migrate.Title}"
+                                           FontSize="14" FontWeight="SemiBold" Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Toolbox.Official.Migrate.Desc}"
+                                           FontSize="11" Foreground="#888888"
+                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button x:Name="MigrateButton" Grid.Column="1"
+                                    Content="{DynamicResource Toolbox.Official.Migrate.Button}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Height="32" Padding="14,0"
+                                    VerticalAlignment="Center"
+                                    Click="MigrateDataSource_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{DynamicResource Toolbox.Official.Import.Title}"
+                                           FontSize="14" FontWeight="SemiBold" Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Toolbox.Official.Import.Desc}"
+                                           FontSize="11" Foreground="#888888"
+                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button x:Name="ImportOfficialButton" Grid.Column="1"
+                                    Content="{DynamicResource Toolbox.Official.Import.Button}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Height="32" Padding="14,0"
+                                    VerticalAlignment="Center"
+                                    Click="ImportOfficial_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{DynamicResource Toolbox.Official.Export.Title}"
+                                           FontSize="14" FontWeight="SemiBold" Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Toolbox.Official.Export.Desc}"
+                                           FontSize="11" Foreground="#888888"
+                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button x:Name="ExportOfficialButton" Grid.Column="1"
+                                    Content="{DynamicResource Toolbox.Official.Export.Button}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Height="32" Padding="14,0"
+                                    VerticalAlignment="Center"
+                                    Click="ExportOfficial_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                <TextBlock Text="{DynamicResource Toolbox.Official.Fix.Title}"
+                                           FontSize="14" FontWeight="SemiBold" Foreground="#333333"/>
+                                <TextBlock Text="{DynamicResource Toolbox.Official.Fix.Desc}"
+                                           FontSize="11" Foreground="#888888"
+                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button x:Name="FixOfficialButton" Grid.Column="1"
+                                    Content="{DynamicResource Toolbox.Official.Fix.Button}"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Height="32" Padding="14,0"
+                                    VerticalAlignment="Center"
+                                    Click="FixOfficial_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock x:Name="OfficialStatusText"
+                               FontSize="11" Foreground="#4F46E5"
+                               Margin="0,12,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+            <!-- 皮肤与披风编辑器（独立子模块） -->
+            <Grid x:Name="SkinPanel" Visibility="Collapsed">
+                <skin:SkinEditorView x:Name="SkinEditorControl"/>
+            </Grid>
+            <!-- 官启 API 工具（独立子模块） -->
+            <Grid x:Name="ApiToolsPanel" Visibility="Collapsed">
+                <api:OfficialApiToolsView/>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

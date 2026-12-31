@@ -42,6 +42,21 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string coreJar = Path.Combine(
                 Path.Combine(Path.Combine(context.MinecraftDir, "versions"), context.VersionName),
                 context.VersionName + ".jar");
+            try
+            {
+                string versionDir = Path.Combine(Path.Combine(context.MinecraftDir, "versions"), context.VersionName);
+                string neoRoot = Path.Combine(context.MinecraftDir, "labymod-neo");
+                string neoLink = Path.Combine(versionDir, "labymod-neo");
+                if (Directory.Exists(neoRoot) && !Directory.Exists(neoLink))
+                {
+                    InstallLabyMod.EnsureLabyModNeoLink(versionDir, neoRoot);
+                    recordLog(LogLevel.Info, "[LabyMod] 已补建隔离实例的 labymod-neo 目录联接: " + neoLink + " -> " + neoRoot);
+                }
+            }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[LabyMod] 补建 labymod-neo 目录联接失败: " + ex.Message);
+            }
 
             if (File.Exists(coreJar))
             {

@@ -398,8 +398,8 @@
     <s:String x:Key="Settings.Network.LoaderVersionSource">加载器版本列表优先获取源（BMCLAPI）</s:String>
     <s:String x:Key="Settings.Network.LoaderInstallerSource">加载器安装器优先下载源（BMCLAPI）</s:String>
     <s:String x:Key="Settings.Network.LoaderLibrarySource">加载器库优先下载源（BMCLAPI）</s:String>
-    <s:String x:Key="Settings.Network.DownloadThreads">下载线程数（并发连接，默认 48）</s:String>
-    <s:String x:Key="Settings.Network.SegmentSize">分片大小 KB（默认 256）</s:String>
+    <s:String x:Key="Settings.Network.DownloadThreads">下载线程数（并发连接，SSD 默认 48 / 机械硬盘默认 16）</s:String>
+    <s:String x:Key="Settings.Network.SegmentSize">分片大小 KB（SSD 默认 256 / 机械硬盘默认 1024）</s:String>
     <s:String x:Key="Settings.Network.Auto">自动（官方优先，失败回落 BMCLAPI）</s:String>
     <s:String x:Key="Settings.Network.Mirror">国内镜像（BMCLAPI）</s:String>
     <s:String x:Key="Settings.Network.Official">官方源</s:String>
@@ -555,6 +555,8 @@
     <s:String x:Key="Settings.TempClean.Unit">分钟</s:String>
 
     <s:String x:Key="Settings.Storage">存储</s:String>
+    <s:String x:Key="Settings.About">关于</s:String>
+    <s:String x:Key="Settings.Feedback">反馈</s:String>
     <s:String x:Key="Settings.Storage.Title">存储空间</s:String>
     <s:String x:Key="Settings.Storage.DiskFree">硬盘剩余空间</s:String>
     <s:String x:Key="Settings.Storage.Calculating">正在计算…</s:String>
@@ -615,6 +617,7 @@
     <s:String x:Key="Settings.Storage.ClearGameFailed">清理游戏文件失败：</s:String>
 
     <s:String x:Key="Nav.Toolbox">百宝箱</s:String>
+    <s:String x:Key="Nav.Online">联机</s:String>
     <s:String x:Key="Toolbox.Title">百宝箱</s:String>
     <s:String x:Key="Toolbox.Subtitle">实用工具</s:String>
     <s:String x:Key="Toolbox.ExtractResources">提取资源</s:String>
@@ -644,6 +647,8 @@
     <s:String x:Key="Toolbox.ScanFailed">读取资源索引失败：</s:String>
 
     <s:String x:Key="Toolbox.OfficialResources">官启工具</s:String>
+    <s:String x:Key="Toolbox.SkinEditor">皮肤绘制</s:String>
+    <s:String x:Key="Toolbox.OfficialApiTools">官启API工具</s:String>
     <s:String x:Key="Toolbox.Official.Title">官启工具</s:String>
     <s:String x:Key="Toolbox.Official.Desc">用于数据迁移、导入导出官方启动器和修复版本显示。操作前请先关闭官方启动器。</s:String>
     <s:String x:Key="Toolbox.Official.CloseOfficialFirst">检测到官方启动器正在运行，请先关闭官启后再操作。</s:String>

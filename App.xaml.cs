@@ -167,6 +167,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 SettingsManager.Initialize();
                 ThemeManager.Initialize();
                 ThemeManager.SetDarkMode(SettingsManager.GetDarkMode());
+                recordLog(LogLevel.Info, "[系统] " + DrivePerformanceDetector.DescribeGameDrive());
                 SetupTempCleanup();
                 MigrateLegacyCacheFolders();
 

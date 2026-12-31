@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,6 +20,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     {
         private bool _suppressEvents;
         private List<JavaItem> _javaItems = new List<JavaItem>();
+        private string _feedbackKind = "bug";
+        private bool _feedbackTokenLoaded;
 
         public SettingsView()
         {
@@ -98,7 +101,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             LauncherPanel.Visibility = Visibility.Collapsed;
             JavaPanel.Visibility = Visibility.Collapsed;
             GamePanel.Visibility = Visibility.Collapsed;
-            if (StoragePanel != null) StoragePanel.Visibility = Visibility.Collapsed;
+if (StoragePanel != null) StoragePanel.Visibility = Visibility.Collapsed;
+if (AboutPanel != null) AboutPanel.Visibility = Visibility.Collapsed;
+if (FeedbackPanel != null) FeedbackPanel.Visibility = Visibility.Collapsed;
 
             // 切页时回到顶部，避免停在上一页的滚动位置
             if (SettingsScroll != null) SettingsScroll.ScrollToTop();
@@ -121,18 +126,28 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     RefreshIsolationCheck();
                     RefreshGameSettings();
                     break;
-                case "Storage":
-                    if (StoragePanel != null) StoragePanel.Visibility = Visibility.Visible;
-                    RefreshCompressGameCheck();
-                    _ = RefreshStorageAsync();
-                    break;
+case "Storage":
+if (StoragePanel != null) StoragePanel.Visibility = Visibility.Visible;
+RefreshCompressGameCheck();
+_ = RefreshStorageAsync();
+break;
+case "About":
+if (AboutPanel != null) AboutPanel.Visibility = Visibility.Visible;
+RefreshAbout();
+break;
+case "Feedback":
+if (FeedbackPanel != null) FeedbackPanel.Visibility = Visibility.Visible;
+RefreshFeedbackPanel();
+break;
             }
 
             FrameworkElement visible = null;
             if (LauncherPanel.Visibility == Visibility.Visible) visible = LauncherPanel;
             else if (JavaPanel.Visibility == Visibility.Visible) visible = JavaPanel;
             else if (GamePanel.Visibility == Visibility.Visible) visible = GamePanel;
-            else if (StoragePanel != null && StoragePanel.Visibility == Visibility.Visible) visible = StoragePanel;
+else if (StoragePanel != null && StoragePanel.Visibility == Visibility.Visible) visible = StoragePanel;
+else if (AboutPanel != null && AboutPanel.Visibility == Visibility.Visible) visible = AboutPanel;
+else if (FeedbackPanel != null && FeedbackPanel.Visibility == Visibility.Visible) visible = FeedbackPanel;
 
             if (visible != null) UiTransition.Play(visible, 8, 170);
         
@@ -1200,6 +1215,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     try
     {
 
+            EmbeddedDialogHost.ShowMessage(
+                LanguageManager.Get("Settings.Storage.ClearGameFilesTitle"),
+                "全局清理未引用文件已停用：FCL 风格的深度清理只会在明确删除某个版本时，清理仅被该版本引用且不被其他版本引用的文件。");
+            return;
             if (!EmbeddedDialogHost.Confirm(
                 LanguageManager.Get("Settings.Storage.ClearGameFilesTitle"),
                 LanguageManager.Get("Settings.Storage.ClearGameConfirm")))
@@ -2162,6 +2181,120 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 if (btn != null) btn.IsEnabled = true;
             }
+        }
+
+        [DllImport("gdi32.dll")]
+        private static extern bool DeleteObject(IntPtr hObject);
+
+        private void RefreshAbout()
+        {
+            try
+            {
+                AboutAuthorText.Text = "Jerry-Play-MC";
+                if (AboutAvatarBrush.ImageSource != null) return;
+                string exe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                using (var icon = System.Drawing.Icon.ExtractAssociatedIcon(exe))
+                {
+                    if (icon == null) return;
+                    using (var bitmap = icon.ToBitmap())
+                    {
+                        IntPtr hBitmap = bitmap.GetHbitmap();
+                        try
+                        {
+                            var source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
+                                hBitmap, IntPtr.Zero, Int32Rect.Empty,
+                                System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+                            source.Freeze();
+                            AboutAvatarBrush.ImageSource = source;
+                        }
+                        finally { DeleteObject(hBitmap); }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "SettingsView.RefreshAbout");
+            }
+        }
+
+        private void OpenSourceCode_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "https://github.com/Jerry-Play-MC/Jerry-Craft-Launcher_WPF",
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "SettingsView.OpenSourceCode");
+                EmbeddedDialogHost.ShowMessage("项目源代码", "无法打开默认浏览器：" + ex.Message);
+            }
+        }
+
+        private void RefreshFeedbackPanel()
+        {
+            if (FeedbackTokenBox == null || FeedbackTitleBox == null || FeedbackBodyBox == null) return;
+            if (!_feedbackTokenLoaded)
+            {
+                _feedbackTokenLoaded = true;
+                FeedbackTokenBox.Password = FeedbackService.LoadToken();
+            }
+            if (string.IsNullOrWhiteSpace(FeedbackTitleBox.Text) && string.IsNullOrWhiteSpace(FeedbackBodyBox.Text))
+                SelectFeedbackKind(_feedbackKind);
+        }
+
+        private void SelectFeedbackKind(string kind)
+        {
+            _feedbackKind = kind == "feature" ? "feature" : "bug";
+            bool feature = _feedbackKind == "feature";
+            if (FeedbackKindText != null)
+                FeedbackKindText.Text = feature ? "当前类型：新功能建议（标签 enhancement）" : "当前类型：Bug 反馈（标签 bug）";
+            if (FeedbackTitleBox != null) FeedbackTitleBox.Text = feature ? "[Feature] " : "[Bug] ";
+            if (FeedbackBodyBox != null)
+                FeedbackBodyBox.Text = feature ? FeedbackService.GetFeatureBodyTemplate() : FeedbackService.GetBugBodyTemplate();
+            if (FeedbackStatusText != null) FeedbackStatusText.Text = "";
+        }
+
+        private void BugFeedback_Click(object sender, RoutedEventArgs e) { SelectFeedbackKind("bug"); }
+        private void FeatureFeedback_Click(object sender, RoutedEventArgs e) { SelectFeedbackKind("feature"); }
+
+        private async void SubmitFeedback_Click(object sender, RoutedEventArgs e)
+        {
+            string title = (FeedbackTitleBox.Text ?? "").Trim();
+            string body = (FeedbackBodyBox.Text ?? "").Trim();
+            string token = (FeedbackTokenBox.Password ?? "").Trim();
+            if (string.IsNullOrEmpty(title)) { FeedbackStatusText.Text = "请填写标题"; return; }
+            if (string.IsNullOrEmpty(body)) { FeedbackStatusText.Text = "请填写详细描述"; return; }
+            if (string.IsNullOrEmpty(token)) { FeedbackStatusText.Text = "请先填写 GitHub Token（需要 public_repo 或 Issues 写权限）"; return; }
+            SubmitFeedbackButton.IsEnabled = false;
+            FeedbackStatusText.Foreground = System.Windows.Media.Brushes.Gray;
+            FeedbackStatusText.Text = "正在调用 GitHub Issues API 提交...";
+            try
+            {
+                FeedbackService.SaveToken(token);
+                string url = await FeedbackService.SubmitIssueAsync(_feedbackKind, title, body, token);
+                FeedbackStatusText.Foreground = System.Windows.Media.Brushes.ForestGreen;
+                FeedbackStatusText.Text = "提交成功：" + url;
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.recordLog(App.AppLog.LogLevel.Warn, "[Feedback] 提交失败: " + ex.Message);
+                FeedbackStatusText.Foreground = System.Windows.Media.Brushes.IndianRed;
+                FeedbackStatusText.Text = "提交失败：" + ex.Message;
+            }
+            finally { SubmitFeedbackButton.IsEnabled = true; }
+        }
+
+        private void ClearFeedbackToken_Click(object sender, RoutedEventArgs e)
+        {
+            FeedbackService.ClearToken();
+            FeedbackTokenBox.Clear();
+            _feedbackTokenLoaded = true;
+            FeedbackStatusText.Foreground = System.Windows.Media.Brushes.Gray;
+            FeedbackStatusText.Text = "已清除保存的 GitHub Token";
         }
 
         private static bool IsRunAsAdmin()

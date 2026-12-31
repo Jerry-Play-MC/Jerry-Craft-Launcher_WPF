@@ -23,6 +23,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private DateTime _launchStartedUtc;
         private string _launchGameDir;
         private LaunchErrorAnalysis _lastLaunchAnalysis;
+        private int _avatarLoadVersion;
 
         // ★ 新增：版本管理面板的数据源
         public ObservableCollection<VersionItem> VersionItems { get; } =
@@ -230,9 +231,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Dispatcher.Invoke(UpdateAvatar);
         }
 
-        private void UpdateAvatar()
+        private async void UpdateAvatar()
         {
+            int version = ++_avatarLoadVersion;
             var role = RoleManager.Current;
+            AvatarImage.Visibility = Visibility.Collapsed;
+            AvatarImage.Source = null;
+            AvatarText.Visibility = Visibility.Visible;
+            AvatarBorder.CornerRadius = new CornerRadius(36);
             if (role == null)
             {
                 AvatarText.Text = "?";
@@ -250,6 +256,20 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 ? LanguageManager.Get("Launch.RoleMicrosoft")
                 : role.Type;
             AvatarBorder.Background = new SolidColorBrush(GetAvatarColor(role.Username));
+            if (!role.IsMicrosoft || string.IsNullOrEmpty(role.Uuid)) return;
+            try
+            {
+                string path = await PlayerAvatarService.GetAvatarFileAsync(role.Uuid);
+                if (version != _avatarLoadVersion || !ReferenceEquals(RoleManager.Current, role)) return;
+                var image = PlayerAvatarService.LoadBitmap(path);
+                if (image == null) return;
+                AvatarImage.Source = image;
+                AvatarImage.Visibility = Visibility.Visible;
+                AvatarText.Visibility = Visibility.Collapsed;
+                AvatarBorder.CornerRadius = new CornerRadius(0);
+                AvatarBorder.Background = Brushes.Transparent;
+            }
+            catch (Exception ex) { App.AppLog.RecordCaught(ex, "LaunchView.UpdateAvatar"); }
         }
 
         private static Color GetAvatarColor(string username)
@@ -283,6 +303,24 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 var item = RoleManager.Roles.FirstOrDefault(r => r.Uuid == current.Uuid);
                 if (item != null) RoleListBox.SelectedItem = item;
             }
+            _ = LoadRoleAvatarsAsync();
+        }
+
+        private async Task LoadRoleAvatarsAsync()
+        {
+            var snapshot = RoleManager.Roles.ToList();
+            foreach (var role in snapshot)
+            {
+                if (role == null || !role.IsMicrosoft || string.IsNullOrEmpty(role.Uuid)) continue;
+                try
+                {
+                    string path = await PlayerAvatarService.GetAvatarFileAsync(role.Uuid);
+                    var image = PlayerAvatarService.LoadBitmap(path);
+                    if (image != null) role.AvatarImage = image;
+                }
+                catch (Exception ex) { App.AppLog.RecordCaught(ex, "LaunchView.LoadRoleAvatars"); }
+            }
+            if (RoleListBox != null) RoleListBox.Items.Refresh();
         }
 
         private async void RefreshAllRoles_Click(object sender, RoutedEventArgs e)

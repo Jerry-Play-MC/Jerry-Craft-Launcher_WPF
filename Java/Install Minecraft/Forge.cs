@@ -1036,54 +1036,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Dictionary<string, object> childRoot,
             Dictionary<string, object> parentRoot)
         {
-            var result = new List<object>();
-            var indexByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            Action<Dictionary<string, object>> addLibrary = d =>
-            {
-                if (!d.ContainsKey("name")) return;
-                string name = d["name"].ToString();
-                int index;
-                if (!indexByName.TryGetValue(name, out index))
-                {
-                    indexByName[name] = result.Count;
-                    result.Add(d);
-                    return;
-                }
-                // 原版 1.16.5 等版本 JSON 中，同一个 LWJGL 坐标会有“普通 artifact”和
-                // “带 natives classifiers”两条。只按 name 保留第一条会丢掉 classifiers，
-                // 导致启动时 natives 解压出 0 个文件。这里优先保留带 classifiers 的条目。
-                var existing = result[index] as Dictionary<string, object>;
-                if (existing != null && HasNativeClassifiers(d) && !HasNativeClassifiers(existing))
-                    result[index] = d;
-            };
-
-            if (childRoot.ContainsKey("libraries"))
-            {
-                var libs = childRoot["libraries"] as ArrayList;
-                if (libs != null)
-                {
-                    foreach (var lib in libs)
-                    {
-                        var d = lib as Dictionary<string, object>;
-                        if (d != null) addLibrary(d);
-                    }
-                }
-            }
-
-            if (parentRoot.ContainsKey("libraries"))
-            {
-                var libs = parentRoot["libraries"] as ArrayList;
-                if (libs != null)
-                {
-                    foreach (var lib in libs)
-                    {
-                        var d = lib as Dictionary<string, object>;
-                        if (d != null) addLibrary(d);
-                    }
-                }
-            }
-
-            return result;
+            return VersionJsonMergeHelper.MergeLibraries(childRoot, parentRoot);
         }
 
         private static bool HasNativeClassifiers(Dictionary<string, object> lib)

@@ -14,6 +14,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private bool _wasMinimized = false;
         private bool _firstShown = false;
         private bool _navLocked;
+        private bool _workAreaMaximized;
+        private double _restoreLeft, _restoreTop, _restoreWidth, _restoreHeight;
 
         /// <summary>当前主窗口（更新任务需要锁导航时用）。</summary>
         public static MainWindow Current { get; private set; }
@@ -25,6 +27,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private readonly ServerView _serverView = new ServerView();
         private readonly SettingsView _settingsView = new SettingsView();
         private readonly ToolboxView _toolboxView = new ToolboxView();
+        private readonly OnlineView _onlineView = new OnlineView();
         private readonly TaskView _taskView = new TaskView();
 
         public MainWindow()
@@ -170,6 +173,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 case "Server": target = _serverView; break;
                 case "Settings": target = _settingsView; break;
                 case "Toolbox": target = _toolboxView; break;
+                case "Online": target = _onlineView; break;
                 case "Tasks": target = _taskView; break;
             }
 
@@ -217,7 +221,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 case "Server": return 2;
                 case "Settings": return 3;
                 case "Toolbox": return 4;
-                case "Tasks": return 5;
+                case "Online": return 5;
+                case "Tasks": return 6;
                 default: return 0;
             }
         }
@@ -403,13 +408,54 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             try
             {
-                WindowState = WindowState == WindowState.Maximized
-                    ? WindowState.Normal
-                    : WindowState.Maximized;
+                if (_workAreaMaximized)
+                {
+                    _workAreaMaximized = false;
+                    WindowState = WindowState.Normal;
+                    Left = _restoreLeft; Top = _restoreTop;
+                    Width = _restoreWidth; Height = _restoreHeight;
+                }
+                else if (WindowState == WindowState.Maximized)
+                {
+                    WindowState = WindowState.Normal;
+                }
+                else
+                {
+                    _restoreLeft = Left; _restoreTop = Top;
+                    _restoreWidth = Width > 0 ? Width : ActualWidth;
+                    _restoreHeight = Height > 0 ? Height : ActualHeight;
+                    Rect workArea = GetCurrentMonitorWorkArea();
+                    WindowState = WindowState.Normal;
+                    Left = workArea.Left; Top = workArea.Top;
+                    Width = workArea.Width; Height = workArea.Height;
+                    _workAreaMaximized = true;
+                }
+                if (MaximizeButton != null)
+                    MaximizeButton.Content = (_workAreaMaximized || WindowState == WindowState.Maximized) ? "❐" : "□";
             }
             catch (Exception __jclEx) {
                 global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclEx, "MainWindow.xaml.cs:290");
  }
+        }
+
+        private Rect GetCurrentMonitorWorkArea()
+        {
+            try
+            {
+                var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                var screen = System.Windows.Forms.Screen.FromHandle(handle);
+                var source = PresentationSource.FromVisual(this);
+                if (screen != null && source != null && source.CompositionTarget != null)
+                {
+                    var tl = source.CompositionTarget.TransformFromDevice.Transform(
+                        new Point(screen.WorkingArea.Left, screen.WorkingArea.Top));
+                    var br = source.CompositionTarget.TransformFromDevice.Transform(
+                        new Point(screen.WorkingArea.Right, screen.WorkingArea.Bottom));
+                    return new Rect(tl, br);
+                }
+            }
+            catch { }
+            return SystemParameters.WorkArea;
         }
 
         private void Minimize_Click(object sender, RoutedEventArgs e)
@@ -466,7 +512,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             base.OnStateChanged(e);
 
             if (MaximizeButton != null)
-                MaximizeButton.Content = WindowState == WindowState.Maximized ? "❐" : "□";
+                MaximizeButton.Content = (_workAreaMaximized || WindowState == WindowState.Maximized) ? "❐" : "□";
 
             if (WindowState == WindowState.Minimized)
             {

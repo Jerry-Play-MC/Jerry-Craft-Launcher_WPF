@@ -26,31 +26,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Dictionary<string, object> parentRoot)
         {
             var result = new List<object>();
-            var indexByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            Action<Dictionary<string, object>> add = lib =>
-            {
-                if (lib == null || !lib.ContainsKey("name")) return;
-                string name = Convert.ToString(lib["name"]);
-                if (string.IsNullOrEmpty(name)) return;
-                int index;
-                if (!indexByName.TryGetValue(name, out index))
-                {
-                    indexByName[name] = result.Count;
-                    result.Add(lib);
-                    return;
-                }
-                var existing = result[index] as Dictionary<string, object>;
-                if (existing != null && HasNativeClassifiers(lib) && !HasNativeClassifiers(existing))
-                    result[index] = lib;
-            };
-
-            AppendLibraries(childRoot, add);
-            AppendLibraries(parentRoot, add);
+            // FCL Version.merge：libraries 子在前、父在后直接拼接，不按名字去重。
+            // 同名普通库与 native classifiers 库都要保留，由启动阶段的规则筛选。
+            AppendLibraries(childRoot, result);
+            AppendLibraries(parentRoot, result);
             return result;
         }
 
         private static void AppendLibraries(Dictionary<string, object> root,
-            Action<Dictionary<string, object>> add)
+            List<object> result)
         {
             if (root == null || !root.ContainsKey("libraries")) return;
             var libs = root["libraries"] as IList;
@@ -58,7 +42,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             foreach (var item in libs)
             {
                 var lib = item as Dictionary<string, object>;
-                if (lib != null) add(lib);
+                if (lib != null) result.Add(lib);
             }
         }
 

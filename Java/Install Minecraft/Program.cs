@@ -193,14 +193,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             finally
             {
-                // 多个版本可以同时安装：等所有并发安装任务都结束后，再安全地清理只被安装器/processor 使用的构建库。
+                // 参考 FCL：只应按“明确删除某个版本时引用的文件”做深度清理，
+                // 不能在安装后根据“不被 version.json 引用”自动删库——Forge 处理器生成的
+                // -client.jar / -universal.jar / 中间补丁等本来就不会被 version.json 引用。
                 if (Interlocked.Decrement(ref _activeClientInstallCount) == 0)
-                {
-                    // 清理会枚举版本 JSON 和 libraries；放到后台线程，避免安装完成后 UI 短暂卡住。
-                    Task cleanup = Task.Run(() => TryCleanupBuildOnlyLibraries(gameDir, log));
-                    _pendingCleanup = cleanup;
-                    try { await cleanup; } catch { }
-                }
+                    recordLog(LogLevel.Info, "[Cleanup] 已停用安装后自动清理未引用库（避免误删 Forge 处理器生成的运行时文件）");
             }
         }
 
@@ -724,6 +721,26 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     stageRootToCleanup = null;
                     stageGameDirCleanup = null;
                     L("[Installer] 临时原版数据已清理，未在原版 versions 目录创建版本文件夹");
+                    if (spec.HasLabyMod)
+                    {
+                        try
+                        {
+                            string labyNeo = Path.Combine(gameDir, "labymod-neo");
+                            Directory.CreateDirectory(labyNeo);
+                            foreach (var dir in Directory.GetDirectories(Path.Combine(gameDir, "versions")))
+                            {
+                                if (Path.GetFileName(dir).StartsWith("LabyMod-", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    InstallLabyMod.EnsureLabyModNeoLink(dir, labyNeo);
+                                    L("[Installer] 已为隔离 LabyMod 实例创建 labymod-neo 目录联接: " + dir);
+                                }
+                            }
+                        }
+                        catch (Exception linkEx)
+                        {
+                            L("[Installer] 创建 LabyMod 隔离目录联接失败: " + linkEx.Message);
+                        }
+                    }
                 }
                 if (useDirect)
                 {
@@ -793,7 +810,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     ? group?.AddStage(TaskText.Get("Task.Stage.ServerLoader", "安装服务端加载器"), 50)
                     : null;
 
-                await Task.Run(() => InstallVanilla.InstallServer(mcVersion, serverDir, "none", ct), ct);
+                await Task.Run(() => InstallVanilla.InstallServer(
+                    mcVersion, serverDir, "none", ct, group, stageVanilla), ct);
                 group?.CompleteStage(stageVanilla);
 
                 if (stageLoader != null)

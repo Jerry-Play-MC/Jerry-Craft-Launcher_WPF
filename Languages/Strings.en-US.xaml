@@ -390,8 +390,8 @@
     <s:String x:Key="Settings.Network.LoaderVersionSource">Loader version list source (BMCLAPI)</s:String>
     <s:String x:Key="Settings.Network.LoaderInstallerSource">Loader installer source (BMCLAPI)</s:String>
     <s:String x:Key="Settings.Network.LoaderLibrarySource">Loader libraries source (BMCLAPI)</s:String>
-    <s:String x:Key="Settings.Network.DownloadThreads">Download threads (concurrent connections, default 48)</s:String>
-    <s:String x:Key="Settings.Network.SegmentSize">Segment size KB (default 256)</s:String>
+    <s:String x:Key="Settings.Network.DownloadThreads">Download threads (SSD default 48 / HDD default 16)</s:String>
+    <s:String x:Key="Settings.Network.SegmentSize">Segment size KB (SSD default 256 / HDD default 1024)</s:String>
     <s:String x:Key="Settings.Network.Auto">Auto (official first, fall back to BMCLAPI)</s:String>
     <s:String x:Key="Settings.Network.Mirror">Mirror (BMCLAPI)</s:String>
     <s:String x:Key="Settings.Network.Official">Official</s:String>
@@ -524,6 +524,8 @@
     <s:String x:Key="Settings.TempClean.Unit">min</s:String>
 
     <s:String x:Key="Settings.Storage">Storage</s:String>
+    <s:String x:Key="Settings.About">About</s:String>
+    <s:String x:Key="Settings.Feedback">Feedback</s:String>
     <s:String x:Key="Settings.Storage.Title">Storage</s:String>
     <s:String x:Key="Settings.Storage.DiskFree">Free disk space</s:String>
     <s:String x:Key="Settings.Storage.Calculating">Calculating…</s:String>
@@ -587,6 +589,7 @@
     <s:String x:Key="Settings.Storage.ClearGameFailed">Failed to clean game files: </s:String>
 
     <s:String x:Key="Nav.Toolbox">Toolbox</s:String>
+    <s:String x:Key="Nav.Online">Multiplayer</s:String>
     <s:String x:Key="Toolbox.Title">Toolbox</s:String>
     <s:String x:Key="Toolbox.Subtitle">Utilities</s:String>
     <s:String x:Key="Toolbox.ExtractResources">Extract resources</s:String>
@@ -616,6 +619,8 @@
     <s:String x:Key="Toolbox.ScanFailed">Failed to read asset indexes: </s:String>
 
     <s:String x:Key="Toolbox.OfficialResources">Official launcher tools</s:String>
+    <s:String x:Key="Toolbox.SkinEditor">Skin painter</s:String>
+    <s:String x:Key="Toolbox.OfficialApiTools">Official API tools</s:String>
     <s:String x:Key="Toolbox.Official.Title">Official launcher tools</s:String>
     <s:String x:Key="Toolbox.Official.Desc">Migrate game data, import/export the official launcher folder, and repair missing version entries. Close the official launcher before using these tools.</s:String>
     <s:String x:Key="Toolbox.Official.CloseOfficialFirst">The official launcher is running. Please close it before using these tools.</s:String>

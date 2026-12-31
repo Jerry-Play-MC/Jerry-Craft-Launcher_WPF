@@ -1166,8 +1166,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         "This cannot be undone. Shared libraries and assets are not deleted.");
                 if (!EmbeddedDialogHost.Confirm("删除版本", message)) return;
 
-                if (Directory.Exists(dir)) Directory.Delete(dir, true);
-                App.AppLog.recordLog(App.AppLog.LogLevel.Info, "[VersionHub] 已删除版本: " + item.Name);
+            var deepResult = VersionDeepCleaner.DeleteVersionAndClean(App.Config.GameDir, item.Name, dir);
+            if (deepResult == null && Directory.Exists(dir))
+                Directory.Delete(dir, true);
+            if (deepResult != null)
+                App.AppLog.recordLog(App.AppLog.LogLevel.Info,
+                    $"[VersionHub] 深度清理: 库 {deepResult.Libraries}，资源索引 {deepResult.AssetIndexes}，资源对象 {deepResult.AssetObjects}，释放 {deepResult.FreedBytes} 字节");
+            App.AppLog.recordLog(App.AppLog.LogLevel.Info, "[VersionHub] 已删除版本: " + item.Name);
                 _selectedName = null;
                 RaiseRefresh();
             }

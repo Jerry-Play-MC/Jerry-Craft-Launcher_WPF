@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Web.Script.Serialization;
+using System.Windows.Media;
 
 namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 {
@@ -31,6 +32,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public bool IsMicrosoft
         {
             get { return string.Equals(Type, "Microsoft", StringComparison.OrdinalIgnoreCase); }
+        }
+
+        [ScriptIgnore]
+        public ImageSource AvatarImage { get; set; }
+
+        [ScriptIgnore]
+        public bool HasAvatar
+        {
+            get { return AvatarImage != null; }
         }
     }
 }
