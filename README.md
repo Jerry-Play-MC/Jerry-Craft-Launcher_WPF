@@ -267,7 +267,7 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 | SkinCatalog | 导入、hash 文件、持久化重载、监听器、篡改 hash 拒绝 |
 | 本地 HTTP | loopback、随机端口、哈希 URL、头部、404、路径穿越拒绝 |
 | Authlib 旧世代钩子 | 真字节码转换测试替身：注入、幂等、在线皮肤优先、白名单只放行本地 URL；1.19–1.20.2 安全 getter 只放行本 Agent 的未签名本地属性，外部未签名属性仍被拒绝 |
-| Authlib 2.1.28 内联签名路径 | 按 1.16.5 的结构实现 `getTextures` 内联检查：本地未签名属性通过，外部未签名属性仍拒绝；断言 `requireSecure` 仅对本地属性放宽 |
+| Authlib 2.1.28 内联签名路径 | 按 1.16.5 的结构实现 `getTextures` 内联检查：本地未签名属性通过，外部未签名属性仍拒绝；通过实际 `getTextures` 行为验证仅对本地属性放宽 |
 | Authlib packed 钩子 | 合成 Property 不改 GameProfile、SIGNED、在线保留、下一次 lookup 获得新 hash |
 | 1.16 离线社交修复策略 | 仅 1.16.4/1.16.5 生效；`auto` 识别 `0`/缺失 token，在线 token 不触发；`force`/`off` 与配置解析；其他版本不触发 |
 | 1.16 离线社交 authlib 钩子 | 默认不安装；启用时三个权限 getter 返回 true；`isBlockedPlayer` 等无关方法保持原样 |
@@ -289,6 +289,7 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 - **1.16.5 离线多人修复冒烟（真实 authlib 2.1.28）**：在隔离加载器中加载真实 `YggdrasilSocialInteractionsService`；默认转换时 `serversAllowed/realmsAllowed/chatAllowed` 保持 `false`，启用修复后三者均为 `true`，且转换器记录 1 个类、3 个方法。
 - **真实 `-javaagent` 离线修复联动（JDK 8）**：以 `--version 1.16.5 --accessToken 0 --userType legacy` 启动，挂载最终 `skin-agent.jar` 并加载真实 authlib 2.1.28；日志显示 `mode=auto` 激活、`YggdrasilSocialInteractionsService` 安装了 3 个方法钩子，实际调用三个 getter 均返回 `true`。
 - **真实旧世代签名修复冒烟（JDK 21）**：`RealLegacyTextureSignatureCheck` 分别对 authlib 3.11.49、3.18.38、4.0.43、5.0.47（对应 Minecraft 1.19.2 / 1.19.4 / 1.20.1 / 1.20.2）的真实类运行；本地未签名的 `textures` 属性均能通过安全 getter，外部未签名属性仍抛 `InsecurePublicKeyException`，确认不是全局关闭签名校验。
+- **真实 1.16.5 完整 `getTextures` 冒烟（JDK 8，authlib 2.1.28）**：加载真实 authlib 2.1.28 与依赖、注册本地皮肤并调用 `getTextures(profile, true)`；入口钩子完成本地属性注入、放宽该次 `requireSecure`，安全查询返回本地皮肤 URL（1 条纹理），未签名外部纹理仍被拒绝。新代码另用真实 authlib 4.0.43 重跑同一完整路径，确认 1.20.1 修复不回退。
 - **运行期反射冒烟（JDK 21）**：真实 authlib 9.0.75 与 10.0.77 的 `GameProfile` 记录、`properties()`、`Property`、`PropertyMap`
   与 `MinecraftProfileTextures` 通过反射可读；`packedTexturesFallback` 生成合法合成 `Property`；已有外部属性时返回 null；
   `onUnpackedTextures` 把真实记录重新包装为 SIGNED 且不改外部结果。
