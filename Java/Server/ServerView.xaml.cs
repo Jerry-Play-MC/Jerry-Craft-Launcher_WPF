@@ -195,6 +195,36 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     }
 }
 
+        private void CoreInstall_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (ServerCorePanel == null) return;
+                var servers = _scanner != null ? _scanner.Current : null;
+                var selected = ServerListBox.SelectedItem as ServerInfo;
+                ServerCorePanel.Open(servers, selected);
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "ServerView.CoreInstall_Click");
+                EmbeddedDialogHost.ShowMessage(
+                    LanguageManager.Get("ServerCore.Title"),
+                    ex.Message);
+            }
+        }
+
+        private void ServerCorePanel_BackRequested(object sender, EventArgs e)
+        {
+            if (ServerCorePanel != null)
+                ServerCorePanel.Visibility = Visibility.Collapsed;
+        }
+
+        private void ServerCorePanel_CorePlaced(object sender, EventArgs e)
+        {
+            _scanner?.Stop();
+            _scanner?.Start();
+        }
+
         private void ServerInstallPanel_BackRequested(object sender, EventArgs e)
         {
             if (ServerInstallPanel != null)

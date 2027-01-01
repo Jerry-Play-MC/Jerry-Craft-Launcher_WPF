@@ -28,6 +28,12 @@
                         Padding="16,0"
                         Margin="0,0,8,0"
                         Click="InstallServer_Click"/>
+                <Button Content="{DynamicResource Server.CoreInstall}"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Height="30"
+                        Padding="14,0"
+                        Margin="0,0,8,0"
+                        Click="CoreInstall_Click"/>
                 <Button Content="{DynamicResource Server.OpenFolder}"
                         Style="{StaticResource SecondaryButtonStyle}"
                         Height="30"
@@ -148,5 +154,12 @@
                                  Visibility="Collapsed"
                                  BackRequested="ServerInstallPanel_BackRequested"
                                  InstallFinished="ServerInstallPanel_InstallFinished"/>
+
+        <!-- 服务端核心侧滑面板（Paper 下载/校验/放置，Spigot BuildTools 指引） -->
+        <local:ServerCoreInstallView x:Name="ServerCorePanel"
+                                     Grid.RowSpan="2"
+                                     Visibility="Collapsed"
+                                     BackRequested="ServerCorePanel_BackRequested"
+                                     CorePlaced="ServerCorePanel_CorePlaced"/>
     </Grid>
 </UserControl>

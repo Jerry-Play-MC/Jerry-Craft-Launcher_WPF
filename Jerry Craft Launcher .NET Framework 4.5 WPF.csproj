@@ -186,6 +186,10 @@
     <Compile Include="Java\Server\ServerInstallView.xaml.cs">
       <DependentUpon>ServerInstallView.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Java\Server\ServerCoreInstallService.cs" />
+    <Compile Include="Java\Server\ServerCoreInstallView.xaml.cs">
+      <DependentUpon>ServerCoreInstallView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Java\Server\ServerProperties.cs" />
     <Compile Include="Java\Server\ServerScanner.cs" />
     <Compile Include="Java\Server\ServerSettingsWindow.xaml.cs">
@@ -399,6 +403,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Java\Server\ServerInstallView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Java\Server\ServerCoreInstallView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
