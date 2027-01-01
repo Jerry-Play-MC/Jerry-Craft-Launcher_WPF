@@ -20,6 +20,7 @@ public final class AllTests {
         run("Temporary cache cleanup preserves mappings", MappingDownloadTests::temporaryCacheCleanupPreservesMappings);
         run("Mapping download progress is throttled to about once per second", MappingDownloadTests::downloadProgressIsLoggedAboutOncePerSecond);
         run("VersionProbe args/classpath/version directory", UtilityTests::versionProbeFromArgumentsAndClasspath);
+        run("Agent main JAR -version CLI", UtilityTests::agentVersionCli);
         run("26.1 deobfuscation boundary", UtilityTests::deobfuscationBoundary);
         run("Versioned mapping file uses vanilla Minecraft version", UtilityTests::versionedMappingFileNameUsesVanillaGameVersion);
         run("PNG-only skin model detection", UtilityTests::pngModelAndAlphaInspection);

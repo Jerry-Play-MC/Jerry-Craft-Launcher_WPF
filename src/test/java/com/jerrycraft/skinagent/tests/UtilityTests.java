@@ -2,6 +2,8 @@ package com.jerrycraft.skinagent.tests;
 
 import com.jerrycraft.skinagent.agent.AgentConfig;
 import com.jerrycraft.skinagent.agent.AgentContext;
+import com.jerrycraft.skinagent.agent.AgentMain;
+import com.jerrycraft.skinagent.agent.AgentVersion;
 import com.jerrycraft.skinagent.agent.OfflineLanAuthFix;
 import com.jerrycraft.skinagent.agent.OfflineSocialFix;
 import com.jerrycraft.skinagent.agent.SkinAgent;
@@ -25,6 +27,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -366,6 +370,33 @@ final class UtilityTests {
                 "dedicated-server launch without --username is never targeted");
         check(!OfflineLanAuthFix.shouldApply(true, null, offlineClient),
                 "unknown vanilla version is never targeted");
+    }
+
+    static void agentVersionCli() throws Exception {
+        String shortFlag = captureVersionOutput("-version");
+        equal(AgentVersion.VERSION + System.lineSeparator(), shortFlag,
+                "-version prints only the internal version and a newline");
+        equal(AgentVersion.VERSION, shortFlag.trim(), "short flag version value");
+
+        String longFlag = captureVersionOutput("--version");
+        equal(shortFlag, longFlag, "--version behaves like -version");
+        check(AgentVersion.VERSION.matches("[0-9]+(\\.[0-9]+)+"),
+                "internal version has a dotted numeric form");
+    }
+
+    private static String captureVersionOutput(String flag) throws Exception {
+        PrintStream oldOut = System.out;
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        PrintStream capture = new PrintStream(bytes, true, "UTF-8");
+        try {
+            System.setOut(capture);
+            equal(0, AgentMain.run(new String[] { flag }), "version query exit code");
+            capture.flush();
+        } finally {
+            System.setOut(oldOut);
+            capture.close();
+        }
+        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
     }
 
     static void bootstrapBindsSkinAndCapeToLaunchUsername() throws Exception {

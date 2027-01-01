@@ -1,4 +1,4 @@
-# Java版皮肤注入agent（原型 0.2.0）
+# Java版皮肤注入agent（1.0.0）
 
 这是一个按“单 JAR、`-javaagent`、authlib 注入、独立 UDP/TCP 同步”纲领写出的**逻辑原型**。
 目标是把主要边界和调用链跑通、让可独立验证的部分真正通过测试；**不是可直接分发的成品**。
@@ -17,7 +17,15 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
 
 构建产物：`dist\skin-agent.jar`（约 220 KB，已内嵌 ASM 9.9 的 `org.objectweb.asm` 类，不依赖游戏里的 ASM / Gson / Guava）。
 
-仓库根目录的 `latest.json` 是启动器自动更新清单，字段为 `version`、`notes`、`url`、`sha256`、`size`。启动器从 `JESkinAgent` 分支的清单读取版本，下载 `dist\skin-agent.jar` 并校验大小和 SHA-256。**重新构建 JAR 后必须同步更新 `latest.json` 的 `sha256` 和 `size`，并与 JAR 一起提交。**
+仓库根目录的 `latest.json` 是启动器自动更新清单，字段为 `version`、`notes`、`url`、`sha256`、`size`。启动器从 `JESkinAgent` 分支的清单读取版本，下载 `dist\skin-agent.jar` 并校验大小和 SHA-256。**重新构建 JAR 后必须同步更新 `latest.json` 的 `version`、`sha256` 和 `size`，并与 JAR 一起提交。**
+
+Agent JAR 也可以作为普通主 JAR 启动查询内部版本（不启动 HTTP、同步或字节码转换）：
+
+```powershell
+java -jar .\dist\skin-agent.jar -version
+```
+
+标准输出只包含当前内部版本号，例如 `1.0.0`，便于启动器检查更新；`--version` 等价。其他参数会在 stderr 输出用法并返回退出码 2。版本号唯一来源是 `AgentVersion.VERSION`；构建脚本从该文件读取版本写入清单的 `Implementation-Version`，并把 `Main-Class` 写为 `AgentMain`。
 
 **启动器 JVM 参数：第 1 个位置参数是必传的 `.JCLSkinAgent` 缓存目录，第 2 个可选皮肤 PNG，第 3 个可选披风 PNG。** Agent JAR 路径之后的语法：
 
@@ -262,7 +270,7 @@ Minecraft 1.12.2 打开“对局域网开放”时仍会调用 Mojang 会话服�
 
 ## 测试与验证结果
 
-### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：31/31；另用 JDK 21 的 `--release 8` 构建路径也跑通 31/31）
+### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：32/32；另用 JDK 21 的 `--release 8` 构建路径也跑通 32/32）
 
 | 测试 | 覆盖 |
 |---|---|
@@ -274,6 +282,7 @@ Minecraft 1.12.2 打开“对局域网开放”时仍会调用 Mojang 会话服�
 | 下载进度输出 | 慢速传输（包括数据暂时阻塞）时输出 0% 起始行、按 1 秒计时心跳行和 100% 完成行，百分比/字节计数格式正确且下载内容不变 |
 | 临时缓存清理持久化 | 退出清理只删除 catalog、皮肤/披风 blob 和临时文件；`mappings` 与已下载版本化映射保留并仍可被定位；无 `mappings` 的临时缓存仍整体删除 |
 | VersionProbe | `--version`、classpath `versions/<id>`、`--assetIndex`、`--gameDir` |
+| Agent 主 JAR 版本查询 | `java -jar` 对应的 `AgentMain` 在 `-version` / `--version` 下只输出内部版本和换行，退出码为 0；版本号格式与当前 `AgentVersion` 一致 |
 | 去混淆边界 | 26.0 vs 26.1/26.1.1/26.2、loader 后缀、LabyMod id、快照未知 |
 | 原版版本号解析 | Forge `1.21.11-61.2.6` → `1.21.11`；Fabric `inheritsFrom`/loader 段、预发布与快照后缀；未知 id 不猜版本、路径样式的文件名被拒绝 |
 | PNG 模型 | 64x64 Classic/Slim、64x32 恒 Classic、单列 alpha、调色板 PNG、尺寸/垃圾输入拒绝 |

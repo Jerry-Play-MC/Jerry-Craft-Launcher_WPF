@@ -86,6 +86,7 @@ public final class SkinAgent {
         final Path temporaryCacheDir = temporaryCache ? config.cacheDir() : null;
         Path logFile = openLogFile(instrumentation, version, config.cacheDir());
         AgentLog.info("version probe: " + version.describe());
+        AgentLog.info("agent version: " + AgentVersion.VERSION);
         AgentLog.info("cache directory: %s%s", config.cacheDir(),
                 temporaryCache
                         ? " (hidden temporary cache; skins/catalog deleted on exit, mappings preserved)"

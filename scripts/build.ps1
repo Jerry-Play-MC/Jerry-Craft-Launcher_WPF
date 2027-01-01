@@ -3,6 +3,11 @@ $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
 $asmJar = Join-Path $root 'lib\asm-9.9.jar'
+$versionSource = Join-Path $root 'src\main\java\com\jerrycraft\skinagent\agent\AgentVersion.java'
+if (-not (Test-Path -LiteralPath $versionSource)) { throw "Version source not found: $versionSource" }
+$versionMatch = Select-String -LiteralPath $versionSource -Pattern 'VERSION\s*=\s*"([^"]+)"' | Select-Object -First 1
+if (-not $versionMatch) { throw "Could not read VERSION from $versionSource" }
+$agentVersion = $versionMatch.Matches[0].Groups[1].Value
 
 function Resolve-Jdk {
     $candidates = @()
@@ -65,11 +70,12 @@ Copy-Item -Path (Join-Path $classes '*') -Destination $stage -Recurse -Force
 $manifestPath = Join-Path $build 'MANIFEST.MF'
 $manifest = @(
     'Manifest-Version: 1.0',
+    'Main-Class: com.jerrycraft.skinagent.agent.AgentMain',
     'Premain-Class: com.jerrycraft.skinagent.agent.SkinAgent',
     'Can-Redefine-Classes: false',
     'Can-Retransform-Classes: false',
     'Implementation-Title: Jerry Craft Skin Agent',
-    'Implementation-Version: 0.1.0-prototype',
+    "Implementation-Version: $agentVersion",
     ''
 ) -join "`r`n"
 [System.IO.File]::WriteAllText($manifestPath, $manifest + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
