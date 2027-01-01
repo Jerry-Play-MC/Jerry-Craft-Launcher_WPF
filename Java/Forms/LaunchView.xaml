@@ -419,16 +419,28 @@
                                                TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
 
-                                <!-- 刷新令牌按钮：仅微软账号可见 -->
-                                <Button x:Name="RefreshTokenBtn"
-                                        Grid.Column="2"
-                                        Content="{DynamicResource Launch.RefreshToken}"
-                                        Style="{StaticResource SecondaryButtonStyle}"
-                                        Height="28"
-                                        Padding="10,0"
-                                        FontSize="11"
-                                        VerticalAlignment="Center"
-                                        Click="RefreshRoleToken_Click"/>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                            VerticalAlignment="Center">
+                                    <!-- 刷新令牌按钮：仅微软账号可见 -->
+                                    <Button x:Name="RefreshTokenBtn"
+                                            Content="{DynamicResource Launch.RefreshToken}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Height="28"
+                                            Padding="10,0"
+                                            FontSize="11"
+                                            Margin="0,0,8,0"
+                                            VerticalAlignment="Center"
+                                            Click="RefreshRoleToken_Click"/>
+                                    <!-- 每个账号条目的离线皮肤设置入口 -->
+                                    <Button x:Name="RoleSettingsBtn"
+                                            Content="{DynamicResource Launch.RoleSettings}"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Height="28"
+                                            Padding="10,0"
+                                            FontSize="11"
+                                            VerticalAlignment="Center"
+                                            Click="RoleSettings_Click"/>
+                                </StackPanel>
                             </Grid>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding HasAvatar}" Value="True">
@@ -556,6 +568,12 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Border>
+
+                <!-- 账号设置内嵌页：点条目“设置”后覆盖在账号列表之上 -->
+                <local:RoleSkinSettingsView x:Name="RoleSkinSettingsPanel"
+                                            Grid.RowSpan="3"
+                                            Visibility="Collapsed"
+                                            BackRequested="RoleSkinSettingsPanel_BackRequested"/>
             </Grid>
 
             <!-- 版本管理 -->

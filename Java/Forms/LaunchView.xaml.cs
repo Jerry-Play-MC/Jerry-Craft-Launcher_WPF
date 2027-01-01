@@ -208,12 +208,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     RolesPanel.Visibility = Visibility.Collapsed;
                     VersionManagePanel.Visibility = Visibility.Collapsed;
                     HideVersionSettings();
+                    HideRoleSkinSettings();
                     break;
                 case "Roles":
                     HomePanel.Visibility = Visibility.Collapsed;
                     RolesPanel.Visibility = Visibility.Visible;
                     VersionManagePanel.Visibility = Visibility.Collapsed;
                     HideVersionSettings();
+                    HideRoleSkinSettings();
                     RefreshRoleList();
                     break;
                 case "VersionManage":
@@ -221,6 +223,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     RolesPanel.Visibility = Visibility.Collapsed;
                     VersionManagePanel.Visibility = Visibility.Visible;
                     HideVersionSettings();
+                    HideRoleSkinSettings();
                     if (VersionManager != null) VersionManager.NotifyShown();
                     break;
             }
@@ -557,6 +560,43 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
     }
 }
+
+        private void RoleSettings_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var button = sender as Button;
+                var role = button != null ? button.DataContext as Role : null;
+                if (role == null || RoleSkinSettingsPanel == null) return;
+
+                RoleSkinSettingsPanel.ShowRole(role);
+                RoleSkinSettingsPanel.Visibility = Visibility.Visible;
+                UiTransition.PlaySlideIn(RoleSkinSettingsPanel, 26, 0, 220);
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView.RoleSettings_Click");
+                EmbeddedDialogHost.ShowMessage(LanguageManager.Get("Dialog.Error"), ex.Message);
+            }
+        }
+
+        private void RoleSkinSettingsPanel_BackRequested(object sender, EventArgs e)
+        {
+            try
+            {
+                UiTransition.CollapseAnimated(RoleSkinSettingsPanel, 26, 0, 180);
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView.RoleSkinSettingsPanel_BackRequested");
+            }
+        }
+
+        private void HideRoleSkinSettings()
+        {
+            if (RoleSkinSettingsPanel != null)
+                RoleSkinSettingsPanel.Visibility = Visibility.Collapsed;
+        }
 
         private void RoleListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -1396,6 +1436,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 BedrockAccountPanel.Visibility = _isBedrockMode ? Visibility.Visible : Visibility.Collapsed;
             if (_isBedrockMode && VersionSettingsPanel != null)
                 VersionSettingsPanel.Visibility = Visibility.Collapsed;
+            HideRoleSkinSettings();
 
             UpdateVersionPickerSource();
             UpdateVersionLabel();

@@ -307,6 +307,24 @@
     <s:String x:Key="Launch.RefreshRoles">Refresh Accounts</s:String>
     <s:String x:Key="Launch.RefreshToken">Refresh Token</s:String>
     <s:String x:Key="Launch.RefreshSuccess">Token refreshed successfully.</s:String>
+    <s:String x:Key="Launch.RoleSettings">Settings</s:String>
+
+    <s:String x:Key="RoleSkin.Back">Back</s:String>
+    <s:String x:Key="RoleSkin.Title">Offline Skin Settings</s:String>
+    <s:String x:Key="RoleSkin.Subtitle">Choose a local skin and cape for this role</s:String>
+    <s:String x:Key="RoleSkin.Skin">Skin</s:String>
+    <s:String x:Key="RoleSkin.Cape">Cape</s:String>
+    <s:String x:Key="RoleSkin.ChooseSkin">Choose Skin</s:String>
+    <s:String x:Key="RoleSkin.ChooseCape">Choose Cape</s:String>
+    <s:String x:Key="RoleSkin.NoSkin">No skin selected</s:String>
+    <s:String x:Key="RoleSkin.NoCape">No cape selected</s:String>
+    <s:String x:Key="RoleSkin.OnlineNotice">Online accounts use Mojang skins. Local offline skins can only be assigned to offline accounts.</s:String>
+    <s:String x:Key="RoleSkin.Hint">The selected image is copied to Launcher Setting\Roles\{uuid}\ and renamed to skin.png or cape.png. Offline account data is stored in plaintext config.json in the same folder.</s:String>
+    <s:String x:Key="RoleSkin.SkinSaved">Skin saved as skin.png.</s:String>
+    <s:String x:Key="RoleSkin.CapeSaved">Cape saved as cape.png.</s:String>
+    <s:String x:Key="RoleSkin.InvalidPng">Choose a valid PNG image (non-interlaced, 8-bit RGB/RGBA or indexed color).</s:String>
+    <s:String x:Key="RoleSkin.InvalidSkinSize">Skin PNG dimensions must be 64×64 or 64×32 pixels.</s:String>
+    <s:String x:Key="RoleSkin.SaveFailed">Failed to save skin settings:</s:String>
 
     <s:String x:Key="Download.Count">{0} versions</s:String>
     <s:String x:Key="Download.FetchFailed">Failed to fetch version manifest: {0}</s:String>

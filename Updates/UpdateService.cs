@@ -287,7 +287,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
         //  URL 镜像改写
         // ============================================================
 
-        private static List<string> BuildMirrorUrls(string fullUrl)
+        internal static List<string> BuildMirrorUrls(string fullUrl)
         {
             var result = new List<string>();
             if (string.IsNullOrEmpty(fullUrl)) return result;
@@ -377,7 +377,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
         //  网络与工具
         // ============================================================
 
-        private static async Task<string> DownloadStringAsync(
+        internal static async Task<string> DownloadStringAsync(
             string url, CancellationToken ct)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -402,7 +402,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater
             }
         }
 
-        private static async Task DownloadFileAsync(
+        internal static async Task DownloadFileAsync(
             string url, string destPath,
             IProgress<double> progress, CancellationToken ct)
         {

@@ -154,6 +154,7 @@
     <Compile Include="Java\Roles\MinecraftTokenHelper.cs" />
     <Compile Include="Java\Roles\Role.cs" />
     <Compile Include="Java\Roles\RoleManager.cs" />
+    <Compile Include="Java\JavaAgentService.cs" />
     <Compile Include="Languages\FontManager.cs" />
     <Compile Include="Languages\LanguageManager.cs" />
     <Compile Include="Java\LogWriter.cs" />
@@ -319,6 +320,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Java\Forms\RoleSkinSettingsView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Java\Forms\VersionSettingsView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -352,6 +357,9 @@
     </Compile>
     <Compile Include="Java\Forms\LaunchView.xaml.cs">
       <DependentUpon>LaunchView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Forms\RoleSkinSettingsView.xaml.cs">
+      <DependentUpon>RoleSkinSettingsView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Java\Forms\VersionSettingsView.xaml.cs">
       <DependentUpon>VersionSettingsView.xaml</DependentUpon>

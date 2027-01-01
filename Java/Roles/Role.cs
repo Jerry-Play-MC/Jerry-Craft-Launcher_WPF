@@ -15,6 +15,13 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public string ClientToken { get; set; }
         public string Xuid { get; set; }
 
+        /// <summary>
+        /// 离线角色皮肤/披风的相对路径，文件位于 Launcher Setting\Roles\{uuid} 下。
+        /// 默认使用角色目录根部的 skin.png / cape.png，也支持子目录中的资源。
+        /// </summary>
+        public string SkinPath { get; set; } = "skin.png";
+        public string CapePath { get; set; } = "cape.png";
+
         /// <summary>同一账号关联的基岩版数据；旧版启动器会忽略这个扩展字段。</summary>
         public BedrockAccount Bedrock { get; set; }
 

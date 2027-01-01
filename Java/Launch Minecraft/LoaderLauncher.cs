@@ -204,6 +204,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 string javaPath = context.JavaPath;
                 if (string.IsNullOrEmpty(javaPath) || !File.Exists(javaPath))
                     javaPath = ResolveJavaWithDownload(requiredJava, context.JavaBaseDir);
+                context.JavaPath = javaPath;
                 cmd.Add(javaPath);
 
                 PreLaunchFix(context, root);
@@ -252,6 +253,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 AppendLoaderJvmArgs(cmd, context, root);
                 AddJvmArgsFromJson(cmd, root, context, nativesDir);
                 AppendUserJvmArgs(cmd, context);
+                AppendJavaAgentJvmArgs(cmd, context);
 
                 if (!string.IsNullOrEmpty(nativesDir))
                     cmd.Add($"-Djava.library.path={nativesDir}");
@@ -1860,7 +1862,57 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             var tokens = SplitCommandLine(context.ExtraJvmArgs);
             foreach (var token in tokens)
             {
-                if (!string.IsNullOrEmpty(token)) cmd.Add(token);
+                if (string.IsNullOrEmpty(token)) continue;
+                // 自动管理离线皮肤 Agent 后，旧的 Settings.json 手动 -javaagent 参数
+                // 若继续保留会和自动注入重复加载同一个 JAR，因此只过滤指向 skin-agent.jar 的项。
+                if (!context.IsServer && IsManagedSkinAgentArgument(token))
+                {
+                    recordLog(LogLevel.Info,
+                        "[JavaAgent] 忽略手动配置的旧皮肤 Agent 参数，改由启动器自动管理注入");
+                    continue;
+                }
+                cmd.Add(token);
+            }
+        }
+
+        private static bool IsManagedSkinAgentArgument(string token)
+        {
+            return !string.IsNullOrEmpty(token)
+                && token.StartsWith("-javaagent:", StringComparison.OrdinalIgnoreCase)
+                && token.IndexOf("skin-agent.jar", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// 强制为所有 Java 客户端启动注入离线皮肤 Agent。下载失败且没有本地可用 JAR 时取消启动。
+        /// </summary>
+        private static void AppendJavaAgentJvmArgs(List<string> cmd, LaunchContext context)
+        {
+            if (cmd == null || context == null || context.IsServer) return;
+
+            try
+            {
+                string jarPath = JavaAgentService.EnsureReadyForLaunch(context.JavaPath);
+                if (string.IsNullOrEmpty(jarPath))
+                    throw new InvalidOperationException("Java Agent 不可用");
+
+                Role role = JavaAgentService.FindRoleForAccount(context.Uuid);
+                string skinPath = JavaAgentService.ResolveRoleSkinPath(role);
+                string capePath = JavaAgentService.ResolveRoleCapePath(role);
+                string argument = JavaAgentService.BuildAgentJvmArgument(
+                    jarPath, JavaAgentService.RuntimeCacheDirectory, skinPath, capePath);
+                cmd.Add(argument);
+
+                recordLog(LogLevel.Info,
+                    "[JavaAgent] 已自动注入离线皮肤 Agent；缓存目录: "
+                    + JavaAgentService.RuntimeCacheDirectory
+                    + "；皮肤: " + (skinPath ?? "(未提供)")
+                    + "；披风: " + (capePath ?? "(未提供)"));
+            }
+            catch (Exception ex)
+            {
+                recordLog(LogLevel.Warn, "[JavaAgent] 自动注入失败，已取消启动: " + ex.Message);
+                throw new InvalidOperationException(
+                    "强制离线皮肤 Agent 不可用，已取消 Java 客户端启动：" + ex.Message, ex);
             }
         }
 

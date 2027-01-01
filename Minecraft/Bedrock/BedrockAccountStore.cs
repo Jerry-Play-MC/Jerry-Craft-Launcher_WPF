@@ -35,8 +35,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     /// <summary>
     /// 独立基岩版账号（设备码登录）的存储。
     /// 优先写入同一账号的 Microsoft 角色文件 Bedrock 分区；找不到对应账号时，
-    /// 写到 Roles\Bedrock 下的独立账号文件。Java 账号仍保持现有根级字段格式，
-    /// 只追加一个可选的 Bedrock 对象，旧版启动器可以继续读取 Java 字段并忽略扩展。
+    /// 写到 Roles\Bedrock 下的独立账号文件。离线 Java 账号保存在
+    /// Roles\{uuid}\config.json（明文），Microsoft 账号文件仍保持 DPAPI 加密；
+    /// Java 账号继续使用根级字段，只追加一个可选的 Bedrock 对象。
     /// </summary>
     public static class BedrockAccountStore
     {

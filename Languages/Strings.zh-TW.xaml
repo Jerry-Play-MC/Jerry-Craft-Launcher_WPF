@@ -307,6 +307,24 @@
     <s:String x:Key="Launch.RefreshRoles">重新整理帳號清單</s:String>
     <s:String x:Key="Launch.RefreshToken">重新整理權杖</s:String>
     <s:String x:Key="Launch.RefreshSuccess">權杖重新整理成功。</s:String>
+    <s:String x:Key="Launch.RoleSettings">設定</s:String>
+
+    <s:String x:Key="RoleSkin.Back">返回</s:String>
+    <s:String x:Key="RoleSkin.Title">離線皮膚設定</s:String>
+    <s:String x:Key="RoleSkin.Subtitle">為目前角色選擇本機皮膚與披風</s:String>
+    <s:String x:Key="RoleSkin.Skin">皮膚</s:String>
+    <s:String x:Key="RoleSkin.Cape">披風</s:String>
+    <s:String x:Key="RoleSkin.ChooseSkin">選擇皮膚</s:String>
+    <s:String x:Key="RoleSkin.ChooseCape">選擇披風</s:String>
+    <s:String x:Key="RoleSkin.NoSkin">尚未設定皮膚</s:String>
+    <s:String x:Key="RoleSkin.NoCape">尚未設定披風</s:String>
+    <s:String x:Key="RoleSkin.OnlineNotice">正版帳號使用 Mojang 官方皮膚；本機離線皮膚僅可設定給離線帳號。</s:String>
+    <s:String x:Key="RoleSkin.Hint">選擇後會複製到 Launcher Setting\Roles\{uuid}\，分別重新命名為 skin.png 和 cape.png；離線帳號資訊儲存在同目錄的明文 config.json。</s:String>
+    <s:String x:Key="RoleSkin.SkinSaved">皮膚已儲存為 skin.png。</s:String>
+    <s:String x:Key="RoleSkin.CapeSaved">披風已儲存為 cape.png。</s:String>
+    <s:String x:Key="RoleSkin.InvalidPng">請選擇有效的 PNG 圖片（非交錯、8 位元 RGB/RGBA 或索引色）。</s:String>
+    <s:String x:Key="RoleSkin.InvalidSkinSize">皮膚 PNG 尺寸必須是 64×64 或 64×32 像素。</s:String>
+    <s:String x:Key="RoleSkin.SaveFailed">儲存皮膚設定失敗：</s:String>
 
     <s:String x:Key="Download.Count">共 {0} 個版本</s:String>
     <s:String x:Key="Download.FetchFailed">取得版本清單失敗：{0}</s:String>

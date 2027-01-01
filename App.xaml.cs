@@ -190,6 +190,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 // 6. 后台静默检查更新
                 _ = CheckUpdateAtStartupAsync(main);
 
+                // 6.1 后台下载/更新 Java 版离线皮肤 Agent
+                _ = JavaAgentService.UpdateInBackgroundAsync();
+
                 // 7. 后台刷新过期令牌
                 _ = RefreshExpiredTokensAsync();
 
