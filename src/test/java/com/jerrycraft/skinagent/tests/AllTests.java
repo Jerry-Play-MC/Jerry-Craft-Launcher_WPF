@@ -27,6 +27,7 @@ public final class AllTests {
         run("Local HTTP hash URLs/loopback", CatalogHttpTests::httpServesHashedAssetsOnLoopbackOnly);
         run("Authlib old-generation hooks + secure texture signature bypass", AuthlibHookTests::oldAuthlibInjectionAndWhitelistBypass);
         run("Authlib 2.1.28-style inline texture signature bypass", AuthlibHookTests::inlineLegacyTextureSignatureBypass);
+        run("Remote agent loopback textures are replaced locally", AuthlibHookTests::remoteAgentLoopbackTexturesAreReplacedLocally);
         run("Authlib packed textures hooks + SIGNED + refresh", AuthlibHookTests::packedAuthlibInjectionSignedAndRefresh);
         run("Offline 1.16.x social-interactions authlib hook", AuthlibHookTests::offlineSocialInteractionsFixOnlyWhenEnabled);
         run("TCP asset transfer + hash verification", SyncTests::tcpServerAndFetcherVerifyContentHash);

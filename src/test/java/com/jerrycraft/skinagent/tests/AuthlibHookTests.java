@@ -233,6 +233,55 @@ final class AuthlibHookTests {
         }
     }
 
+    static void remoteAgentLoopbackTexturesAreReplacedLocally() throws Throwable {
+        Path hostDir = Files.createTempDirectory("skin-agent-host-loopback-");
+        LocalSkinHttpServer hostHttp = null;
+        try {
+            try (Fixture guest = new Fixture()) {
+                SkinCatalog hostCatalog = new SkinCatalog(hostDir);
+                String hostHash = hostCatalog.importAsset(AssetKind.SKIN, "Steve",
+                        TestSupport.classicSkin(0x102030));
+                hostHttp = LocalSkinHttpServer.start(hostCatalog, 0);
+                String hostUrl = hostHttp.assetUrl(AssetKind.SKIN, hostHash);
+                String guestHash = guest.catalog.importAsset(AssetKind.SKIN, "Steve",
+                        TestSupport.slimSkin(0x405060));
+                String guestUrl = guest.context.assetUrl(AssetKind.SKIN, guestHash);
+                check(!hostUrl.equals(guestUrl), "host and guest must use different agent asset URLs");
+
+                AuthlibTransformer transformer = new AuthlibTransformer();
+                TransformingClassLoader loader = new TransformingClassLoader(transformer);
+                Class<?> serviceClass = loader.loadClass(
+                        "com.mojang.authlib.yggdrasil.FakeLegacyInlineSessionService");
+                Object service = serviceClass.getConstructor().newInstance();
+                Class<?> profileClass = loader.loadClass("com.mojang.authlib.GameProfile");
+                Method getTextures = serviceClass.getMethod("getTextures", profileClass, boolean.class);
+
+                // This is what the host's unsigned local property looks like
+                // after 1.16.5 transmits its GameProfile to the LAN guest.
+                Object hostProfile = newProfile(loader, "Steve");
+                putTexturesProperty(loader, hostProfile, hostUrl);
+                Map<String, String> remote = textureUrls(
+                        getTextures.invoke(service, hostProfile, Boolean.TRUE));
+                equal(guestUrl, remote.get("SKIN"),
+                        "unsigned loopback asset from another agent is replaced with the guest's local copy");
+                equal(guestUrl, firstTexturesUrl(hostProfile),
+                        "the profile property now points at the guest's own asset server");
+
+                // A signed property is never treated as a disposable injection.
+                Object signedProfile = newProfile(loader, "Steve");
+                putTexturesProperty(loader, signedProfile, hostUrl, "signed-by-someone");
+                getTextures.invoke(service, signedProfile, Boolean.TRUE);
+                equal(hostUrl, firstTexturesUrl(signedProfile),
+                        "signed loopback textures are preserved rather than replaced");
+            }
+        } finally {
+            if (hostHttp != null) {
+                hostHttp.stop();
+            }
+            TestSupport.deleteRecursively(hostDir);
+        }
+    }
+
     // ------------------------------------------------------------- helpers
 
     private static Object newProfile(ClassLoader loader, String name) throws Exception {
@@ -274,11 +323,16 @@ final class AuthlibHookTests {
     }
 
     private static void putTexturesProperty(ClassLoader loader, Object profile, String remoteUrl) throws Exception {
+        putTexturesProperty(loader, profile, remoteUrl, null);
+    }
+
+    private static void putTexturesProperty(ClassLoader loader, Object profile, String remoteUrl,
+                                            String signature) throws Exception {
         String json = "{\"textures\":{\"SKIN\":{\"url\":\"" + remoteUrl + "\"}}}";
         String encoded = Base64.getEncoder().encodeToString(json.getBytes(StandardCharsets.UTF_8));
         Class<?> propertyClass = loader.loadClass("com.mojang.authlib.properties.Property");
-        Object property = propertyClass.getConstructor(String.class, String.class)
-                .newInstance("textures", encoded);
+        Object property = propertyClass.getConstructor(String.class, String.class, String.class)
+                .newInstance("textures", encoded, signature);
         Object map = propertyMap(profile);
         map.getClass().getMethod("put", Object.class, Object.class).invoke(map, "textures", property);
     }

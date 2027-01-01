@@ -121,6 +121,53 @@ public final class LocalSkinHttpServer {
         return HashUtil.isSha256Hex(hash);
     }
 
+    /**
+     * Recognises an asset URL produced by any JESkinAgent process on this
+     * machine, regardless of that process's ephemeral port.
+     *
+     * <p>Minecraft 1.16.5 sends the host's {@code textures} profile property to
+     * LAN clients.  The host-side agent creates an unsigned property whose URL
+     * points at the host's own 127.0.0.1 port.  On a guest that URL is an
+     * unusable loopback address, but it is still recognisably an agent-generated
+     * asset reference and can be replaced by the guest's own synchronized copy.
+     * Callers must additionally require the property to be unsigned; a signed
+     * property is never treated as disposable by this helper.</p>
+     */
+    public static boolean isAgentLoopbackAssetUrl(String url) {
+        if (url == null || !url.startsWith("http://127.0.0.1:")) {
+            return false;
+        }
+        try {
+            URI uri = new URI(url);
+            if (!"http".equalsIgnoreCase(uri.getScheme())
+                    || !"127.0.0.1".equals(uri.getHost())
+                    || uri.getPort() <= 0
+                    || uri.getRawQuery() != null
+                    || uri.getRawFragment() != null) {
+                return false;
+            }
+            String path = uri.getPath();
+            if (path == null) {
+                return false;
+            }
+            int slash = path.indexOf('/', 1);
+            if (slash <= 0) {
+                return false;
+            }
+            AssetKind kind = AssetKind.fromWireName(path.substring(1, slash));
+            if (kind == null) {
+                return false;
+            }
+            String file = path.substring(slash + 1);
+            if (!file.endsWith(".png")) {
+                return false;
+            }
+            return HashUtil.isSha256Hex(file.substring(0, file.length() - 4));
+        } catch (URISyntaxException invalid) {
+            return false;
+        }
+    }
+
     public void stop() {
         if (!running.compareAndSet(true, false)) {
             return;

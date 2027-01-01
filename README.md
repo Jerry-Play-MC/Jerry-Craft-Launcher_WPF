@@ -146,6 +146,7 @@ src\test\java\
    若已有的是本 Agent 的旧 URL → 视为可替换的本地上传属性。
 5. **1.19–1.20.2 的旧世代签名校验**（authlib 3.5.41–5.0.47）：这些版本通过 `getTextures(profile, true)` 调用 `getSecurePropertyValue(Property)`，要求 `textures` 属性带 Mojang 签名，否则日志报 `Signature is missing from Property textures` 并丢弃皮肤。转换器在该 getter 入口接入检查：只有“**确认无签名** + payload 中所有纹理 URL 都是本进程 127.0.0.1 HTTP 资产 URL”的属性才直接返回值；已有签名或包含外部 URL 的属性仍走原版验签。这样不伪造签名，也不放宽在线/外部纹理的安全检查。
 6. **1.16.5/authlib 2.1.28 的内联 payload 签名校验**：2.1.28 在 `getTextures(profile, true)` 方法体内直接检查 `Property.hasSignature()`，失败时日志报 `Signature is missing from textures payload`。因此旧世代 `getTextures` 入口在注入/检查本地属性后，若首个 `textures` 属性确认无签名且全部指向本进程 loopback 资产，就把该次调用的 `requireSecure` 参数设为 `false`；原方法后续仍执行域名白名单检查。外部未签名属性不会触发该放宽，仍走原有签名拒绝逻辑。
+7. **1.16.5 房主本地属性转发到客机**：1.16.5 的 LAN 登录资料可能把房主已被 Agent 注入的、无签名的 `textures` 属性发给客机，里面的 URL 指向房主自己的随机的 `127.0.0.1:<port>`，在客机不可用。客机做属性分类时，会识别“**无签名 + 任何 Agent 生成的 `127.0.0.1:<port>/skin|cape/<sha256>.png` 形态**”的属性为可替换本地属性，用客机自己已同步的资产 URL 重写；已有签名的属性或任何外部 URL 仍视为外部纹理，绝不覆盖。
 
 **新世代**（`getPackedTextures(GameProfile)` / `unpackTextures(Property)`，实测于 authlib 6.0.54 / 9.0.75 / 10.0.77）：
 
@@ -249,7 +250,7 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 
 ## 测试与验证结果
 
-### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：28/28；另用 JDK 21 的 `--release 8` 构建路径也跑通 28/28）
+### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：29/29；另用 JDK 21 的 `--release 8` 构建路径也跑通 29/29）
 
 | 测试 | 覆盖 |
 |---|---|
@@ -268,6 +269,7 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 | 本地 HTTP | loopback、随机端口、哈希 URL、头部、404、路径穿越拒绝 |
 | Authlib 旧世代钩子 | 真字节码转换测试替身：注入、幂等、在线皮肤优先、白名单只放行本地 URL；1.19–1.20.2 安全 getter 只放行本 Agent 的未签名本地属性，外部未签名属性仍被拒绝 |
 | Authlib 2.1.28 内联签名路径 | 按 1.16.5 的结构实现 `getTextures` 内联检查：本地未签名属性通过，外部未签名属性仍拒绝；通过实际 `getTextures` 行为验证仅对本地属性放宽 |
+| 跨机本地属性转发 | 模拟房主 Agent 写入的未签名 loopback 属性到达客机：客机替换成自己同步到的资产 URL 并通过签名路径；已有签名的 loopback 属性不被替换 |
 | Authlib packed 钩子 | 合成 Property 不改 GameProfile、SIGNED、在线保留、下一次 lookup 获得新 hash |
 | 1.16 离线社交修复策略 | 仅 1.16.4/1.16.5 生效；`auto` 识别 `0`/缺失 token，在线 token 不触发；`force`/`off` 与配置解析；其他版本不触发 |
 | 1.16 离线社交 authlib 钩子 | 默认不安装；启用时三个权限 getter 返回 true；`isBlockedPlayer` 等无关方法保持原样 |
