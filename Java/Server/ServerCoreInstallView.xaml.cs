@@ -34,8 +34,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             public override string ToString() { return Display ?? ""; }
         }
 
-        private readonly string _baseServerDir = Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory, "Server");
+        private readonly string _baseServerDir = LauncherLayout.Current.JavaServer;
 
         private bool _uiReady;
         private bool _suppress;

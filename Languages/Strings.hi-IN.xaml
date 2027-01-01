@@ -38,7 +38,7 @@
     <s:String x:Key="Server.Start">प्रारंभ करें</s:String>
     <s:String x:Key="Server.Settings">सेटिंग्स</s:String>
     <s:String x:Key="Server.Delete">हटाएँ</s:String>
-    <s:String x:Key="Server.EmptyHint">सर्वर को  प्रोग्राम निर्देशिका\Server\सर्वर नाम\  में रखें (server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar समर्थित)</s:String>
+    <s:String x:Key="Server.EmptyHint">सर्वर को  प्रोग्राम निर्देशिका\JavaEdition\Server\सर्वर नाम\  में रखें (server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar समर्थित)</s:String>
 
     <s:String x:Key="Settings.Launcher">लॉन्चर</s:String>
     <s:String x:Key="Settings.Java">Java</s:String>
@@ -207,7 +207,7 @@
     <s:String x:Key="Common.Any">कोई भी</s:String>
     <s:String x:Key="Common.All">सभी</s:String>
 
-    <s:String x:Key="Launch.NoVersionSelected">कोई संस्करण चयनित नहीं। कृपया पहले .minecraft\versions में संस्करण इंस्टॉल करें।</s:String>
+    <s:String x:Key="Launch.NoVersionSelected">कोई संस्करण चयनित नहीं। कृपया पहले JavaEdition\Client\versions में संस्करण इंस्टॉल करें।</s:String>
     <s:String x:Key="Launch.NoRoleConfirm">अभी कोई खाता नहीं बनाया गया। अभी बनाएँ?</s:String>
     <s:String x:Key="Launch.FailedWithCode">लॉन्च विफल, एग्ज़िट कोड: {0}</s:String>
     <s:String x:Key="Launch.Error">लॉन्च त्रुटि: {0}</s:String>
@@ -283,7 +283,7 @@
     <s:String x:Key="ModVersions.NoSavesFolder">saves फ़ोल्डर नहीं मिला। पहले एक विश्व बनाएँ।</s:String>
     <s:String x:Key="ModVersions.DatapackConfirm">डेटापैक यहाँ डाउनलोड होगा:\n{0}\nजारी रखें?</s:String>
     <s:String x:Key="ModVersions.ModpackDialogDesc">मॉडपैक निकालने का लक्ष्य निर्देशिका चुनें (versions अनुशंसित)</s:String>
-    <s:String x:Key="ModVersions.NoMatch">इस मॉड की आवश्यकताओं से मेल खाता कोई संस्करण इंस्टेंस नहीं मिला।\n\nमॉड आवश्यक गेम संस्करण: {0}\nमॉड आवश्यक लोडर: {1}\n\nसीधे .minecraft\mods में डाउनलोड करें?\n(नोट: संस्करण पृथक्करण सक्षम होने पर, इस निर्देशिका के मॉड डिफ़ॉल्ट रूप से लोड नहीं होते)</s:String>
+    <s:String x:Key="ModVersions.NoMatch">इस मॉड की आवश्यकताओं से मेल खाता कोई संस्करण इंस्टेंस नहीं मिला।\n\nमॉड आवश्यक गेम संस्करण: {0}\nमॉड आवश्यक लोडर: {1}\n\nसीधे JavaEdition\Client\mods में डाउनलोड करें?\n(नोट: संस्करण पृथक्करण सक्षम होने पर, इस निर्देशिका के मॉड डिफ़ॉल्ट रूप से लोड नहीं होते)</s:String>
     <s:String x:Key="ModVersions.ModpackDownloadFailed">मॉडपैक डाउनलोड विफल: {0}</s:String>
     <s:String x:Key="ModVersions.DownloadingFile">फ़ाइल डाउनलोड हो रही है [{0}/{1}]: {2}</s:String>
     <s:String x:Key="ModVersions.Incomplete">निम्न फ़ाइलें डाउनलोड विफल रहीं। कृपया मैन्युअल रूप से डाउनलोड करें:\n{0}</s:String>

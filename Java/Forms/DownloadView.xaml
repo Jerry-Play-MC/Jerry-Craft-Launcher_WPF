@@ -24,6 +24,13 @@
                              IsChecked="True" Tag="Minecraft"
                              Checked="SubNav_Checked"
                              Margin="0,0,0,2"/>
+                <RadioButton x:Name="SubNavBedrock"
+                             GroupName="DownloadSubNav"
+                             Content="基岩版"
+                             Style="{StaticResource SubNavButtonStyle}"
+                             Tag="Bedrock"
+                             Checked="SubNav_Checked"
+                             Margin="0,2,0,0"/>
                 <RadioButton x:Name="SubNavMod"
                              GroupName="DownloadSubNav"
                              Content="{DynamicResource Download.Mod}"
@@ -151,6 +158,155 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+            </Grid>
+
+            <!-- 基岩版（GDK）下载安装 -->
+            <Grid x:Name="BedrockDownloadPanel" Background="White" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="24,20,24,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="基岩版"
+                                   FontSize="22" FontWeight="SemiBold"
+                                   Foreground="#333333"/>
+                        <Border Background="#E8F5E9"
+                                CornerRadius="4" Padding="6,2"
+                                Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="GDK"
+                                       FontSize="10" Foreground="#2E7D32"/>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock x:Name="BedrockLoadingText"
+                                   Text=""
+                                   FontSize="12" Foreground="#999999"
+                                   Margin="0,0,12,0"
+                                   VerticalAlignment="Center"/>
+                        <Button x:Name="BedrockRefreshButton"
+                                Content="刷新版本列表"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Height="30" Padding="14,0" FontSize="12"
+                                Click="BedrockRefresh_Click"/>
+                    </StackPanel>
+                </Grid>
+
+                <Border Grid.Row="1"
+                        Background="#F7F7F7"
+                        CornerRadius="8"
+                        Padding="12,10"
+                        Margin="24,14,24,0">
+                            <TextBlock Text="从版本库获取安装包并解包到「BedrockEdition\Client\版本号」。下载缓存会保留，取消或失败后可以直接重试。"
+                               FontSize="11" Foreground="#777777"
+                               TextWrapping="Wrap"/>
+                </Border>
+
+                <ListBox Grid.Row="2"
+                         x:Name="BedrockVersionList"
+                         Margin="24,12,24,0"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="0,1"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border Background="Transparent"
+                                                CornerRadius="6"
+                                                Padding="12,10">
+                                            <ContentPresenter/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               FontSize="13" FontWeight="SemiBold"
+                                               Foreground="#333333"/>
+                                    <TextBlock Text="{Binding Detail}"
+                                               FontSize="10" Foreground="#999999"
+                                               Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Channel}"
+                                           FontSize="11" Foreground="#888888"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,14,0"/>
+                                <Button Grid.Column="2"
+                                        Content="安装"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="28" Padding="14,0" FontSize="11"
+                                        VerticalAlignment="Center"
+                                        Click="InstallBedrockVersion_Click"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <Grid Grid.Row="3" Margin="24,12,24,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0"
+                               x:Name="BedrockInstallStatus"
+                               Text="选择一个版本开始安装。"
+                               FontSize="12" Foreground="#666666"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                    <ProgressBar Grid.Column="1"
+                                 x:Name="BedrockInstallProgress"
+                                 Width="190" Height="6"
+                                 Minimum="0" Maximum="100"
+                                 VerticalAlignment="Center"
+                                 Margin="12,0"
+                                 Visibility="Collapsed"/>
+                    <Button Grid.Column="2"
+                            x:Name="BedrockCancelButton"
+                            Content="取消安装"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Height="30" Padding="12,0" FontSize="11"
+                            Visibility="Collapsed"
+                            Click="BedrockCancel_Click"/>
+                </Grid>
+
+                <TextBox Grid.Row="4"
+                         x:Name="BedrockInstallLogBox"
+                         Margin="24,10,24,20"
+                         Height="70"
+                         Background="#FAFAFA"
+                         Foreground="#555555"
+                         BorderBrush="#E0E0E0"
+                         BorderThickness="1"
+                         IsReadOnly="True"
+                         TextWrapping="NoWrap"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Auto"
+                         FontFamily="Consolas"
+                         FontSize="11"
+                         Visibility="Collapsed"/>
             </Grid>
 
             <Grid x:Name="ModPanel" Background="White" Visibility="Collapsed">

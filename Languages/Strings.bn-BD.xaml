@@ -38,7 +38,7 @@
     <s:String x:Key="Server.Start">শুরু করুন</s:String>
     <s:String x:Key="Server.Settings">সেটিংস</s:String>
     <s:String x:Key="Server.Delete">মুছুন</s:String>
-    <s:String x:Key="Server.EmptyHint">সার্ভারটি  প্রোগ্রাম ডিরেক্টরি\Server\সার্ভারের নাম\  এ রাখুন (server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar সমর্থিত)</s:String>
+    <s:String x:Key="Server.EmptyHint">সার্ভারটি  প্রোগ্রাম ডিরেক্টরি\JavaEdition\Server\সার্ভারের নাম\  এ রাখুন (server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar সমর্থিত)</s:String>
 
     <s:String x:Key="Settings.Launcher">লঞ্চার</s:String>
     <s:String x:Key="Settings.Java">Java</s:String>
@@ -207,7 +207,7 @@
     <s:String x:Key="Common.Any">যেকোনো</s:String>
     <s:String x:Key="Common.All">সব</s:String>
 
-    <s:String x:Key="Launch.NoVersionSelected">কোনো সংস্করণ নির্বাচন করা হয়নি। অনুগ্রহ করে প্রথমে .minecraft\versions-এ একটি সংস্করণ ইনস্টল করুন।</s:String>
+    <s:String x:Key="Launch.NoVersionSelected">কোনো সংস্করণ নির্বাচন করা হয়নি। অনুগ্রহ করে প্রথমে JavaEdition\Client\versions-এ একটি সংস্করণ ইনস্টল করুন।</s:String>
     <s:String x:Key="Launch.NoRoleConfirm">এখনও কোনো অ্যাকাউন্ট তৈরি করা হয়নি। এখনই একটি তৈরি করবেন?</s:String>
     <s:String x:Key="Launch.FailedWithCode">চালু করা ব্যর্থ, exit code: {0}</s:String>
     <s:String x:Key="Launch.Error">চালু করতে ত্রুটি: {0}</s:String>
@@ -283,7 +283,7 @@
     <s:String x:Key="ModVersions.NoSavesFolder">saves ফোল্ডার পাওয়া যায়নি। প্রথমে একটি বিশ্ব তৈরি করুন।</s:String>
     <s:String x:Key="ModVersions.DatapackConfirm">ডেটাপ্যাক এখানে ডাউনলোড হবে:\n{0}\nচালিয়ে যাবেন?</s:String>
     <s:String x:Key="ModVersions.ModpackDialogDesc">মডপ্যাক এক্সট্রাক্ট করার লক্ষ্য ডিরেক্টরি নির্বাচন করুন (versions সুপারিশ করা হয়)</s:String>
-    <s:String x:Key="ModVersions.NoMatch">এই মডের প্রয়োজনীয়তার সাথে মিলে এমন কোনো সংস্করণ ইনস্ট্যান্স পাওয়া যায়নি।\n\nমডের প্রয়োজন গেম সংস্করণ: {0}\nমডের প্রয়োজন লোডার: {1}\n\nপরিবর্তে সরাসরি .minecraft\mods-এ ডাউনলোড করবেন?\n(দ্রষ্টব্য: সংস্করণ বিচ্ছিন্নতা চালু থাকলে, এই ডিরেক্টরির মডগুলো ডিফল্টভাবে লোড হয় না)</s:String>
+    <s:String x:Key="ModVersions.NoMatch">এই মডের প্রয়োজনীয়তার সাথে মিলে এমন কোনো সংস্করণ ইনস্ট্যান্স পাওয়া যায়নি।\n\nমডের প্রয়োজন গেম সংস্করণ: {0}\nমডের প্রয়োজন লোডার: {1}\n\nপরিবর্তে সরাসরি JavaEdition\Client\mods-এ ডাউনলোড করবেন?\n(দ্রষ্টব্য: সংস্করণ বিচ্ছিন্নতা চালু থাকলে, এই ডিরেক্টরির মডগুলো ডিফল্টভাবে লোড হয় না)</s:String>
     <s:String x:Key="ModVersions.ModpackDownloadFailed">মডপ্যাক ডাউনলোড ব্যর্থ: {0}</s:String>
     <s:String x:Key="ModVersions.DownloadingFile">ফাইল ডাউনলোড হচ্ছে [{0}/{1}]: {2}</s:String>
     <s:String x:Key="ModVersions.Incomplete">নিম্নলিখিত ফাইলগুলো ডাউনলোড ব্যর্থ হয়েছে। ম্যানুয়ালি ডাউনলোড করুন:\n{0}</s:String>

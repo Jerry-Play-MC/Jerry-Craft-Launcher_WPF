@@ -3,9 +3,11 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -24,10 +26,28 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private string _launchGameDir;
         private LaunchErrorAnalysis _lastLaunchAnalysis;
         private int _avatarLoadVersion;
+        private bool _isBedrockMode;
+        private bool _launchInProgress;
+        private volatile bool _bedrockLaunchErrorLogged;
+        private List<VersionInfo> _javaVersions = new List<VersionInfo>();
+        private BedrockInstanceInfo _currentBedrockInstance;
+        private BedrockAccount _bedrockAccount;
+        private CancellationTokenSource _bedrockLoginCts;
+        private BedrockDeviceCodeInfo _pendingBedrockCode;
+        private bool _bedrockLoginBusy;
+        private BedrockLinkedSession _linkedBedrockSession;
+        private string _linkedBedrockRoleUuid;
+        private Task<BedrockLinkedSession> _bedrockLinkTask;
+        private string _bedrockLinkTaskRoleUuid;
+        private string _bedrockLinkError;
+        private bool _wasBedrockAccountUiLinked;
 
         // ★ 新增：版本管理面板的数据源
         public ObservableCollection<VersionItem> VersionItems { get; } =
             new ObservableCollection<VersionItem>();
+
+        public ObservableCollection<BedrockInstanceInfo> BedrockInstances { get; } =
+            new ObservableCollection<BedrockInstanceInfo>();
 
         public LaunchView()
         {
@@ -40,6 +60,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             // ★ 新增：绑定版本管理列表
             if (VersionManageListBox != null)
                 VersionManageListBox.ItemsSource = VersionItems;
+            if (BedrockVersionList != null)
+                BedrockVersionList.ItemsSource = BedrockInstances;
             if (VersionManager != null)
             {
                 VersionManager.DefaultRequested += OnManagerDefaultRequested;
@@ -63,8 +85,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 _scanner.VersionsChanged += OnVersionsChanged;
                 _scanner.Start();
             }
+            LoadBedrockAccount();
+            InitializeBedrockMode();
             UpdateVersionLabel();
-            UpdateAvatar();
+            UpdateAvatarForEdition();
             RefreshRoleList();
         
     }
@@ -126,31 +150,40 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             Dispatcher.Invoke(() =>
             {
                 UpdateVersionLabel();
-                UpdateAvatar();
+                UpdateAvatarForEdition();
             });
         }
 
         // ★ 修改：版本扫描完成后同步刷新“版本管理”面板
         private void OnVersionsChanged(List<VersionInfo> versions)
         {
-            VersionList.ItemsSource = versions;
+            _javaVersions = versions ?? new List<VersionInfo>();
+            UpdateVersionPickerSource();
 
             string current = App.Config.CurrentVersion;
             bool exists = !string.IsNullOrEmpty(current)
-                          && versions.Any(v => v.Name == current);
+                          && _javaVersions.Any(v => v.Name == current);
 
             if (!exists)
             {
-                SetCurrentVersion(versions.Count > 0 ? versions[0].Name : null);   // ★
+                SetCurrentVersion(_javaVersions.Count > 0 ? _javaVersions[0].Name : null);   // ★
             }
 
             UpdateVersionLabel();
-            RebuildVersionManageItems(versions);   // ★ 新增
-            if (VersionManager != null) VersionManager.UpdateVersions(versions);
+            RebuildVersionManageItems(_javaVersions);   // ★ 新增
+            if (VersionManager != null) VersionManager.UpdateVersions(_javaVersions);
         }
 
         private void UpdateVersionLabel()
         {
+            if (_isBedrockMode)
+            {
+                CurrentVersionText.Text = _currentBedrockInstance == null
+                    ? "未选择基岩版实例"
+                    : _currentBedrockInstance.Name;
+                return;
+            }
+
             string v = App.Config.CurrentVersion;
             CurrentVersionText.Text = string.IsNullOrEmpty(v)
                 ? LanguageManager.Get("Launch.NoVersion")
@@ -228,7 +261,27 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void OnCurrentRoleChanged()
         {
-            Dispatcher.Invoke(UpdateAvatar);
+            Dispatcher.Invoke(new Action(() =>
+            {
+                if (_isBedrockMode)
+                {
+                    Role current = GetCurrentMicrosoftRole();
+                    if (_linkedBedrockSession != null &&
+                        (current == null ||
+                         !string.Equals(_linkedBedrockRoleUuid, current.Uuid, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        _linkedBedrockSession = null;
+                        _linkedBedrockRoleUuid = null;
+                        _bedrockLinkError = null;
+                    }
+                    UpdateBedrockAccountUi();
+                    KickBedrockLinkedResolution();
+                }
+                else
+                {
+                    UpdateAvatarForEdition();
+                }
+            }));
         }
 
         private async void UpdateAvatar()
@@ -270,6 +323,37 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 AvatarBorder.Background = Brushes.Transparent;
             }
             catch (Exception ex) { App.AppLog.RecordCaught(ex, "LaunchView.UpdateAvatar"); }
+        }
+
+        private void UpdateAvatarForEdition()
+        {
+            if (!_isBedrockMode)
+            {
+                UpdateAvatar();
+                return;
+            }
+
+            // 让仍在加载的 Java 头像请求失效。
+            _avatarLoadVersion++;
+            AvatarImage.Visibility = Visibility.Collapsed;
+            AvatarImage.Source = null;
+            AvatarText.Visibility = Visibility.Visible;
+            AvatarBorder.CornerRadius = new CornerRadius(36);
+            AvatarBorder.Background = new SolidColorBrush(Color.FromRgb(0x2E, 0x7D, 0x32));
+
+            Role microsoftRole = GetCurrentMicrosoftRole();
+            string gamertag = GetActiveBedrockDisplayName();
+            if (string.IsNullOrEmpty(gamertag))
+            {
+                AvatarText.Text = "B";
+                RoleNameText.Text = microsoftRole != null ? "Xbox 账号" : "基岩版未登录";
+            }
+            else
+            {
+                AvatarText.Text = char.ToUpperInvariant(gamertag[0]).ToString();
+                RoleNameText.Text = gamertag;
+            }
+            RoleTypeText.Text = microsoftRole != null ? "Xbox 账号 · 自动关联" : "Xbox 账号";
         }
 
         private static Color GetAvatarColor(string username)
@@ -570,6 +654,19 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     try
     {
 
+            if (_isBedrockMode)
+            {
+                var bedrockItem = (sender as ListBoxItem)?.DataContext as BedrockInstanceInfo;
+                if (bedrockItem == null) return;
+
+                _currentBedrockInstance = bedrockItem;
+                SettingsManager.SetCurrentBedrockInstancePath(bedrockItem.Path);
+                UpdateVersionLabel();
+                VersionPopup.IsOpen = false;
+                e.Handled = true;
+                return;
+            }
+
             var item = (sender as ListBoxItem)?.DataContext as VersionInfo;
             if (item == null) return;
 
@@ -612,6 +709,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     try
     {
 
+            if (_isBedrockMode)
+            {
+                await LaunchBedrockAsync();
+                return;
+            }
+
             string version = App.Config.CurrentVersion;
             if (string.IsNullOrEmpty(version))
             {
@@ -630,10 +733,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 return;
             }
 
+            _launchInProgress = true;
             LaunchButton.IsEnabled = false;
             VersionPickerButton.IsEnabled = false;
 
-            LaunchLogPanel.Visibility = Visibility.Visible;
+            ShowLaunchLogPanel();
             LaunchLogBox.Clear();
             _launchRawLog.Clear();
             _launchHadFailure = false;
@@ -733,6 +837,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     ShowLaunchErrorAnalysis(exitCode);
                 }
+                else
+                {
+                    HideLaunchLogPanel();
+                }
             }
             catch (Exception ex)
             {
@@ -748,8 +856,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             finally
             {
+                _launchInProgress = false;
                 LaunchButton.IsEnabled = true;
                 VersionPickerButton.IsEnabled = true;
+                UpdateEditionSwitchVisibility();
             }
         
     }
@@ -822,6 +932,788 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     UpdateVersionLabel();
                 };
                 timer.Start();
+            }
+        }
+
+        // ============================================================
+        //   Java / 基岩版切换与基岩版实例
+        // ============================================================
+
+        private void InitializeBedrockMode()
+        {
+            _isBedrockMode = string.Equals(SettingsManager.GetCurrentEdition(), "Bedrock",
+                StringComparison.OrdinalIgnoreCase);
+            RefreshBedrockInstances(SettingsManager.GetCurrentBedrockInstancePath());
+            ApplyEditionMode();
+        }
+
+        private void RefreshBedrockInstances(string preferredPath = null)
+        {
+            string wanted = preferredPath ?? (_currentBedrockInstance == null ? null : _currentBedrockInstance.Path);
+            if (string.IsNullOrEmpty(wanted))
+                wanted = SettingsManager.GetCurrentBedrockInstancePath();
+
+            List<BedrockInstanceInfo> instances;
+            try
+            {
+                instances = BedrockService.ScanInstances();
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 扫描基岩版实例失败");
+                instances = new List<BedrockInstanceInfo>();
+            }
+
+            BedrockInstances.Clear();
+            foreach (BedrockInstanceInfo item in instances)
+                BedrockInstances.Add(item);
+
+            BedrockInstanceInfo match = null;
+            if (!string.IsNullOrEmpty(wanted))
+            {
+                match = BedrockInstances.FirstOrDefault(i =>
+                    string.Equals(i.Path, wanted, StringComparison.OrdinalIgnoreCase));
+            }
+            _currentBedrockInstance = match ?? (BedrockInstances.Count > 0 ? BedrockInstances[0] : null);
+
+            if (_currentBedrockInstance != null &&
+                !string.Equals(_currentBedrockInstance.Path, SettingsManager.GetCurrentBedrockInstancePath(),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                SettingsManager.SetCurrentBedrockInstancePath(_currentBedrockInstance.Path);
+            }
+
+            if (BedrockInstanceCountText != null)
+                BedrockInstanceCountText.Text = BedrockInstances.Count.ToString();
+            if (BedrockEmptyText != null)
+                BedrockEmptyText.Visibility = BedrockInstances.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            UpdateVersionLabel();
+            UpdateVersionPickerSource();
+        }
+
+        private void UpdateVersionPickerSource()
+        {
+            if (VersionList == null) return;
+            if (_isBedrockMode)
+                VersionList.ItemsSource = BedrockInstances;
+            else
+                VersionList.ItemsSource = _javaVersions;
+        }
+
+        // ============================================================
+        //  基岩版 Xbox 账号
+        // ============================================================
+
+        private void LoadBedrockAccount()
+        {
+            _bedrockAccount = BedrockAccountStore.Load(null);
+            UpdateBedrockAccountUi();
+        }
+
+        private Role GetCurrentMicrosoftRole()
+        {
+            Role role = RoleManager.Current;
+            return role != null && role.IsMicrosoft && !string.IsNullOrEmpty(role.RefreshToken)
+                ? role
+                : null;
+        }
+
+        private BedrockLinkedSession GetMatchingLinkedSession(Role role)
+        {
+            if (role == null || _linkedBedrockSession == null) return null;
+            return string.Equals(_linkedBedrockRoleUuid, role.Uuid, StringComparison.OrdinalIgnoreCase)
+                ? _linkedBedrockSession
+                : null;
+        }
+
+        private string GetActiveBedrockDisplayName()
+        {
+            Role role = GetCurrentMicrosoftRole();
+            if (role != null)
+            {
+                BedrockLinkedSession linked = GetMatchingLinkedSession(role);
+                if (linked != null) return linked.Gamertag;
+                if (role.Bedrock != null && !string.IsNullOrEmpty(role.Bedrock.Gamertag))
+                    return role.Bedrock.Gamertag;
+                return role.Username;
+            }
+            return _bedrockAccount == null ? null : _bedrockAccount.Gamertag;
+        }
+
+        private bool IsCurrentMicrosoftRole(Role role)
+        {
+            Role current = RoleManager.Current;
+            return role != null && current != null && current.IsMicrosoft &&
+                   string.Equals(current.Uuid, role.Uuid, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void KickBedrockLinkedResolution()
+        {
+            if (!_isBedrockMode) return;
+            Role role = GetCurrentMicrosoftRole();
+            if (role == null) return;
+            BedrockLinkedSession existing = GetMatchingLinkedSession(role);
+            if (existing != null && existing.ExpiresUtc > DateTime.UtcNow.AddMinutes(2)) return;
+            _ = EnsureLinkedBedrockSessionAsync(false, CancellationToken.None);
+        }
+
+        private async Task<BedrockLinkedSession> EnsureLinkedBedrockSessionAsync(bool force,
+            CancellationToken cancellationToken)
+        {
+            if (!_isBedrockMode) return null;
+            Role role = GetCurrentMicrosoftRole();
+            if (role == null) return null;
+
+            BedrockLinkedSession existing = GetMatchingLinkedSession(role);
+            if (!force && existing != null && existing.ExpiresUtc > DateTime.UtcNow.AddMinutes(2))
+                return existing;
+            if (_bedrockLinkTask != null &&
+                string.Equals(_bedrockLinkTaskRoleUuid, role.Uuid, StringComparison.OrdinalIgnoreCase) &&
+                !_bedrockLinkTask.IsCompleted)
+            {
+                try { return await _bedrockLinkTask; }
+                catch (Exception) { return null; }
+            }
+
+            _bedrockLinkError = null;
+            _bedrockLinkTaskRoleUuid = role.Uuid;
+            Task<BedrockLinkedSession> task =
+                BedrockAuthService.CreateLinkedSessionFromMicrosoftRoleAsync(role, cancellationToken);
+            _bedrockLinkTask = task;
+            if (_isBedrockMode) UpdateBedrockAccountUi();
+
+            try
+            {
+                BedrockLinkedSession session = await task;
+                if (IsCurrentMicrosoftRole(role))
+                {
+                    _linkedBedrockSession = session;
+                    _linkedBedrockRoleUuid = role.Uuid;
+                    _bedrockLinkError = null;
+                    return session;
+                }
+                return null;
+            }
+            catch (Exception ex)
+            {
+                if (IsCurrentMicrosoftRole(role))
+                {
+                    _linkedBedrockSession = null;
+                    _linkedBedrockRoleUuid = null;
+                    _bedrockLinkError = ex.Message;
+                }
+                App.AppLog.RecordCaught(ex, "LaunchView: 当前 Microsoft 账号自动关联 Xbox 失败");
+                return null;
+            }
+            finally
+            {
+                if (object.ReferenceEquals(_bedrockLinkTask, task)) _bedrockLinkTask = null;
+                if (_isBedrockMode) UpdateBedrockAccountUi();
+            }
+        }
+
+        private void UpdateBedrockAccountUi()
+        {
+            Role linkedRole = GetCurrentMicrosoftRole();
+            bool linkedMode = linkedRole != null;
+            BedrockLinkedSession linked = GetMatchingLinkedSession(linkedRole);
+
+            if (linkedMode)
+            {
+                BedrockAccount cached = linkedRole.Bedrock;
+                string displayName = linked != null ? linked.Gamertag :
+                    (cached != null && !string.IsNullOrEmpty(cached.Gamertag) ? cached.Gamertag : linkedRole.Username);
+                string xuid = linked != null ? linked.Xuid :
+                    (cached != null && !string.IsNullOrEmpty(cached.Xuid) ? cached.Xuid : linkedRole.Xuid);
+                string entitlementStatus = linked != null ? linked.BedrockEntitlement :
+                    (cached == null ? null : cached.BedrockEntitlement);
+
+                if (BedrockAccountNameText != null)
+                    BedrockAccountNameText.Text = string.IsNullOrEmpty(displayName) ? "Xbox 账号" : displayName;
+                if (BedrockAccountXuidText != null)
+                {
+                    if (string.IsNullOrEmpty(xuid))
+                    {
+                        BedrockAccountXuidText.Text = "";
+                    }
+                    else
+                    {
+                        string entitlement;
+                        if (string.Equals(entitlementStatus, "Owned", StringComparison.OrdinalIgnoreCase))
+                            entitlement = "已拥有 Bedrock";
+                        else if (string.Equals(entitlementStatus, "NotOwned", StringComparison.OrdinalIgnoreCase))
+                            entitlement = "未检测到 Bedrock 授权，不会注入登录会话";
+                        else
+                            entitlement = "Bedrock 授权状态未确认";
+                        BedrockAccountXuidText.Text = "XUID " + xuid + " · " + entitlement;
+                    }
+                }
+                if (BedrockLoginStatusText != null)
+                {
+                    if (linked != null)
+                        BedrockLoginStatusText.Text = "已从当前 Java 版 Microsoft 账号自动关联 Xbox 账号，无需再次登录。";
+                    else if (!string.IsNullOrEmpty(_bedrockLinkError))
+                        BedrockLoginStatusText.Text = "自动关联失败：" + _bedrockLinkError;
+                    else
+                        BedrockLoginStatusText.Text = "";
+                }
+
+                if (BedrockLoginButton != null)
+                {
+                    BedrockLoginButton.Visibility = Visibility.Collapsed;
+                    BedrockLoginButton.IsEnabled = false;
+                }
+                if (BedrockCancelLoginButton != null)
+                    BedrockCancelLoginButton.Visibility = Visibility.Collapsed;
+                if (BedrockLogoutButton != null)
+                    BedrockLogoutButton.Visibility = Visibility.Collapsed;
+                if (BedrockDeviceCodePanel != null)
+                    BedrockDeviceCodePanel.Visibility = Visibility.Collapsed;
+
+                _wasBedrockAccountUiLinked = true;
+                UpdateAvatarForEdition();
+                return;
+            }
+
+            if (_wasBedrockAccountUiLinked && !_bedrockLoginBusy && BedrockLoginStatusText != null)
+                BedrockLoginStatusText.Text = "";
+            _wasBedrockAccountUiLinked = false;
+
+            if (BedrockAccountNameText != null)
+            {
+                BedrockAccountNameText.Text = _bedrockAccount == null
+                    ? "未登录"
+                    : _bedrockAccount.Gamertag;
+            }
+            if (BedrockAccountXuidText != null)
+            {
+                if (_bedrockAccount == null)
+                {
+                    BedrockAccountXuidText.Text = "请先登录你的 Microsoft / Xbox 账号";
+                }
+                else
+                {
+                    string entitlement;
+                    if (string.Equals(_bedrockAccount.BedrockEntitlement, "Owned",
+                            StringComparison.OrdinalIgnoreCase))
+                        entitlement = "已拥有 Bedrock";
+                    else if (string.Equals(_bedrockAccount.BedrockEntitlement, "NotOwned",
+                                 StringComparison.OrdinalIgnoreCase))
+                        entitlement = "未检测到 Bedrock 授权，不会注入登录会话";
+                    else
+                        entitlement = "Bedrock 授权状态未确认";
+                    BedrockAccountXuidText.Text =
+                        "XUID " + (_bedrockAccount.Xuid ?? "未知") + " · " + entitlement;
+                }
+            }
+            if (BedrockLoginButton != null)
+            {
+                BedrockLoginButton.Visibility = Visibility.Visible;
+                BedrockLoginButton.IsEnabled = !_bedrockLoginBusy;
+                BedrockLoginButton.Content = _bedrockLoginBusy
+                    ? "正在登录..."
+                    : (_bedrockAccount == null ? "登录 Microsoft 账号" : "重新登录");
+            }
+            if (BedrockCancelLoginButton != null)
+                BedrockCancelLoginButton.Visibility = _bedrockLoginBusy
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            if (BedrockLogoutButton != null)
+            {
+                BedrockLogoutButton.Visibility = (!_bedrockLoginBusy && _bedrockAccount != null)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+                BedrockLogoutButton.IsEnabled = !_bedrockLoginBusy;
+            }
+
+            UpdateAvatarForEdition();
+        }
+
+        private async void BedrockLoginButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_bedrockLoginBusy) return;
+            _bedrockLoginBusy = true;
+            _pendingBedrockCode = null;
+            _bedrockLoginCts = new CancellationTokenSource();
+            BedrockDeviceCodePanel.Visibility = Visibility.Collapsed;
+            BedrockLoginStatusText.Text = "正在向 Microsoft 申请设备登录代码...";
+            UpdateBedrockAccountUi();
+
+            try
+            {
+                BedrockDeviceCodeInfo code = await BedrockAuthService.RequestDeviceCodeAsync(
+                    _bedrockLoginCts.Token).ConfigureAwait(false);
+                _pendingBedrockCode = code;
+                Dispatcher.Invoke(new Action(() =>
+                {
+                    BedrockVerificationUriText.Text = code.VerificationUri;
+                    BedrockUserCodeText.Text = code.UserCode;
+                    BedrockDeviceCodePanel.Visibility = Visibility.Visible;
+                    BedrockLoginStatusText.Text =
+                        "请在浏览器打开上面的页面并输入设备代码。授权完成后，这里会自动继续登录。";
+                }));
+
+                BedrockAccount account = await BedrockAuthService.PollForAccountAsync(code,
+                    _bedrockLoginCts.Token).ConfigureAwait(false);
+                BedrockAccountStore.Save(account, null);
+                Dispatcher.Invoke(new Action(() =>
+                {
+                    _bedrockAccount = account;
+                    if (string.Equals(account.BedrockEntitlement, "NotOwned",
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        BedrockLoginStatusText.Text = "登录成功：" + account.Gamertag +
+                                                      "。微软账号已自动关联到 Xbox，但这个账号没有检测到 Bedrock 游戏授权，" +
+                                                      "启动时不会注入登录会话。";
+                    }
+                    else if (string.Equals(account.BedrockEntitlement, "Unknown",
+                                 StringComparison.OrdinalIgnoreCase))
+                    {
+                        BedrockLoginStatusText.Text = "登录成功：" + account.Gamertag +
+                                                      "。已自动获取 Xbox 关联账号；Bedrock 授权状态暂时无法确认，" +
+                                                      "启动时仍会尝试使用这个账号。";
+                    }
+                    else
+                    {
+                        BedrockLoginStatusText.Text = "登录成功：" + account.Gamertag +
+                                                      "。已自动获取 Xbox 关联账号并确认拥有 Bedrock，" +
+                                                      "下次启动时会注入这个 Xbox 会话。";
+                    }
+                }));
+            }
+            catch (OperationCanceledException)
+            {
+                Dispatcher.Invoke(new Action(() =>
+                {
+                    BedrockLoginStatusText.Text = "已取消登录。";
+                }));
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 基岩版 Xbox 登录失败");
+                Dispatcher.Invoke(new Action(() =>
+                {
+                    BedrockLoginStatusText.Text = "登录失败：" + ex.Message;
+                }));
+            }
+            finally
+            {
+                _bedrockLoginBusy = false;
+                _pendingBedrockCode = null;
+                if (_bedrockLoginCts != null)
+                {
+                    _bedrockLoginCts.Dispose();
+                    _bedrockLoginCts = null;
+                }
+                Dispatcher.Invoke(new Action(() =>
+                {
+                    BedrockDeviceCodePanel.Visibility = Visibility.Collapsed;
+                    UpdateBedrockAccountUi();
+                }));
+            }
+        }
+
+        private void BedrockCancelLogin_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_bedrockLoginCts != null)
+                {
+                    _bedrockLoginCts.Cancel();
+                    BedrockLoginStatusText.Text = "正在取消登录...";
+                }
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 取消基岩版登录失败");
+            }
+        }
+
+        private void BedrockLogoutButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_bedrockLoginBusy) return;
+                if (!EmbeddedDialogHost.Confirm("注销基岩版账号",
+                        "将删除本机保存的 Microsoft 登录令牌。\n\n已安装的基岩版实例不受影响，但下次启动不会再自动注入这个 Xbox 账号。是否注销？"))
+                    return;
+                BedrockAccountStore.Clear();
+                _bedrockAccount = null;
+                _pendingBedrockCode = null;
+                BedrockDeviceCodePanel.Visibility = Visibility.Collapsed;
+                BedrockLoginStatusText.Text = "已注销。";
+                UpdateBedrockAccountUi();
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 注销基岩版账号失败");
+                EmbeddedDialogHost.ShowMessage("注销失败", ex.Message);
+            }
+        }
+
+        private void BedrockCopyUserCode_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_pendingBedrockCode == null) return;
+                Clipboard.SetText(_pendingBedrockCode.UserCode);
+                BedrockLoginStatusText.Text = "设备代码已复制。";
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 复制基岩版设备代码失败");
+            }
+        }
+
+        private void BedrockOpenVerification_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_pendingBedrockCode == null ||
+                    string.IsNullOrEmpty(_pendingBedrockCode.VerificationUri)) return;
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = _pendingBedrockCode.VerificationUri,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 打开基岩版登录页面失败");
+                EmbeddedDialogHost.ShowMessage("打开页面失败", ex.Message);
+            }
+        }
+
+        private void ApplyEditionMode()
+        {
+            if (VersionPopup != null) VersionPopup.IsOpen = false;
+            if (VersionManager != null)
+                VersionManager.Visibility = _isBedrockMode ? Visibility.Collapsed : Visibility.Visible;
+            if (BedrockVersionPanel != null)
+                BedrockVersionPanel.Visibility = _isBedrockMode ? Visibility.Visible : Visibility.Collapsed;
+            if (BedrockAccountPanel != null)
+                BedrockAccountPanel.Visibility = _isBedrockMode ? Visibility.Visible : Visibility.Collapsed;
+            if (_isBedrockMode && VersionSettingsPanel != null)
+                VersionSettingsPanel.Visibility = Visibility.Collapsed;
+
+            UpdateVersionPickerSource();
+            UpdateVersionLabel();
+            UpdateBedrockAccountUi();
+            KickBedrockLinkedResolution();
+            UpdateEditionSwitchVisibility();
+        }
+
+        private void UpdateEditionSwitchVisibility()
+        {
+            if (EditionSwitchButton == null) return;
+            EditionSwitchButton.Visibility = (!_launchInProgress &&
+                                               LaunchLogPanel.Visibility != Visibility.Visible)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private void ShowLaunchLogPanel()
+        {
+            LaunchLogPanel.Visibility = Visibility.Visible;
+            UpdateEditionSwitchVisibility();
+        }
+
+        private void HideLaunchLogPanel()
+        {
+            LaunchLogPanel.Visibility = Visibility.Collapsed;
+            UpdateEditionSwitchVisibility();
+        }
+
+        private void EditionSwitchButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_launchInProgress) return;
+                _isBedrockMode = !_isBedrockMode;
+                SettingsManager.SetCurrentEdition(_isBedrockMode ? "Bedrock" : "Java");
+                if (_isBedrockMode)
+                    RefreshBedrockInstances(SettingsManager.GetCurrentBedrockInstancePath());
+                ApplyEditionMode();
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 切换 Java/基岩版失败");
+                EmbeddedDialogHost.ShowMessage("切换失败", ex.Message);
+            }
+        }
+
+        private async Task LaunchBedrockAsync()
+        {
+            if (_currentBedrockInstance == null || !Directory.Exists(_currentBedrockInstance.Path))
+            {
+                EmbeddedDialogHost.ShowMessage("尚未安装基岩版",
+                    "还没有可启动的基岩版实例。\n请先到「下载 → 基岩版」安装一个版本。");
+                return;
+            }
+
+            BedrockInstanceInfo instance = _currentBedrockInstance;
+            _launchInProgress = true;
+            _bedrockLaunchErrorLogged = false;
+            LaunchButton.IsEnabled = false;
+            VersionPickerButton.IsEnabled = false;
+            ShowLaunchLogPanel();
+            LaunchLogBox.Clear();
+            _launchRawLog.Clear();
+            _launchHadFailure = false;
+            _lastLaunchAnalysis = null;
+            _launchStartedUtc = DateTime.UtcNow;
+            _launchGameDir = instance.Path;
+            if (AnalyzeErrorButton != null)
+                AnalyzeErrorButton.Visibility = Visibility.Collapsed;
+
+            bool succeeded = false;
+            Process process = null;
+            byte[] sessionPayload = null;
+            try
+            {
+                AppendBedrockLaunchLog("[Launcher] 启动基岩版实例：" + instance.Path);
+                var log = new BedrockLog(AppendBedrockLaunchLog);
+                Role microsoftRole = GetCurrentMicrosoftRole();
+                BedrockLinkedSession linkedSession = null;
+                bool canUseManualAccount = true;
+                if (microsoftRole != null)
+                {
+                    AppendBedrockLaunchLog("[Launcher] 使用当前 Microsoft 账号自动关联 Xbox 登录会话。");
+                    linkedSession = await EnsureLinkedBedrockSessionAsync(false, CancellationToken.None);
+                    if (linkedSession != null)
+                    {
+                        canUseManualAccount = false;
+                        if (string.Equals(linkedSession.BedrockEntitlement, "NotOwned",
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            AppendBedrockLaunchLog("[Launcher] Xbox 账号 " + linkedSession.Gamertag +
+                                                   " 未检测到 Bedrock 游戏授权，已跳过 Xbox 会话注入。");
+                        }
+                        else if (linkedSession.SessionPayload != null)
+                        {
+                            // 会话会被缓存到过期；本次启动使用副本，退出后只清理副本。
+                            sessionPayload = (byte[])linkedSession.SessionPayload.Clone();
+                            AppendBedrockLaunchLog("[Launcher] 已自动关联 Xbox 账号：" +
+                                                   linkedSession.Gamertag + " (XUID " + linkedSession.Xuid +
+                                                   ")，Xbox 登录会话已就绪。");
+                        }
+                        else
+                        {
+                            AppendBedrockLaunchLog("[Launcher] 当前 Microsoft 账号没有可用的 Xbox 登录会话。");
+                        }
+                    }
+                    else
+                    {
+                        AppendBedrockLaunchLog("[Launcher] 当前 Microsoft 账号自动关联失败：" +
+                                               (_bedrockLinkError ?? "未知错误") + "，改查独立基岩版账号。");
+                    }
+                }
+
+                if (canUseManualAccount && _bedrockAccount != null &&
+                    string.Equals(_bedrockAccount.BedrockEntitlement, "NotOwned",
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    AppendBedrockLaunchLog("[Launcher] Microsoft 账号 " + _bedrockAccount.Gamertag +
+                                           " 未检测到 Bedrock 游戏授权，已跳过 Xbox 会话注入。");
+                }
+                else if (canUseManualAccount && _bedrockAccount != null)
+                {
+                    AppendBedrockLaunchLog("[Launcher] 正在准备 Xbox 登录会话：" +
+                                           (_bedrockAccount.Gamertag ?? "未知玩家"));
+                    sessionPayload = await BedrockAuthService.CreateSessionPayloadAsync(_bedrockAccount,
+                        CancellationToken.None);
+                    AppendBedrockLaunchLog("[Launcher] Xbox 登录会话已就绪，将注入游戏进程。");
+                }
+                else if (sessionPayload == null)
+                {
+                    AppendBedrockLaunchLog("[Launcher] 本次没有可注入的 Xbox 账号会话，按游戏默认账号启动。");
+                }
+
+                process = await Task.Run(() => BedrockService.Launch(instance, sessionPayload, log));
+
+                await Task.Run(() => process.WaitForExit());
+                int exitCode = 0;
+                bool hasExitCode = true;
+                try
+                {
+                    exitCode = process.ExitCode;
+                }
+                catch (InvalidOperationException)
+                {
+                    hasExitCode = false;
+                }
+
+                // 让运行日志回调先回到 UI 线程，再判断本次启动有没有记录错误。
+                await Dispatcher.InvokeAsync(new Action(() => { }), DispatcherPriority.Background);
+
+                bool processOk = !hasExitCode || exitCode == 0;
+                succeeded = processOk && !_bedrockLaunchErrorLogged && !_launchHadFailure;
+                if (!succeeded)
+                {
+                    string exitText = hasExitCode ? "退出码 " + exitCode : "退出码未知";
+                    AppendBedrockLaunchLog("[Launcher] 基岩版已退出（" + exitText + "），运行日志已保留。");
+                    EmbeddedDialogHost.ShowMessage("基岩版已退出",
+                        "游戏进程已结束（" + exitText + "）。\n\n" +
+                        (_bedrockLaunchErrorLogged || _launchHadFailure
+                            ? "运行期间记录了错误，完整内容见运行日志。"
+                            : "进程返回了非零退出码，完整内容见运行日志。"));
+                }
+            }
+            catch (Exception ex)
+            {
+                _launchHadFailure = true;
+                App.AppLog.RecordCaught(ex, "LaunchView: 启动基岩版失败，实例=" + instance.Path);
+                AppendBedrockLaunchLog("[Launcher] 启动失败：" + ex.GetType().Name + ": " + ex.Message);
+                EmbeddedDialogHost.ShowMessage("基岩版启动失败", ex.GetType().Name + ": " + ex.Message);
+            }
+            finally
+            {
+                if (sessionPayload != null) Array.Clear(sessionPayload, 0, sessionPayload.Length);
+                if (process != null) process.Dispose();
+                _launchInProgress = false;
+                LaunchButton.IsEnabled = true;
+                VersionPickerButton.IsEnabled = true;
+                UpdateVersionLabel();
+                if (succeeded)
+                {
+                    HideLaunchLogPanel();
+                }
+                else
+                {
+                    UpdateEditionSwitchVisibility();
+                }
+            }
+        }
+
+        private void AppendBedrockLaunchLog(string line)
+        {
+            if (string.IsNullOrEmpty(line)) return;
+            if (line.StartsWith("[Bedrock] 错误:", StringComparison.Ordinal))
+                _bedrockLaunchErrorLogged = true;
+
+            Action append = () =>
+            {
+                AppendRawLaunchLog(line);
+                if (LaunchLogPanel.Visibility == Visibility.Visible)
+                {
+                    LaunchLogBox.AppendText(line + Environment.NewLine);
+                    LaunchLogBox.ScrollToEnd();
+                }
+            };
+
+            if (Dispatcher.CheckAccess())
+            {
+                append();
+            }
+            else
+            {
+                try
+                {
+                    Dispatcher.BeginInvoke(append);
+                }
+                catch (TaskCanceledException)
+                {
+                    // 窗口关闭时忽略迟到的运行日志。
+                }
+            }
+        }
+
+        private void RefreshBedrockVersions_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                RefreshBedrockInstances();
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 刷新基岩版实例失败");
+                EmbeddedDialogHost.ShowMessage("刷新失败", ex.Message);
+            }
+        }
+
+        private void SetBedrockDefault_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var info = (sender as FrameworkElement)?.DataContext as BedrockInstanceInfo;
+                if (info == null) return;
+                _currentBedrockInstance = info;
+                SettingsManager.SetCurrentBedrockInstancePath(info.Path);
+                UpdateVersionLabel();
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 设置基岩版默认实例失败");
+            }
+        }
+
+        private void OpenBedrockFolder_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var info = (sender as FrameworkElement)?.DataContext as BedrockInstanceInfo;
+                if (info == null || !Directory.Exists(info.Path)) return;
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = "\"" + info.Path + "\"",
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 打开基岩版实例目录失败");
+                EmbeddedDialogHost.ShowMessage("打开目录失败", ex.Message);
+            }
+        }
+
+        private async void DeleteBedrockInstance_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var info = (sender as FrameworkElement)?.DataContext as BedrockInstanceInfo;
+                if (info == null) return;
+
+                string root = Path.GetFullPath(BedrockService.VersionsRoot)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                    + Path.DirectorySeparatorChar;
+                string full = Path.GetFullPath(info.Path)
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                    + Path.DirectorySeparatorChar;
+                if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || full == root)
+                {
+                    EmbeddedDialogHost.ShowMessage("无法删除", "该目录不在基岩版实例根目录下，已拒绝删除。");
+                    return;
+                }
+
+                if (!EmbeddedDialogHost.Confirm("删除基岩版实例",
+                        "确定删除「" + info.Name + "」吗？\n\n" + info.Path +
+                        "\n\n实例目录里的存档和隔离数据会一并删除，且无法恢复。"))
+                    return;
+
+                bool removedCurrent = _currentBedrockInstance != null &&
+                                      string.Equals(_currentBedrockInstance.Path, info.Path,
+                                          StringComparison.OrdinalIgnoreCase);
+                try
+                {
+                    await Task.Run(() => Directory.Delete(info.Path.TrimEnd(
+                        Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), true));
+                }
+                catch (Exception ex)
+                {
+                    EmbeddedDialogHost.ShowMessage("删除失败", ex.Message);
+                    return;
+                }
+
+                if (removedCurrent)
+                    SettingsManager.SetCurrentBedrockInstancePath(null);
+                RefreshBedrockInstances(removedCurrent ? null : _currentBedrockInstance?.Path);
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "LaunchView: 删除基岩版实例失败");
+                EmbeddedDialogHost.ShowMessage("删除失败", ex.Message);
             }
         }
 
@@ -916,7 +1808,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     try
     {
 
-            LaunchLogPanel.Visibility = Visibility.Collapsed;
+            HideLaunchLogPanel();
         
     }
     catch (System.OperationCanceledException __jclCancel)
@@ -1358,13 +2250,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (!(sender is Button btn) || !(btn.DataContext is VersionItem item))
                 return;
 
+            string versionsDirectory = Path.Combine(LauncherLayout.Current.JavaClient, "versions");
             string confirmText = item.IsDefault
                 ? $"「{item.Name}」是当前默认版本。\n" +
                   "删除后启动器会自动切换到版本列表中的其他版本；\n" +
                   "若列表变空，请重新导入版本。\n\n" +
-                  "该操作会删除 .minecraft/versions 下的同名文件夹，不可撤销。\n\n确定要删除吗？"
+                  "该操作会删除 " + versionsDirectory + " 下的同名文件夹，不可撤销。\n\n确定要删除吗？"
                 : $"确定要删除版本「{item.Name}」吗？\n" +
-                  "该操作会删除 .minecraft/versions 下的同名文件夹，不可撤销。";
+                  "该操作会删除 " + versionsDirectory + " 下的同名文件夹，不可撤销。";
 
             bool result = EmbeddedDialogHost.Confirm("删除版本", confirmText);
 

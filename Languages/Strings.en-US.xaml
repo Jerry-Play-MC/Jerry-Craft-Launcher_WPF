@@ -73,7 +73,7 @@
     <s:String x:Key="ServerCore.Footer">Downloads are verified automatically; if the source provides SHA256/SHA1 and verification fails, you will be prompted to download again.</s:String>
     <s:String x:Key="ServerCore.BuildAuto">Latest stable build (auto)</s:String>
     <s:String x:Key="ServerCore.BuildAutoAny">Latest build (auto)</s:String>
-    <s:String x:Key="Server.EmptyHint">Place a server in  Program Dir\Server\YourServerName\  (supports server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar). The list labels each instance as Vanilla, Plugin Server, or Modded Server. Plugin and modded servers cannot share one folder.</s:String>
+    <s:String x:Key="Server.EmptyHint">Place a server in  Program Dir\JavaEdition\Server\YourServerName\  (supports server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar). The list labels each instance as Vanilla, Plugin Server, or Modded Server. Plugin and modded servers cannot share one folder.</s:String>
 
     <s:String x:Key="Settings.Launcher">Launcher</s:String>
     <s:String x:Key="Settings.Java">Java</s:String>
@@ -218,7 +218,7 @@
     <s:String x:Key="ModVersions.SaveAllAsTitle">Choose a folder (all files are placed directly inside)</s:String>
     <s:String x:Key="ModVersions.SelectInstancesTitle">Choose instances</s:String>
     <s:String x:Key="ModVersions.SelectInstances">Install for which instances (multi-select, downloaded only once):</s:String>
-    <s:String x:Key="ModVersions.GlobalMods">Global mods (.minecraft/mods)</s:String>
+    <s:String x:Key="ModVersions.GlobalMods">Global mods (JavaEdition\Client\mods)</s:String>
     <s:String x:Key="ModVersions.NoInstanceSelected">Select at least one instance</s:String>
     <s:String x:Key="ModVersions.InstallDoneTo">Done ({0} files copied)</s:String>
     <s:String x:Key="Task.Stage.CopyToInstances">Copy to instances</s:String>
@@ -232,7 +232,7 @@
     <s:String x:Key="Task.CompleteDeps">Complete dependencies: {0}</s:String>
     <s:String x:Key="Task.InstallFile">Install {0}</s:String>
     <s:String x:Key="Task.Stage.DownloadFile">Download file</s:String>
-    <s:String x:Key="ModVersions.GlobalTarget">Global folder (.minecraft/mods)</s:String>
+    <s:String x:Key="ModVersions.GlobalTarget">Global folder (JavaEdition\Client\mods)</s:String>
     <s:String x:Key="ModVersions.AllVersions">All versions</s:String>
     <s:String x:Key="ModVersions.TitlePrefix">Versions:</s:String>
     <s:String x:Key="ModVersions.Loading">Loading versions...</s:String>
@@ -296,7 +296,7 @@
     <s:String x:Key="Common.Any">Any</s:String>
     <s:String x:Key="Common.All">All</s:String>
 
-    <s:String x:Key="Launch.NoVersionSelected">No version selected. Please install a version under .minecraft\versions first.</s:String>
+    <s:String x:Key="Launch.NoVersionSelected">No version selected. Please install a version under JavaEdition\Client\versions first.</s:String>
     <s:String x:Key="Launch.NoRoleConfirm">No account created yet. Create one now?</s:String>
     <s:String x:Key="Launch.FailedWithCode">Launch failed, exit code: {0}</s:String>
     <s:String x:Key="Launch.Error">Launch error: {0}</s:String>
@@ -375,7 +375,7 @@
     <s:String x:Key="ModVersions.NoSavesFolder">saves folder not found. Create a world first.</s:String>
     <s:String x:Key="ModVersions.DatapackConfirm">Download datapack to:\n{0}\nContinue?</s:String>
     <s:String x:Key="ModVersions.ModpackDialogDesc">Choose the modpack extraction target directory (versions recommended)</s:String>
-    <s:String x:Key="ModVersions.NoMatch">No matching version instance found for this mod.\n\nMod requires game version: {0}\nMod requires loader: {1}\n\nDownload directly to .minecraft\mods instead?\n(Note: when version isolation is enabled, mods in this directory are not loaded by default)</s:String>
+    <s:String x:Key="ModVersions.NoMatch">No matching version instance found for this mod.\n\nMod requires game version: {0}\nMod requires loader: {1}\n\nDownload directly to JavaEdition\Client\mods instead?\n(Note: when version isolation is enabled, mods in this directory are not loaded by default)</s:String>
     <s:String x:Key="ModVersions.ModpackDownloadFailed">Modpack download failed: {0}</s:String>
     <s:String x:Key="ModVersions.DownloadingFile">Downloading file [{0}/{1}]: {2}</s:String>
     <s:String x:Key="ModVersions.Incomplete">The following files failed to download. Please download them manually:\n{0}</s:String>
@@ -630,7 +630,7 @@
     <s:String x:Key="Settings.Storage.ClearGameFiles">Clean game files</s:String>
     <s:String x:Key="Settings.Storage.ClearGameFilesDesc">Reads every version JSON and deletes files in libraries and assets that are not referenced by any instance; files in use are skipped.</s:String>
     <s:String x:Key="Settings.Storage.ClearGameFilesTitle">Clean game files</s:String>
-    <s:String x:Key="Settings.Storage.ClearGameConfirm">All instance version JSON files will be read, then files in .minecraft\libraries and .minecraft\assets that are not referenced by any instance will be deleted.\n\nFiles in use are skipped; this cannot be undone. Continue?</s:String>
+    <s:String x:Key="Settings.Storage.ClearGameConfirm">All instance version JSON files will be read, then files in JavaEdition\Client\libraries and JavaEdition\Client\assets that are not referenced by any instance will be deleted.\n\nFiles in use are skipped; this cannot be undone. Continue?</s:String>
     <s:String x:Key="Settings.Storage.GameFilesCleared">Deleted {0} unreferenced game files, freed {1}.</s:String>
     <s:String x:Key="Settings.Storage.ClearGameFailed">Failed to clean game files: </s:String>
 

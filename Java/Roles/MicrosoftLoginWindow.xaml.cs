@@ -59,9 +59,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private static string GetCacheFilePath()
         {
-            return Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "Launcher Setting", "AzureCache",
+            return Path.Combine(LauncherLayout.Current.AzureCache,
                 "pending_refresh_token.cache");
         }
 

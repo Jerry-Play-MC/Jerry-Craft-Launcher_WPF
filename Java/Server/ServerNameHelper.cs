@@ -29,7 +29,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(name)) name = "server";
 
             string root = string.IsNullOrEmpty(baseServerDir)
-                ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Server")
+                ? LauncherLayout.Current.JavaServer
                 : baseServerDir;
 
             string candidate = name;

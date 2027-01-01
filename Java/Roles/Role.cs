@@ -15,6 +15,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public string ClientToken { get; set; }
         public string Xuid { get; set; }
 
+        /// <summary>同一账号关联的基岩版数据；旧版启动器会忽略这个扩展字段。</summary>
+        public BedrockAccount Bedrock { get; set; }
+
         [ScriptIgnore]
         public string Initial
         {

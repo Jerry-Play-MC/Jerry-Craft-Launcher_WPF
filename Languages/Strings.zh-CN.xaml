@@ -17,7 +17,7 @@
     <s:String x:Key="Launch.IsDefault">默认</s:String>
     <s:String x:Key="Launch.SetDefault">设为默认</s:String>
     <s:String x:Key="Launch.Delete">删除</s:String>
-    <s:String x:Key="Launch.VersionManageHint">提示：删除版本会同时移除 .minecraft/versions 下对应文件夹，请谨慎操作。</s:String>
+    <s:String x:Key="Launch.VersionManageHint">提示：删除版本会同时移除 JavaEdition\Client\versions 下对应文件夹，请谨慎操作。</s:String>
     <s:String x:Key="Launch.Start">启动</s:String>
     <s:String x:Key="Launch.NoVersion">无版本</s:String>
     <s:String x:Key="Launch.NotLoggedIn">未登录</s:String>
@@ -81,7 +81,7 @@
     <s:String x:Key="ServerCore.Footer">下载完成后会自动校验；若来源提供 SHA256/SHA1，校验失败时会提示重新下载。</s:String>
     <s:String x:Key="ServerCore.BuildAuto">最新稳定构建（自动）</s:String>
     <s:String x:Key="ServerCore.BuildAutoAny">最新构建（自动）</s:String>
-    <s:String x:Key="Server.EmptyHint">把服务端放到 程序目录\Server\自定义服务器名\ 下（支持 server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar）。列表会标识原版服、插件服或 Mod 服；插件服与 Mod 服不能混装在同一目录。</s:String>
+    <s:String x:Key="Server.EmptyHint">把服务端放到 程序目录\JavaEdition\Server\自定义服务器名\ 下（支持 server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar）。列表会标识原版服、插件服或 Mod 服；插件服与 Mod 服不能混装在同一目录。</s:String>
 
     <s:String x:Key="Settings.Launcher">启动器</s:String>
     <s:String x:Key="Settings.Java">Java</s:String>
@@ -226,7 +226,7 @@
     <s:String x:Key="ModVersions.SaveAllAsTitle">选择保存文件夹（所有文件直接放进去）</s:String>
     <s:String x:Key="ModVersions.SelectInstancesTitle">选择安装实例</s:String>
     <s:String x:Key="ModVersions.SelectInstances">为哪些实例安装（可多选，只会下载一次）：</s:String>
-    <s:String x:Key="ModVersions.GlobalMods">全局 mods（.minecraft/mods）</s:String>
+    <s:String x:Key="ModVersions.GlobalMods">全局 mods（JavaEdition\Client\mods）</s:String>
     <s:String x:Key="ModVersions.NoInstanceSelected">请至少选择一个实例</s:String>
     <s:String x:Key="ModVersions.InstallDoneTo">已安装/复制完成（{0} 个文件）</s:String>
     <s:String x:Key="Task.Stage.CopyToInstances">复制到实例</s:String>
@@ -240,7 +240,7 @@
     <s:String x:Key="Task.CompleteDeps">补齐前置：{0}</s:String>
     <s:String x:Key="Task.InstallFile">安装 {0}</s:String>
     <s:String x:Key="Task.Stage.DownloadFile">下载文件</s:String>
-    <s:String x:Key="ModVersions.GlobalTarget">全局游戏目录（.minecraft/mods）</s:String>
+    <s:String x:Key="ModVersions.GlobalTarget">全局游戏目录（JavaEdition\Client\mods）</s:String>
     <s:String x:Key="ModVersions.AllVersions">全部版本</s:String>
     <s:String x:Key="ModVersions.TitlePrefix">版本列表：</s:String>
     <s:String x:Key="ModVersions.Loading">正在加载版本...</s:String>
@@ -304,7 +304,7 @@
     <s:String x:Key="Common.Any">不限</s:String>
     <s:String x:Key="Common.All">全部</s:String>
 
-    <s:String x:Key="Launch.NoVersionSelected">尚未选择版本。请先在 .minecraft\versions 下安装版本。</s:String>
+    <s:String x:Key="Launch.NoVersionSelected">尚未选择版本。请先在 JavaEdition\Client\versions 下安装版本。</s:String>
     <s:String x:Key="Launch.NoRoleConfirm">尚未创建角色。是否现在创建？</s:String>
     <s:String x:Key="Launch.FailedWithCode">启动失败，退出码：{0}</s:String>
     <s:String x:Key="Launch.Error">启动出错：{0}</s:String>
@@ -383,7 +383,7 @@
     <s:String x:Key="ModVersions.NoSavesFolder">未找到 saves 文件夹，请先创建世界。</s:String>
     <s:String x:Key="ModVersions.DatapackConfirm">即将下载数据包到：\n{0}\n是否继续？</s:String>
     <s:String x:Key="ModVersions.ModpackDialogDesc">选择整合包解压目标目录（建议选 versions）</s:String>
-    <s:String x:Key="ModVersions.NoMatch">没有找到符合此 Mod 要求的版本实例。\n\nMod 要求游戏版本：{0}\nMod 要求加载器：{1}\n\n是否改为直接下载到 .minecraft\mods 目录？\n（注意：开启版本隔离时，该目录下的 Mod 默认不会被加载）</s:String>
+    <s:String x:Key="ModVersions.NoMatch">没有找到符合此 Mod 要求的版本实例。\n\nMod 要求游戏版本：{0}\nMod 要求加载器：{1}\n\n是否改为直接下载到 JavaEdition\Client\mods 目录？\n（注意：开启版本隔离时，该目录下的 Mod 默认不会被加载）</s:String>
     <s:String x:Key="ModVersions.ModpackDownloadFailed">整合包下载失败：{0}</s:String>
     <s:String x:Key="ModVersions.DownloadingFile">正在下载文件[{0}/{1}]: {2}</s:String>
     <s:String x:Key="ModVersions.Incomplete">以下文件下载失败，请手动下载：\n{0}</s:String>
@@ -658,7 +658,7 @@
     <s:String x:Key="Settings.Storage.ClearGameFiles">清理游戏文件</s:String>
     <s:String x:Key="Settings.Storage.ClearGameFilesDesc">读取所有版本的 JSON，删除 libraries 与 assets 中未被任何实例引用的文件；被占用的文件会跳过。</s:String>
     <s:String x:Key="Settings.Storage.ClearGameFilesTitle">清理游戏文件</s:String>
-    <s:String x:Key="Settings.Storage.ClearGameConfirm">将读取所有实例的版本 JSON，然后删除 .minecraft\libraries 和 .minecraft\assets 中没有被任何实例引用的文件。\n\n被占用的文件会跳过；此操作不可撤销，确定继续吗？</s:String>
+    <s:String x:Key="Settings.Storage.ClearGameConfirm">将读取所有实例的版本 JSON，然后删除 JavaEdition\Client\libraries 和 JavaEdition\Client\assets 中没有被任何实例引用的文件。\n\n被占用的文件会跳过；此操作不可撤销，确定继续吗？</s:String>
     <s:String x:Key="Settings.Storage.GameFilesCleared">已删除 {0} 个未被引用的游戏文件，释放 {1}。</s:String>
     <s:String x:Key="Settings.Storage.ClearGameFailed">清理游戏文件失败：</s:String>
 

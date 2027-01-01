@@ -38,7 +38,7 @@
     <s:String x:Key="Server.Start">Jalankan</s:String>
     <s:String x:Key="Server.Settings">Pengaturan</s:String>
     <s:String x:Key="Server.Delete">Hapus</s:String>
-    <s:String x:Key="Server.EmptyHint">Letakkan server di  DirektoriProgram\Server\NamaServer\  (mendukung server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar)</s:String>
+    <s:String x:Key="Server.EmptyHint">Letakkan server di  DirektoriProgram\JavaEdition\Server\NamaServer\  (mendukung server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar)</s:String>
 
     <s:String x:Key="Settings.Launcher">Launcher</s:String>
     <s:String x:Key="Settings.Java">Java</s:String>
@@ -207,7 +207,7 @@
     <s:String x:Key="Common.Any">Apa saja</s:String>
     <s:String x:Key="Common.All">Semua</s:String>
 
-    <s:String x:Key="Launch.NoVersionSelected">Tidak ada versi yang dipilih. Silakan pasang versi di .minecraft\versions terlebih dahulu.</s:String>
+    <s:String x:Key="Launch.NoVersionSelected">Tidak ada versi yang dipilih. Silakan pasang versi di JavaEdition\Client\versions terlebih dahulu.</s:String>
     <s:String x:Key="Launch.NoRoleConfirm">Belum ada akun yang dibuat. Buat sekarang?</s:String>
     <s:String x:Key="Launch.FailedWithCode">Gagal menjalankan, kode keluar: {0}</s:String>
     <s:String x:Key="Launch.Error">Kesalahan menjalankan: {0}</s:String>
@@ -283,7 +283,7 @@
     <s:String x:Key="ModVersions.NoSavesFolder">Folder saves tidak ditemukan. Buat dunia terlebih dahulu.</s:String>
     <s:String x:Key="ModVersions.DatapackConfirm">Paket data akan diunduh ke:\n{0}\nLanjutkan?</s:String>
     <s:String x:Key="ModVersions.ModpackDialogDesc">Pilih direktori target ekstraksi modpack (disarankan versions)</s:String>
-    <s:String x:Key="ModVersions.NoMatch">Tidak ditemukan instance versi yang cocok dengan persyaratan mod ini.\n\nMod memerlukan versi permainan: {0}\nMod memerlukan loader: {1}\n\nUnduh langsung ke .minecraft\mods?\n(Catatan: jika isolasi versi aktif, mod di direktori ini tidak dimuat secara default)</s:String>
+    <s:String x:Key="ModVersions.NoMatch">Tidak ditemukan instance versi yang cocok dengan persyaratan mod ini.\n\nMod memerlukan versi permainan: {0}\nMod memerlukan loader: {1}\n\nUnduh langsung ke JavaEdition\Client\mods?\n(Catatan: jika isolasi versi aktif, mod di direktori ini tidak dimuat secara default)</s:String>
     <s:String x:Key="ModVersions.ModpackDownloadFailed">Unduhan modpack gagal: {0}</s:String>
     <s:String x:Key="ModVersions.DownloadingFile">Mengunduh file [{0}/{1}]: {2}</s:String>
     <s:String x:Key="ModVersions.Incomplete">File berikut gagal diunduh. Silakan unduh manual:\n{0}</s:String>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{6A9E2C1D-4F3A-4B57-9D1B-3E0F8A7C2B41}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>JerryCraft.Bedrock.LaunchHelper</RootNamespace>
+    <AssemblyName>JerryCraft.BedrockLaunchHelper</AssemblyName>
+    <TargetFrameworkVersion>v4.5</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <Deterministic>true</Deterministic>
+    <LangVersion>7.3</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <OutputPath Condition=" '$(BedrockHelperOutDir)' == '' ">bin\$(Configuration)\</OutputPath>
+    <OutputPath Condition=" '$(BedrockHelperOutDir)' != '' ">$(BedrockHelperOutDir)</OutputPath>
+    <OutDir Condition=" '$(BedrockHelperOutDir)' != '' ">$(BedrockHelperOutDir)</OutDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\Runtime\BedrockConstants.cs"><Link>Runtime\BedrockConstants.cs</Link></Compile>
+    <Compile Include="..\Runtime\Catalog.cs"><Link>Runtime\Catalog.cs</Link></Compile>
+    <Compile Include="..\Runtime\Download.cs"><Link>Runtime\Download.cs</Link></Compile>
+    <Compile Include="..\Runtime\Isolation.cs"><Link>Runtime\Isolation.cs</Link></Compile>
+    <Compile Include="..\Runtime\Json.cs"><Link>Runtime\Json.cs</Link></Compile>
+    <Compile Include="..\Runtime\Launch.cs"><Link>Runtime\Launch.cs</Link></Compile>
+    <Compile Include="..\Runtime\Logging.cs"><Link>Runtime\Logging.cs</Link></Compile>
+    <Compile Include="..\Runtime\NativeLaunch.cs"><Link>Runtime\NativeLaunch.cs</Link></Compile>
+    <Compile Include="..\Runtime\Progress.cs"><Link>Runtime\Progress.cs</Link></Compile>
+    <Compile Include="..\Runtime\XUserPipeServer.cs"><Link>Runtime\XUserPipeServer.cs</Link></Compile>
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

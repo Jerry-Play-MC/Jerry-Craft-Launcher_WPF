@@ -182,9 +182,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private string SaveCache(string refreshToken)
         {
-            string cacheDir = Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "Launcher Setting", "AzureCache");
+            string cacheDir = LauncherLayout.Current.AzureCache;
             Directory.CreateDirectory(cacheDir);
             string filePath = Path.Combine(cacheDir, "pending_refresh_token.cache");
 
@@ -203,9 +201,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private string GetDefaultAccountPath(string uuid, string username)
         {
-            string folder = Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory,
-                "Launcher Setting", "Roles", "Microsoft");
+            string folder = Path.Combine(LauncherLayout.Current.Roles, "Microsoft");
             Directory.CreateDirectory(folder);
             return Path.Combine(folder, uuid + ".json");
         }

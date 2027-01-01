@@ -38,7 +38,7 @@
     <s:String x:Key="Server.Start">Запустить</s:String>
     <s:String x:Key="Server.Settings">Настройки</s:String>
     <s:String x:Key="Server.Delete">Удалить</s:String>
-    <s:String x:Key="Server.EmptyHint">Поместите сервер в  ПапкаПрограммы\Server\ИмяСервера\  (поддерживается server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar)</s:String>
+    <s:String x:Key="Server.EmptyHint">Поместите сервер в  ПапкаПрограммы\JavaEdition\Server\ИмяСервера\  (поддерживается server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar)</s:String>
 
     <s:String x:Key="Settings.Launcher">Лаунчер</s:String>
     <s:String x:Key="Settings.Java">Java</s:String>
@@ -207,7 +207,7 @@
     <s:String x:Key="Common.Any">Любой</s:String>
     <s:String x:Key="Common.All">Все</s:String>
 
-    <s:String x:Key="Launch.NoVersionSelected">Версия не выбрана. Сначала установите версию в .minecraft\versions.</s:String>
+    <s:String x:Key="Launch.NoVersionSelected">Версия не выбрана. Сначала установите версию в JavaEdition\Client\versions.</s:String>
     <s:String x:Key="Launch.NoRoleConfirm">Аккаунт ещё не создан. Создать сейчас?</s:String>
     <s:String x:Key="Launch.FailedWithCode">Ошибка запуска, код выхода: {0}</s:String>
     <s:String x:Key="Launch.Error">Ошибка запуска: {0}</s:String>
@@ -283,7 +283,7 @@
     <s:String x:Key="ModVersions.NoSavesFolder">Папка saves не найдена. Сначала создайте мир.</s:String>
     <s:String x:Key="ModVersions.DatapackConfirm">Датапак будет загружен в:\n{0}\nПродолжить?</s:String>
     <s:String x:Key="ModVersions.ModpackDialogDesc">Выберите каталог для распаковки сборки (рекомендуется versions)</s:String>
-    <s:String x:Key="ModVersions.NoMatch">Не найдено версии, совместимой с требованиями этого мода.\n\nМод требует версию игры: {0}\nМод требует загрузчик: {1}\n\nЗагрузить напрямую в .minecraft\mods?\n(Примечание: при включённой изоляции версий моды из этого каталога не загружаются по умолчанию)</s:String>
+    <s:String x:Key="ModVersions.NoMatch">Не найдено версии, совместимой с требованиями этого мода.\n\nМод требует версию игры: {0}\nМод требует загрузчик: {1}\n\nЗагрузить напрямую в JavaEdition\Client\mods?\n(Примечание: при включённой изоляции версий моды из этого каталога не загружаются по умолчанию)</s:String>
     <s:String x:Key="ModVersions.ModpackDownloadFailed">Ошибка загрузки сборки: {0}</s:String>
     <s:String x:Key="ModVersions.DownloadingFile">Загрузка файла [{0}/{1}]: {2}</s:String>
     <s:String x:Key="ModVersions.Incomplete">Следующие файлы не удалось загрузить. Скачайте вручную:\n{0}</s:String>

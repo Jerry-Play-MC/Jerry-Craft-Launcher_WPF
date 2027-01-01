@@ -38,7 +38,7 @@
     <s:String x:Key="Server.Start">Iniciar</s:String>
     <s:String x:Key="Server.Settings">Configurações</s:String>
     <s:String x:Key="Server.Delete">Excluir</s:String>
-    <s:String x:Key="Server.EmptyHint">Coloque um servidor em  Diretório do programa\Server\NomeDoServidor\  (compatível com server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar)</s:String>
+    <s:String x:Key="Server.EmptyHint">Coloque um servidor em  Diretório do programa\JavaEdition\Server\NomeDoServidor\  (compatível com server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar)</s:String>
 
     <s:String x:Key="Settings.Launcher">Launcher</s:String>
     <s:String x:Key="Settings.Java">Java</s:String>
@@ -207,7 +207,7 @@
     <s:String x:Key="Common.Any">Qualquer</s:String>
     <s:String x:Key="Common.All">Todos</s:String>
 
-    <s:String x:Key="Launch.NoVersionSelected">Nenhuma versão selecionada. Instale uma versão em .minecraft\versions primeiro.</s:String>
+    <s:String x:Key="Launch.NoVersionSelected">Nenhuma versão selecionada. Instale uma versão em JavaEdition\Client\versions primeiro.</s:String>
     <s:String x:Key="Launch.NoRoleConfirm">Nenhuma conta criada ainda. Criar uma agora?</s:String>
     <s:String x:Key="Launch.FailedWithCode">Falha ao iniciar, código de saída: {0}</s:String>
     <s:String x:Key="Launch.Error">Erro ao iniciar: {0}</s:String>
@@ -283,7 +283,7 @@
     <s:String x:Key="ModVersions.NoSavesFolder">Pasta saves não encontrada. Crie um mundo primeiro.</s:String>
     <s:String x:Key="ModVersions.DatapackConfirm">O pacote de dados será baixado para:\n{0}\nContinuar?</s:String>
     <s:String x:Key="ModVersions.ModpackDialogDesc">Escolha o diretório de destino para extrair o modpack (recomendado versions)</s:String>
-    <s:String x:Key="ModVersions.NoMatch">Nenhuma instância de versão compatível com os requisitos deste mod foi encontrada.\n\nO mod requer versão do jogo: {0}\nO mod requer loader: {1}\n\nBaixar diretamente para .minecraft\mods?\n(Nota: se o isolamento de versão estiver ativado, os mods neste diretório não são carregados por padrão)</s:String>
+    <s:String x:Key="ModVersions.NoMatch">Nenhuma instância de versão compatível com os requisitos deste mod foi encontrada.\n\nO mod requer versão do jogo: {0}\nO mod requer loader: {1}\n\nBaixar diretamente para JavaEdition\Client\mods?\n(Nota: se o isolamento de versão estiver ativado, os mods neste diretório não são carregados por padrão)</s:String>
     <s:String x:Key="ModVersions.ModpackDownloadFailed">Falha no download do modpack: {0}</s:String>
     <s:String x:Key="ModVersions.DownloadingFile">Baixando arquivo [{0}/{1}]: {2}</s:String>
     <s:String x:Key="ModVersions.Incomplete">Os seguintes arquivos falharam no download. Baixe manualmente:\n{0}</s:String>

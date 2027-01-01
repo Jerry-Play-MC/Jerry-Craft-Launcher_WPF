@@ -3,6 +3,7 @@ using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Updater;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -13,6 +14,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using JerryCraft.Bedrock.Gdk;
 
 namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 {
@@ -82,7 +84,157 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     RefreshJavaList();
                     RefreshJavaRuntimeList();
                 }
+                if (BedrockPanel != null && BedrockPanel.Visibility == Visibility.Visible)
+                    RefreshBedrockSettings();
             });
+        }
+
+        private void RefreshBedrockSettings()
+        {
+            if (BedrockInstancePathText == null) return;
+
+            BedrockInstancePathText.Text = BedrockService.VersionsRoot;
+            if (BedrockServerPathText != null) BedrockServerPathText.Text = BedrockService.ServerRoot;
+            BedrockCachePathText.Text = GdkInstaller.DefaultCacheDirectory;
+
+            bool envRelease = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(
+                                  CikProvider.ReleaseEnvironmentVariable)) ||
+                              !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(
+                                  CikProvider.OverrideEnvironmentVariable));
+            bool envPreview = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(
+                                  CikProvider.PreviewEnvironmentVariable)) ||
+                              !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(
+                                  CikProvider.OverrideEnvironmentVariable));
+            bool storedRelease = BedrockKeyStore.HasStoredKey(false);
+            bool storedPreview = BedrockKeyStore.HasStoredKey(true);
+
+            var sources = new List<string>();
+            if (envRelease) sources.Add("环境变量：正式版");
+            if (envPreview) sources.Add("环境变量：预览版");
+            if (storedRelease) sources.Add("DPAPI 本地存储：正式版");
+            if (storedPreview) sources.Add("DPAPI 本地存储：预览版");
+
+            string baseKey = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, CikProvider.FileName);
+            if (File.Exists(baseKey)) sources.Add("程序目录 keys.local.txt");
+
+            BedrockKeyStateText.Text = sources.Count == 0
+                ? "未配置基岩版密钥。下载安装前，请导入你有权使用的 keys.local.txt，或配置环境变量。"
+                : "当前可用的密钥来源：" + string.Join("；", sources.ToArray()) + "。";
+            if (ClearBedrockKeyButton != null)
+                ClearBedrockKeyButton.IsEnabled = storedRelease || storedPreview;
+
+            _suppressEvents = true;
+            try
+            {
+                string saved = SettingsManager.GetBedrockIsolationPolicy();
+                BedrockIsolationBox.SelectedItem = null;
+                foreach (ComboBoxItem item in BedrockIsolationBox.Items)
+                {
+                    if (string.Equals(item.Tag as string, saved, StringComparison.OrdinalIgnoreCase))
+                    {
+                        BedrockIsolationBox.SelectedItem = item;
+                        break;
+                    }
+                }
+                if (BedrockIsolationBox.SelectedItem == null)
+                    BedrockIsolationBox.SelectedIndex = 0;
+            }
+            finally
+            {
+                _suppressEvents = false;
+            }
+        }
+
+        private void BedrockIsolationBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            try
+            {
+                if (_suppressEvents) return;
+                var item = BedrockIsolationBox.SelectedItem as ComboBoxItem;
+                if (item == null) return;
+                SettingsManager.SetBedrockIsolationPolicy(item.Tag as string);
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "SettingsView: 保存基岩版隔离策略失败");
+            }
+        }
+
+        private void OpenBedrockInstanceFolder_Click(object sender, RoutedEventArgs e)
+        {
+            OpenFolder(BedrockService.VersionsRoot);
+        }
+
+        private void OpenBedrockServerFolder_Click(object sender, RoutedEventArgs e)
+        {
+            OpenFolder(BedrockService.ServerRoot);
+        }
+
+        private void OpenBedrockCacheFolder_Click(object sender, RoutedEventArgs e)
+        {
+            OpenFolder(GdkInstaller.DefaultCacheDirectory);
+        }
+
+        private void ImportBedrockKey_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    Title = "选择基岩版密钥文件",
+                    Filter = "密钥文件 (*.txt)|*.txt|所有文件 (*.*)|*.*",
+                    CheckFileExists = true,
+                    Multiselect = false
+                };
+                if (dialog.ShowDialog() != true) return;
+
+                string message;
+                bool ok = BedrockKeyStore.ImportFile(dialog.FileName, null, out message);
+                EmbeddedDialogHost.ShowMessage(ok ? "密钥导入成功" : "密钥导入失败", message);
+                RefreshBedrockSettings();
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "SettingsView: 导入基岩版密钥失败");
+                EmbeddedDialogHost.ShowMessage("密钥导入失败", ex.Message);
+            }
+        }
+
+        private void ClearBedrockKey_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (!EmbeddedDialogHost.Confirm("清除已保存密钥",
+                        "将删除由启动器 DPAPI 保护保存的基岩版密钥。\n\n" +
+                        "环境变量和程序目录下的 keys.local.txt 不会被删除。是否继续？"))
+                    return;
+                BedrockKeyStore.ClearStoredKeys();
+                RefreshBedrockSettings();
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "SettingsView: 清除基岩版密钥失败");
+                EmbeddedDialogHost.ShowMessage("清除失败", ex.Message);
+            }
+        }
+
+        private void OpenFolder(string path)
+        {
+            try
+            {
+                Directory.CreateDirectory(path);
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = "\"" + path + "\"",
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                App.AppLog.RecordCaught(ex, "SettingsView: 打开基岩版目录失败，" + path);
+                EmbeddedDialogHost.ShowMessage("打开目录失败", ex.Message);
+            }
         }
 
         private void SubNav_Checked(object sender, RoutedEventArgs e)
@@ -100,6 +252,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             LauncherPanel.Visibility = Visibility.Collapsed;
             JavaPanel.Visibility = Visibility.Collapsed;
+            if (BedrockPanel != null) BedrockPanel.Visibility = Visibility.Collapsed;
             GamePanel.Visibility = Visibility.Collapsed;
 if (StoragePanel != null) StoragePanel.Visibility = Visibility.Collapsed;
 if (AboutPanel != null) AboutPanel.Visibility = Visibility.Collapsed;
@@ -120,6 +273,10 @@ if (FeedbackPanel != null) FeedbackPanel.Visibility = Visibility.Collapsed;
                     JavaPanel.Visibility = Visibility.Visible;
                     RefreshJavaList();
                     RefreshJavaRuntimeList();
+                    break;
+                case "Bedrock":
+                    if (BedrockPanel != null) BedrockPanel.Visibility = Visibility.Visible;
+                    RefreshBedrockSettings();
                     break;
                 case "Game":
                     GamePanel.Visibility = Visibility.Visible;
@@ -144,6 +301,7 @@ break;
             FrameworkElement visible = null;
             if (LauncherPanel.Visibility == Visibility.Visible) visible = LauncherPanel;
             else if (JavaPanel.Visibility == Visibility.Visible) visible = JavaPanel;
+            else if (BedrockPanel != null && BedrockPanel.Visibility == Visibility.Visible) visible = BedrockPanel;
             else if (GamePanel.Visibility == Visibility.Visible) visible = GamePanel;
 else if (StoragePanel != null && StoragePanel.Visibility == Visibility.Visible) visible = StoragePanel;
 else if (AboutPanel != null && AboutPanel.Visibility == Visibility.Visible) visible = AboutPanel;

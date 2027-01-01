@@ -44,8 +44,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         private bool _uiReady;
         private bool _serverNameAuto = true;
         private bool _updatingServerName;
-        private readonly string _baseServerDir = Path.Combine(
-            AppDomain.CurrentDomain.BaseDirectory, "Server");
+        private readonly string _baseServerDir = LauncherLayout.Current.JavaServer;
 
         /// <summary>加载器版本下拉项：Version 为 null 表示"最新版本"。</summary>
         private class LoaderVersionEntry

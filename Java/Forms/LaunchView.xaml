@@ -135,6 +135,19 @@
             <!-- 主页 -->
             <Grid x:Name="HomePanel" Background="White">
 
+                <!-- Java / 基岩版切换：只在没有显示运行日志时出现 -->
+                <Button x:Name="EditionSwitchButton"
+                        Content="⇄  基岩版 / Java版"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Height="34"
+                        Padding="16,0"
+                        FontSize="13"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Margin="24,24,24,0"
+                        ToolTip="切换启动页的版本类型"
+                        Click="EditionSwitchButton_Click"/>
+
                 <!-- 实时日志框 -->
                 <Border x:Name="LaunchLogPanel"
                         Visibility="Collapsed"
@@ -440,6 +453,109 @@
                         HorizontalAlignment="Right"
                         Margin="24,12,24,24"
                         Click="CreateRole_Click"/>
+
+                <!-- 基岩版账号：切到基岩版时覆盖 Java 角色管理页 -->
+                <Border x:Name="BedrockAccountPanel"
+                        Grid.RowSpan="3"
+                        Background="White"
+                        Visibility="Collapsed">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="24,24,24,24">
+                            <TextBlock Text="基岩版账号"
+                                       FontSize="22" FontWeight="SemiBold"
+                                       Foreground="#333333"/>
+                            <TextBlock Text="当前 Java 版账号是 Microsoft 账号时，切换过来会自动关联 Xbox 账号并获取玩家名和 XUID，无需再次登录。"
+                                       FontSize="11" Foreground="#888888"
+                                       Margin="0,6,0,16" TextWrapping="Wrap"/>
+
+                            <Border Background="#F7F7F7" CornerRadius="8" Padding="16">
+                                <StackPanel>
+                                    <TextBlock x:Name="BedrockAccountNameText"
+                                               Text="未登录"
+                                               FontSize="18" FontWeight="SemiBold"
+                                               Foreground="#333333"/>
+                                    <TextBlock x:Name="BedrockAccountXuidText"
+                                               Text="请先登录你的 Microsoft / Xbox 账号"
+                                               FontSize="11" Foreground="#999999"
+                                               Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                <Button x:Name="BedrockLoginButton"
+                                        Content="登录 Microsoft 账号"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Height="34" Padding="16,0" FontSize="12"
+                                        Margin="0,0,8,0"
+                                        Click="BedrockLoginButton_Click"/>
+                                <Button x:Name="BedrockCancelLoginButton"
+                                        Content="取消登录"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="34" Padding="16,0" FontSize="12"
+                                        Margin="0,0,8,0"
+                                        Visibility="Collapsed"
+                                        Click="BedrockCancelLogin_Click"/>
+                                <Button x:Name="BedrockLogoutButton"
+                                        Content="注销"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="34" Padding="16,0" FontSize="12"
+                                        Visibility="Collapsed"
+                                        Click="BedrockLogoutButton_Click"/>
+                            </StackPanel>
+
+                            <Border x:Name="BedrockDeviceCodePanel"
+                                    Background="#EEF0FF"
+                                    CornerRadius="8"
+                                    Padding="16"
+                                    Margin="0,14,0,0"
+                                    Visibility="Collapsed">
+                                <StackPanel>
+                                    <TextBlock Text="在浏览器打开下面的页面："
+                                               FontSize="12" Foreground="#555555"/>
+                                    <TextBlock x:Name="BedrockVerificationUriText"
+                                               Text=""
+                                               FontSize="13" FontWeight="SemiBold"
+                                               Foreground="#4F46E5"
+                                               Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock Text="然后输入下面的设备代码："
+                                               FontSize="12" Foreground="#555555"
+                                               Margin="0,12,0,4"/>
+                                    <TextBox x:Name="BedrockUserCodeText"
+                                             IsReadOnly="True"
+                                             Background="White"
+                                             BorderBrush="#D8D8F0"
+                                             BorderThickness="1"
+                                             FontFamily="Consolas"
+                                             FontSize="26" FontWeight="SemiBold"
+                                             Foreground="#333333"
+                                             HorizontalContentAlignment="Center"
+                                             Padding="8,6"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Button Content="复制代码"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Height="30" Padding="12,0" FontSize="11"
+                                                Margin="0,0,8,0"
+                                                Click="BedrockCopyUserCode_Click"/>
+                                        <Button Content="打开登录页面"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                Height="30" Padding="12,0" FontSize="11"
+                                                Click="BedrockOpenVerification_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock x:Name="BedrockLoginStatusText"
+                                       Text=""
+                                       FontSize="11" Foreground="#666666"
+                                       Margin="0,12,0,0"
+                                       TextWrapping="Wrap"/>
+                        <TextBlock Text="登录令牌由当前 Windows 用户的 DPAPI 保护并保存在启动器账号目录中，不写入项目源码或构建输出。如果该 Microsoft 账号没有检测到 Bedrock 授权，启动时会自动跳过账号注入。基岩版内置的微软官方登录仍然可用；如果这里的登录会话失败，可以先用注销状态进入游戏。"
+                                       FontSize="11" Foreground="#999999"
+                                       Margin="0,12,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
             </Grid>
 
             <!-- 版本管理 -->
@@ -651,6 +767,144 @@
                 <local:VersionManagerView x:Name="VersionManager"
                                           Grid.RowSpan="3"
                                           Visibility="Visible"/>
+
+                <!-- 基岩版实例管理：切到基岩版时覆盖在 Java 版本中心之上 -->
+                <Border x:Name="BedrockVersionPanel"
+                        Grid.RowSpan="3"
+                        Background="White"
+                        Visibility="Collapsed">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="24,24,24,12">
+                            <StackPanel Orientation="Horizontal"
+                                        VerticalAlignment="Center"
+                                        HorizontalAlignment="Left">
+                                <TextBlock Text="基岩版实例"
+                                           FontSize="22" FontWeight="SemiBold"
+                                           Foreground="#333333"/>
+                                <Border Background="#E8F5E9"
+                                        CornerRadius="10"
+                                        Padding="8,2"
+                                        Margin="10,2,0,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock x:Name="BedrockInstanceCountText"
+                                               Text="0"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Foreground="#2E7D32"/>
+                                </Border>
+                            </StackPanel>
+                            <Button Content="刷新实例"
+                                    Style="{StaticResource SecondaryButtonStyle}"
+                                    Height="30" Padding="14,0" FontSize="12"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Center"
+                                    Click="RefreshBedrockVersions_Click"/>
+                        </Grid>
+
+                        <ListBox Grid.Row="1"
+                                 x:Name="BedrockVersionList"
+                                 Margin="24,0,24,0"
+                                 BorderThickness="0"
+                                 Background="Transparent"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Setter Property="Margin" Value="0,2"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border Background="#F7F7F7"
+                                                        CornerRadius="8"
+                                                        Padding="12">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="40"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0"
+                                                Width="40" Height="40"
+                                                CornerRadius="10"
+                                                Background="#2E7D32">
+                                            <TextBlock Text="B"
+                                                       FontSize="17" FontWeight="SemiBold"
+                                                       Foreground="White"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1"
+                                                    VerticalAlignment="Center"
+                                                    Margin="12,0,12,0">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="#333333"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Detail}"
+                                                       FontSize="10" Foreground="#999999"
+                                                       Margin="0,3,0,0"/>
+                                            <TextBlock Text="{Binding Path}"
+                                                       FontSize="10" Foreground="#AAAAAA"
+                                                       Margin="0,2,0,0"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2"
+                                                    Orientation="Horizontal"
+                                                    VerticalAlignment="Center">
+                                            <Button Content="设为当前"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Height="28" Padding="10,0" FontSize="11"
+                                                    Margin="0,0,6,0"
+                                                    Click="SetBedrockDefault_Click"/>
+                                            <Button Content="打开目录"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Height="28" Padding="10,0" FontSize="11"
+                                                    Margin="0,0,6,0"
+                                                    Click="OpenBedrockFolder_Click"/>
+                                            <Button Content="删除"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Height="28" Padding="10,0" FontSize="11"
+                                                    Click="DeleteBedrockInstance_Click"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock Grid.Row="1"
+                                   x:Name="BedrockEmptyText"
+                                   Text="还没有基岩版实例。请先到「下载 → 基岩版」安装一个版本。"
+                                   FontSize="12" Foreground="#AAAAAA"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   Margin="48,0"
+                                   Visibility="Collapsed"/>
+
+                        <TextBlock Grid.Row="2"
+                                   Text="安装与更新在「下载 → 基岩版」；这里管理已安装的实例和默认选择。"
+                                   FontSize="11" Foreground="#999999"
+                                   Margin="24,12,24,24"
+                                   TextWrapping="Wrap"/>
+                    </Grid>
+                </Border>
 
                 <!-- 版本设置内嵌页：点「设置」后覆盖在版本管理之上 -->
                 <local:VersionSettingsView x:Name="VersionSettingsPanel"

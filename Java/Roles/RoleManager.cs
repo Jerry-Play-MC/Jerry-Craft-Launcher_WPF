@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -50,8 +50,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 if (Directory.Exists(_roleDir))
                 {
+                    string bedrockOnlyDirectory = Path.GetFullPath(
+                        Path.Combine(_roleDir, "Bedrock")).TrimEnd(Path.DirectorySeparatorChar)
+                        + Path.DirectorySeparatorChar;
                     foreach (var f in Directory.GetFiles(_roleDir, "*.json", SearchOption.AllDirectories))
                     {
+                        // 独立基岩版账号由 BedrockAccountStore 管理，不进入 Java 角色列表。
+                        if (Path.GetFullPath(f).StartsWith(bedrockOnlyDirectory,
+                                StringComparison.OrdinalIgnoreCase))
+                            continue;
                         string json = null;
 
                         try

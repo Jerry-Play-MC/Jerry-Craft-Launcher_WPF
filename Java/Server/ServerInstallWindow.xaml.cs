@@ -1,4 +1,4 @@
-﻿using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
+using Jerry_Craft_Launcher.NET_Framework_4._5_WPF.Languages;
 using System;
 using System.IO;
 using System.Linq;
@@ -191,8 +191,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (string.IsNullOrEmpty(loaderName))
                 loaderName = "Vanilla";
 
-            string baseServerDir = Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory, "Server");
+            string baseServerDir = LauncherLayout.Current.JavaServer;
             string serverDir = Path.Combine(baseServerDir, serverName);
 
             if (Directory.Exists(serverDir) &&

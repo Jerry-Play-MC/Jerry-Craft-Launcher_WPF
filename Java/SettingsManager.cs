@@ -23,7 +23,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             recordLog(LogLevel.Info, "========== 读取启动器设置 ==========");
 
-            string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Launcher Setting");
+            string dir = LauncherLayout.Current.SettingDirectory;
             if (!Directory.Exists(dir))
             {
                 Directory.CreateDirectory(dir);
@@ -506,6 +506,56 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public static void SetCurrentVersion(string value)
         {
             WriteString("Game", "CurrentVersion", value);
+        }
+
+        // ---------- 基岩版 ----------
+
+        /// <summary>主界面当前选择的版本类型："Java" 或 "Bedrock"。</summary>
+        public static string GetCurrentEdition()
+        {
+            return ReadString("Game", "CurrentEdition", "Java");
+        }
+
+        public static void SetCurrentEdition(string value)
+        {
+            WriteString("Game", "CurrentEdition",
+                string.Equals(value, "Bedrock", StringComparison.OrdinalIgnoreCase) ? "Bedrock" : "Java");
+        }
+
+        public static string GetCurrentBedrockInstancePath()
+        {
+            return ReadString("Game", "CurrentBedrockInstancePath", null);
+        }
+
+        public static void SetCurrentBedrockInstancePath(string value)
+        {
+            WriteString("Game", "CurrentBedrockInstancePath", value);
+        }
+
+        public static string GetBedrockIsolationPolicy()
+        {
+            return ReadString("Game", "BedrockIsolationPolicy", "Independence");
+        }
+
+        public static void SetBedrockIsolationPolicy(string value)
+        {
+            switch ((value ?? string.Empty).ToLowerInvariant())
+            {
+                case "none":
+                case "native":
+                    value = "Native";
+                    break;
+                case "shares":
+                    value = "Shares";
+                    break;
+                case "portal":
+                    value = "Portal";
+                    break;
+                default:
+                    value = "Independence";
+                    break;
+            }
+            WriteString("Game", "BedrockIsolationPolicy", value);
         }
     }
 }

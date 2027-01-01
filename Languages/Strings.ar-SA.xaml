@@ -38,7 +38,7 @@
     <s:String x:Key="Server.Start">تشغيل</s:String>
     <s:String x:Key="Server.Settings">الإعدادات</s:String>
     <s:String x:Key="Server.Delete">حذف</s:String>
-    <s:String x:Key="Server.EmptyHint">ضع الخادم في  مجلد البرنامج\Server\اسم الخادم\  (يدعم server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar)</s:String>
+    <s:String x:Key="Server.EmptyHint">ضع الخادم في  مجلد البرنامج\JavaEdition\Server\اسم الخادم\  (يدعم server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar)</s:String>
 
     <s:String x:Key="Settings.Launcher">المشغل</s:String>
     <s:String x:Key="Settings.Java">Java</s:String>
@@ -207,7 +207,7 @@
     <s:String x:Key="Common.Any">أي</s:String>
     <s:String x:Key="Common.All">الكل</s:String>
 
-    <s:String x:Key="Launch.NoVersionSelected">لم يتم تحديد أي إصدار. يرجى تثبيت إصدار في .minecraft\versions أولاً.</s:String>
+    <s:String x:Key="Launch.NoVersionSelected">لم يتم تحديد أي إصدار. يرجى تثبيت إصدار في JavaEdition\Client\versions أولاً.</s:String>
     <s:String x:Key="Launch.NoRoleConfirm">لم يتم إنشاء أي حساب بعد. هل تريد إنشاء واحد الآن؟</s:String>
     <s:String x:Key="Launch.FailedWithCode">فشل التشغيل، رمز الخروج: {0}</s:String>
     <s:String x:Key="Launch.Error">خطأ في التشغيل: {0}</s:String>
@@ -283,7 +283,7 @@
     <s:String x:Key="ModVersions.NoSavesFolder">لم يتم العثور على مجلد saves. أنشئ عالمًا أولاً.</s:String>
     <s:String x:Key="ModVersions.DatapackConfirm">سيتم تنزيل حزمة البيانات إلى:\n{0}\nهل تريد المتابعة؟</s:String>
     <s:String x:Key="ModVersions.ModpackDialogDesc">اختر دليل استخراج حزمة التعديلات (يوصى بـ versions)</s:String>
-    <s:String x:Key="ModVersions.NoMatch">لم يتم العثور على نسخة إصدار مطابقة لمتطلبات هذا المود.\n\nيتطلب المود إصدار اللعبة: {0}\nيتطلب المود المحمل: {1}\n\nهل تريد التنزيل مباشرة إلى .minecraft\mods بدلاً من ذلك؟\n(ملاحظة: عند تفعيل عزل الإصدارات، لا يتم تحميل المودات في هذا الدليل افتراضيًا)</s:String>
+    <s:String x:Key="ModVersions.NoMatch">لم يتم العثور على نسخة إصدار مطابقة لمتطلبات هذا المود.\n\nيتطلب المود إصدار اللعبة: {0}\nيتطلب المود المحمل: {1}\n\nهل تريد التنزيل مباشرة إلى JavaEdition\Client\mods بدلاً من ذلك؟\n(ملاحظة: عند تفعيل عزل الإصدارات، لا يتم تحميل المودات في هذا الدليل افتراضيًا)</s:String>
     <s:String x:Key="ModVersions.ModpackDownloadFailed">فشل تنزيل حزمة التعديلات: {0}</s:String>
     <s:String x:Key="ModVersions.DownloadingFile">جارٍ تنزيل الملف [{0}/{1}]: {2}</s:String>
     <s:String x:Key="ModVersions.Incomplete">فشل تنزيل الملفات التالية. يرجى تنزيلها يدويًا:\n{0}</s:String>

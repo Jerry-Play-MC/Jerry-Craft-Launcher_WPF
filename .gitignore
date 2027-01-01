@@ -4,3 +4,10 @@ obj/
 备份/
 /.gitignore
 /.gitattributes
+.minecraft/
+Server/
+JavaEdition/
+BedrockEdition/
+Launcher Setting/
+keys.local.txt
+*.session.json

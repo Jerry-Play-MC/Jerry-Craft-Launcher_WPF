@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 
 namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
@@ -6,10 +6,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     public class AppConfig
     {
         /// <summary>
-        /// 游戏目录（.minecraft）。默认放在 exe 同级的 .minecraft 文件夹。
+        /// Java 游戏目录。由统一目录布局决定，当前为 exe 同级的 JavaEdition\Client。
         /// </summary>
-        public string GameDir { get; set; } =
-            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".minecraft");
+        public string GameDir { get; set; } = LauncherLayout.Current.JavaClient;
 
         /// <summary>
         /// Java 基准目录。可传父目录（下面有多个 jdk-xxx 子文件夹），
@@ -18,7 +17,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         public string JavaBaseDir { get; set; } = @"C:\Program Files\Java";
 
         /// <summary>
-        /// 当前选中的版本名，对应 .minecraft\versions 下的文件夹名。
+        /// 当前选中的版本名，对应 Java 客户端目录下 versions 的文件夹名。
         /// </summary>
         public string CurrentVersion { get; set; }
 

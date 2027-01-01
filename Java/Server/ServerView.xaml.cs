@@ -138,7 +138,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     try
     {
 
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Server");
+            string path = LauncherLayout.Current.JavaServer;
             if (!Directory.Exists(path)) Directory.CreateDirectory(path);
 
             Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });

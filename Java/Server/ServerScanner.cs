@@ -22,7 +22,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         public ServerScanner()
         {
-            _serverRoot = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Server");
+            _serverRoot = LauncherLayout.Current.JavaServer;
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             _timer.Tick += (s, e) => Scan();
         }

@@ -38,7 +38,7 @@
     <s:String x:Key="Server.Start">Démarrer</s:String>
     <s:String x:Key="Server.Settings">Paramètres</s:String>
     <s:String x:Key="Server.Delete">Supprimer</s:String>
-    <s:String x:Key="Server.EmptyHint">Placez un serveur dans  Répertoire du programme\Server\NomDuServeur\  (compatible server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar)</s:String>
+    <s:String x:Key="Server.EmptyHint">Placez un serveur dans  Répertoire du programme\JavaEdition\Server\NomDuServeur\  (compatible server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar)</s:String>
 
     <s:String x:Key="Settings.Launcher">Lanceur</s:String>
     <s:String x:Key="Settings.Java">Java</s:String>
@@ -207,7 +207,7 @@
     <s:String x:Key="Common.Any">Tous</s:String>
     <s:String x:Key="Common.All">Tout</s:String>
 
-    <s:String x:Key="Launch.NoVersionSelected">Aucune version sélectionnée. Installez d'abord une version dans .minecraft\versions.</s:String>
+    <s:String x:Key="Launch.NoVersionSelected">Aucune version sélectionnée. Installez d'abord une version dans JavaEdition\Client\versions.</s:String>
     <s:String x:Key="Launch.NoRoleConfirm">Aucun compte créé pour l'instant. En créer un maintenant ?</s:String>
     <s:String x:Key="Launch.FailedWithCode">Échec du lancement, code de sortie : {0}</s:String>
     <s:String x:Key="Launch.Error">Erreur de lancement : {0}</s:String>
@@ -283,7 +283,7 @@
     <s:String x:Key="ModVersions.NoSavesFolder">Dossier saves introuvable. Créez d'abord un monde.</s:String>
     <s:String x:Key="ModVersions.DatapackConfirm">Le pack de données sera téléchargé dans :\n{0}\nContinuer ?</s:String>
     <s:String x:Key="ModVersions.ModpackDialogDesc">Choisissez le répertoire cible d'extraction du modpack (versions recommandé)</s:String>
-    <s:String x:Key="ModVersions.NoMatch">Aucune instance de version compatible avec ce mod n'a été trouvée.\n\nLe mod requiert la version du jeu : {0}\nLe mod requiert le chargeur : {1}\n\nTélécharger directement dans .minecraft\mods ?\n(Remarque : si l'isolation des versions est activée, les mods de ce dossier ne sont pas chargés par défaut)</s:String>
+    <s:String x:Key="ModVersions.NoMatch">Aucune instance de version compatible avec ce mod n'a été trouvée.\n\nLe mod requiert la version du jeu : {0}\nLe mod requiert le chargeur : {1}\n\nTélécharger directement dans JavaEdition\Client\mods ?\n(Remarque : si l'isolation des versions est activée, les mods de ce dossier ne sont pas chargés par défaut)</s:String>
     <s:String x:Key="ModVersions.ModpackDownloadFailed">Échec du téléchargement du modpack : {0}</s:String>
     <s:String x:Key="ModVersions.DownloadingFile">Téléchargement du fichier [{0}/{1}] : {2}</s:String>
     <s:String x:Key="ModVersions.Incomplete">Les fichiers suivants n'ont pas pu être téléchargés. Téléchargez-les manuellement :\n{0}</s:String>

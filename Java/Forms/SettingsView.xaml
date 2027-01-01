@@ -31,6 +31,12 @@
                              Checked="SubNav_Checked"
                              Margin="0,2,0,0"/>
                 <RadioButton GroupName="SettingsSubNav"
+                             Content="基岩版"
+                             Style="{StaticResource SubNavButtonStyle}"
+                             Tag="Bedrock"
+                             Checked="SubNav_Checked"
+                             Margin="0,2,0,0"/>
+                <RadioButton GroupName="SettingsSubNav"
                              Content="{DynamicResource Settings.Game}"
                              Style="{StaticResource SubNavButtonStyle}"
                              Tag="Game"
@@ -524,6 +530,113 @@
                                Margin="0,40,0,0"
                                Visibility="Collapsed"/>
                 </Grid>
+            </Grid>
+
+            <!-- 基岩版 -->
+            <Grid x:Name="BedrockPanel" Visibility="Collapsed">
+                <StackPanel Margin="32,24,32,24">
+                    <TextBlock Text="基岩版"
+                               FontSize="22" FontWeight="SemiBold"
+                               Foreground="#333333"
+                               Margin="0,0,0,20"/>
+
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16">
+                        <StackPanel>
+                            <TextBlock Text="存储位置"
+                                       FontSize="14" FontWeight="SemiBold"
+                                       Foreground="#333333"/>
+                            <TextBlock Text="客户端实例目录（每个版本在 Client 下单独占一个文件夹）"
+                                       FontSize="11" Foreground="#999999"
+                                       Margin="0,4,0,6" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="BedrockInstancePathText"
+                                       FontSize="12" Foreground="#555555"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="服务端目录"
+                                       FontSize="12" Foreground="#333333"
+                                       Margin="0,14,0,4"/>
+                            <TextBlock x:Name="BedrockServerPathText"
+                                       FontSize="12" Foreground="#555555"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="下载缓存"
+                                       FontSize="12" Foreground="#333333"
+                                       Margin="0,14,0,4"/>
+                            <TextBlock x:Name="BedrockCachePathText"
+                                       FontSize="12" Foreground="#555555"
+                                       TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                <Button Content="打开实例目录"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="32" Padding="14,0" FontSize="12"
+                                        Margin="0,0,8,0"
+                                        Click="OpenBedrockInstanceFolder_Click"/>
+                                <Button Content="打开服务端目录"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="32" Padding="14,0" FontSize="12"
+                                        Margin="0,0,8,0"
+                                        Click="OpenBedrockServerFolder_Click"/>
+                                <Button Content="打开缓存目录"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="32" Padding="14,0" FontSize="12"
+                                        Click="OpenBedrockCacheFolder_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <TextBlock Text="数据隔离策略"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#333333"/>
+                                <TextBlock Text="启动基岩版时如何存放存档和设置。独立隔离最稳妥；没有预加载组件时会自动退回不隔离。"
+                                           FontSize="11" Foreground="#999999"
+                                           Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ComboBox Grid.Column="1"
+                                      x:Name="BedrockIsolationBox"
+                                      Style="{StaticResource ModernComboBoxStyle}"
+                                      Width="240"
+                                      VerticalAlignment="Center"
+                                      SelectionChanged="BedrockIsolationBox_SelectionChanged">
+                                <ComboBoxItem Content="独立隔离（推荐）" Tag="Independence"/>
+                                <ComboBoxItem Content="隔离在实例目录" Tag="Shares"/>
+                                <ComboBoxItem Content="与 Portal 共用隔离目录" Tag="Portal"/>
+                                <ComboBoxItem Content="不隔离（使用系统目录）" Tag="Native"/>
+                            </ComboBox>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="#F7F7F7" CornerRadius="8" Padding="16" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="安装密钥"
+                                       FontSize="14" FontWeight="SemiBold"
+                                       Foreground="#333333"/>
+                            <TextBlock x:Name="BedrockKeyStateText"
+                                       FontSize="12" Foreground="#666666"
+                                       Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <Button x:Name="ImportBedrockKeyButton"
+                                        Content="导入密钥文件"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="32" Padding="14,0" FontSize="12"
+                                        Margin="0,0,8,0"
+                                        Click="ImportBedrockKey_Click"/>
+                                <Button x:Name="ClearBedrockKeyButton"
+                                        Content="清除已保存密钥"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Height="32" Padding="14,0" FontSize="12"
+                                        Click="ClearBedrockKey_Click"/>
+                            </StackPanel>
+                            <TextBlock Text="密钥不会进入源码目录或构建输出。导入后由当前 Windows 用户的 DPAPI 保护，保存在本机 AppData；环境变量 JERRYCRAFT_GDK_CIK、PRE_MC_KEY、REL_MC_KEY 的优先级更高。设置页不会上传密钥。"
+                                       FontSize="11" Foreground="#999999"
+                                       Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </Grid>
 
             <!-- 游戏 -->

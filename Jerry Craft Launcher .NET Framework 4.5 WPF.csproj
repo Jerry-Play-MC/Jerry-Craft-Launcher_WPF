@@ -99,6 +99,9 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Compile Include="Java\AppConfig.cs" />
+    <Compile Include="Java\LauncherLayout.cs" />
+    <Compile Include="Java\LayoutMigration.cs" />
+    <Compile Include="Java\LayoutMigrationV1ToV2.cs" />
     <Compile Include="Java\Forms\ClientInstallWindow.xaml.cs">
       <DependentUpon>ClientInstallWindow.xaml</DependentUpon>
     </Compile>
@@ -491,6 +494,49 @@
     <Content Include="README.md" />
   </ItemGroup>
   <ItemGroup />
+  <ItemGroup>
+    <Compile Include="Minecraft\Bedrock\BedrockAccountStore.cs" />
+    <Compile Include="Minecraft\Bedrock\BedrockAuth.cs" />
+    <Compile Include="Minecraft\Bedrock\BedrockKeyStore.cs" />
+    <Compile Include="Minecraft\Bedrock\BedrockLog.cs" />
+    <Compile Include="Minecraft\Bedrock\BedrockService.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\BedrockConstants.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Catalog.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\CikProvider.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Download.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Install.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Isolation.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Json.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Launch.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Logging.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\NativeLaunch.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Progress.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\XUserPipeServer.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Package\Cik.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Package\XtsAes128.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Package\XvdExtractor.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Package\XvdPackage.cs" />
+    <Compile Include="Minecraft\Bedrock\Runtime\Package\XvdTypes.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Minecraft\Bedrock\Native\Portal.Preload.dll">
+      <Link>Portal.Preload.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Minecraft\Bedrock\Native\Portal.XUserHook.dll">
+      <Link>Portal.XUserHook.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <Target Name="BuildBedrockLaunchHelper" BeforeTargets="BeforeBuild"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <BedrockHelperOutputDir>$([System.IO.Path]::GetFullPath($([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(OutDir)'))))</BedrockHelperOutputDir>
+    </PropertyGroup>
+    <MSBuild Projects="Minecraft\Bedrock\LaunchHelper\BedrockLaunchHelper.csproj"
+             Targets="Build"
+             Properties="Configuration=$(Configuration);Platform=AnyCPU;BedrockHelperOutDir=$(BedrockHelperOutputDir)" />
+  </Target>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <Import Project="packages\Fody.6.0.0\build\Fody.targets" Condition="Exists('packages\Fody.6.0.0\build\Fody.targets')" />
   <Target Name="EnsureNuGetPackageBuildImports" BeforeTargets="PrepareForBuild">

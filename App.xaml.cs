@@ -88,15 +88,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         // =====程序版本信息=====
         public const string Version = "1.9.0"; // 主程序版本号
         // =====目录路径=====
-        public static readonly string exePath = AppDomain.CurrentDomain.BaseDirectory; // 程序根目录
-        public static readonly string minecraftPath = Path.Combine(exePath, ".minecraft"); // 设置目录
-        public static readonly string settingPath = Path.Combine(exePath, "Launcher Setting"); // 设置目录
-        public static readonly string logPath = Path.Combine(settingPath, "Logs"); // 日志目录
-        public static readonly string rolePath = Path.Combine(settingPath, "Roles"); // 角色目录
-        public static readonly string javaPath = Path.Combine(settingPath, "Java"); // Java 运行时目录
-        public static readonly string cachePath = Path.Combine(settingPath, "Cache"); // 缓存目录
-        public static readonly string nativePath = Path.Combine(settingPath, "Natives"); // 启动器运行库目录
-        public static readonly string tempPath = Path.Combine(settingPath, "Temp"); // 启动器临时目录
+        public static readonly string exePath = LauncherLayout.Current.Root; // 程序根目录
+        public static readonly string minecraftPath = LauncherLayout.Current.JavaClient; // Java 客户端目录
+        public static readonly string settingPath = LauncherLayout.Current.SettingDirectory; // 设置目录
+        public static readonly string logPath = LauncherLayout.Current.Logs; // 日志目录
+        public static readonly string rolePath = LauncherLayout.Current.Roles; // 角色目录
+        public static readonly string javaPath = LauncherLayout.Current.JavaRuntime; // Java 运行时目录
+        public static readonly string cachePath = LauncherLayout.Current.Cache; // 缓存目录
+        public static readonly string nativePath = LauncherLayout.Current.Natives; // 启动器运行库目录
+        public static readonly string tempPath = LauncherLayout.Current.Temp; // 启动器临时目录
         // =====占位变量=====
         // -------------------------------------------------------------------------
 
@@ -152,6 +152,12 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             base.OnStartup(e);
             try
             {
+                // 目录布局版本检查必须在任何业务目录被读取或创建之前执行。
+                // 当前版本为布局 1，保持既有 .minecraft / Server / Launcher Setting 位置不变。
+                LauncherLayoutCompatibility.EnsureCurrentLayout(
+                    message => recordLog(LogLevel.Info, "[Layout] " + message));
+                LauncherLayout.EnsureBusinessDirectories();
+
                 // 前置检查：launcher_profiles.json
                 EnsureLauncherProfiles(minecraftPath);
 
