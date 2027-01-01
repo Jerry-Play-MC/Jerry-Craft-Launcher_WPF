@@ -20,9 +20,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     /// </summary>
     public partial class ServerInstallView : UserControl
     {
-        private static readonly string[] LoaderTypes =
+        private static readonly string[] VanillaLoaderTypes =
         {
-            "Vanilla", "Forge", "NeoForge", "Fabric", "Quilt"
+            "Vanilla"
+        };
+
+        private static readonly string[] ModLoaderTypes =
+        {
+            "Forge", "NeoForge", "Fabric", "Quilt"
         };
 
         /// <summary>点「返回」时通知宿主收起本页。</summary>
@@ -36,6 +41,11 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private bool _busy;
         private bool _fetchingLoaderVersions;
+        private bool _uiReady;
+        private bool _serverNameAuto = true;
+        private bool _updatingServerName;
+        private readonly string _baseServerDir = Path.Combine(
+            AppDomain.CurrentDomain.BaseDirectory, "Server");
 
         /// <summary>加载器版本下拉项：Version 为 null 表示"最新版本"。</summary>
         private class LoaderVersionEntry
@@ -49,13 +59,83 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             InitializeComponent();
 
-            LoaderBox.ItemsSource = LoaderTypes;
-            LoaderBox.SelectedIndex = 1;
+            LoaderBox.ItemsSource = ModLoaderTypes;
+            LoaderBox.SelectedIndex = 0;
 
             LoaderBox.SelectionChanged += LoaderBox_SelectionChanged;
             GameVersionBox.SelectionChanged += GameVersionBox_SelectionChanged;
 
+            _uiReady = true;
             Loaded += (s, e) => RefreshVersions();
+            UpdateDefaultServerName();
+        }
+
+        /// <summary>被统一安装入口内嵌时隐藏本页自己的返回标题栏。</summary>
+        public void SetEmbeddedMode(bool embedded)
+        {
+            if (HeaderPanel != null)
+                HeaderPanel.Visibility = embedded ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>
+        /// 按统一入口选择的服务端类型收窄加载器范围：
+        /// 原版服只允许 Vanilla，Mod 服只允许 Forge / NeoForge / Fabric / Quilt。
+        /// </summary>
+        public void ConfigureCategory(ServerKind kind)
+        {
+            bool isMod = kind == ServerKind.Mod;
+
+            LoaderBox.ItemsSource = isMod ? ModLoaderTypes : VanillaLoaderTypes;
+            LoaderBox.SelectedIndex = 0;
+            LoaderSection.Visibility = isMod ? Visibility.Visible : Visibility.Collapsed;
+            LoaderVersionSection.Visibility = isMod ? Visibility.Visible : Visibility.Collapsed;
+
+            if (!isMod)
+            {
+                LoaderVersionBox.ItemsSource = null;
+                LoaderVersionBox.IsEnabled = false;
+            }
+            else
+            {
+                _ = RefreshLoaderVersionsAsync();
+            }
+            UpdateDefaultServerName();
+        }
+
+        /// <summary>每次重新打开安装页时恢复自动默认名称；用户手动输入的名称不会被重置。</summary>
+        public void ResetServerNameDefault()
+        {
+            _serverNameAuto = true;
+            UpdateDefaultServerName();
+        }
+
+        /// <summary>在用户没有手动改过名称时，随类别、加载器和版本更新默认服务器名。</summary>
+        private void UpdateDefaultServerName()
+        {
+            if (!_serverNameAuto || ServerNameBox == null) return;
+
+            string loader = LoaderBox.SelectedItem as string;
+            if (string.IsNullOrEmpty(loader)) loader = "server";
+            string version = GameVersionBox.SelectedItem as string;
+            if (string.IsNullOrEmpty(version)) version = (GameVersionBox.Text ?? "").Trim();
+
+            string defaultName = ServerNameHelper.BuildDefaultName(loader, version);
+            defaultName = ServerNameHelper.MakeUniqueServerName(_baseServerDir, defaultName);
+            SetServerName(defaultName);
+        }
+
+        private void SetServerName(string name)
+        {
+            if (ServerNameBox == null) return;
+            _updatingServerName = true;
+            try { ServerNameBox.Text = name ?? ""; }
+            finally { _updatingServerName = false; }
+        }
+
+        private void ServerNameBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (!_uiReady || _updatingServerName) return;
+            _serverNameAuto = false;
         }
 
         // ===================== 加载器版本下拉 =====================
@@ -67,6 +147,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     {
 
             if (LoaderBox == null || LoaderVersionBox == null) return;
+            UpdateDefaultServerName();
             _ = RefreshLoaderVersionsAsync();
         
     }
@@ -97,6 +178,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
     {
 
             if (GameVersionBox == null || LoaderVersionBox == null) return;
+            UpdateDefaultServerName();
             _ = RefreshLoaderVersionsAsync();
         
     }
@@ -360,9 +442,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             if (string.IsNullOrEmpty(loaderName)) loaderName = "Vanilla";
 
-            string baseServerDir = Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory, "Server");
-            string serverDir = Path.Combine(baseServerDir, serverName);
+            string serverDir = Path.Combine(_baseServerDir, serverName);
+
+            if (!ValidateTargetCompatibility(serverDir, loaderName))
+                return;
 
             if (Directory.Exists(serverDir) &&
                 Directory.GetFileSystemEntries(serverDir).Length > 0)
@@ -374,6 +457,20 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             Directory.CreateDirectory(serverDir);
+
+            try
+            {
+                // 在任务开始前写入默认名称，Fabric/Quilt 首次启动生成世界时就能读到它。
+                ServerProperties.EnsureServerName(
+                    Path.Combine(serverDir, "server.properties"), serverName);
+            }
+            catch (Exception ex)
+            {
+                global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(
+                    ex, "ServerInstallView.EnsureServerName");
+                LanguageManager.ShowError("ServerInstall.InstallError", ex.Message);
+                return;
+            }
 
             string loaderType = loaderName;
             if (!string.IsNullOrEmpty(loaderVersion))
@@ -470,8 +567,53 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         catch (System.Exception __jclShowEx)
         {
             global::Jerry_Craft_Launcher.NET_Framework_4._5_WPF.App.AppLog.RecordCaught(__jclShowEx, "UI错误提示显示失败: Java/Server/ServerInstallView.xaml.cs:204 Install_Click");
+            }
         }
     }
-}
+
+        /// <summary>
+        /// 插件服与 Mod 服互斥。原版服也不能直接安装到已有的插件服或 Mod 服实例中，
+        /// 避免覆盖核心后留下另一类服务端的入口和配置。
+        /// </summary>
+        private static bool ValidateTargetCompatibility(string serverDir, string loaderName)
+        {
+            var detection = ServerKindDetector.Detect(serverDir);
+            if (detection.Kind == ServerKind.Unknown) return true;
+
+            bool incomingMod = !string.Equals(loaderName, "Vanilla",
+                StringComparison.OrdinalIgnoreCase);
+
+            bool conflict =
+                detection.Kind == ServerKind.Plugin ||
+                detection.Kind == ServerKind.Mixed ||
+                (!incomingMod && detection.Kind == ServerKind.Mod);
+            if (!conflict) return true;
+
+            string existingLabel;
+            switch (detection.Kind)
+            {
+                case ServerKind.Plugin:
+                    existingLabel = LanguageManager.Get("Server.Kind.Plugin");
+                    break;
+                case ServerKind.Mod:
+                    existingLabel = LanguageManager.Get("Server.Kind.Mod");
+                    break;
+                case ServerKind.Mixed:
+                    existingLabel = LanguageManager.Get("Server.Kind.Mixed");
+                    break;
+                default:
+                    existingLabel = LanguageManager.Get("Server.Kind.Unknown");
+                    break;
+            }
+
+            string detail = string.IsNullOrEmpty(detection.Detail)
+                ? existingLabel : detection.Detail;
+            string incomingLabel = incomingMod
+                ? LanguageManager.Get("Server.Kind.Mod")
+                : LanguageManager.Get("Server.Kind.Vanilla");
+            LanguageManager.ShowWarning("ServerInstall.TargetConflict",
+                existingLabel, detail, incomingLabel);
+            return false;
+        }
     }
 }

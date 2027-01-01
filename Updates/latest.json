@@ -1,12 +1,12 @@
 {
-  "version": "1.8.0",
-  "notes": "优化下载逻辑，重大的更新！！！",
+  "version": "1.9.0",
+  "notes": " 1.提供插件服安装入口\n 2.新增用户自己画皮肤功能入口\n 3.添加正版玩家账号皮肤下载入口\n Feature:加入基岩版安装、启动、管理功能",
   "force": false,
   "files": {
     "windows": {
       "url": "https://raw.githubusercontent.com/Jerry-Play-MC/Jerry-Craft-Launcher_WPF/main/Updates/Jerry_Craft_Launcher.exe",
-      "sha256": "aac82a0df528df7aea23e2ee6f300423498e84487bc37f3c4f8dc130951eb990",
-      "size": 2933248
+      "sha256": "460734194ab2f5fbbe259c57454b0525c506a7cc47a6399206ed5ea67cc70629",
+      "size": 3288064
     }
   }
 }

@@ -13,7 +13,7 @@
         </Grid.RowDefinitions>
 
         <!-- 顶部：返回 + 标题 -->
-        <Grid Grid.Row="0" Margin="24,20,24,8">
+        <Grid x:Name="HeaderPanel" Grid.Row="0" Margin="24,20,24,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -42,7 +42,8 @@
                 <TextBlock Text="{DynamicResource ServerInstall.ServerName}"
                            FontSize="12" Foreground="#666666" Margin="0,8,0,4"/>
                 <TextBox x:Name="ServerNameBox"
-                         Style="{StaticResource InputTextBoxStyle}"/>
+                         Style="{StaticResource InputTextBoxStyle}"
+                         TextChanged="ServerNameBox_TextChanged"/>
                 <TextBlock Text="{DynamicResource ServerInstall.ServerNameHint}"
                            FontSize="11" Foreground="#999999"
                            Margin="0,4,0,0"
@@ -72,23 +73,27 @@
                            FontSize="11" Foreground="#999999"
                            Margin="0,4,0,0"/>
 
-                <TextBlock Text="{DynamicResource ServerInstall.Loader}"
-                           FontSize="12" Foreground="#666666"
-                           Margin="0,14,0,4"/>
-                <ComboBox x:Name="LoaderBox"
-                          Style="{StaticResource ModernComboBoxStyle}"
-                          VerticalContentAlignment="Center"/>
+                <StackPanel x:Name="LoaderSection">
+                    <TextBlock Text="{DynamicResource ServerInstall.Loader}"
+                               FontSize="12" Foreground="#666666"
+                               Margin="0,14,0,4"/>
+                    <ComboBox x:Name="LoaderBox"
+                              Style="{StaticResource ModernComboBoxStyle}"
+                              VerticalContentAlignment="Center"/>
+                </StackPanel>
 
-                <TextBlock Text="{DynamicResource ServerInstall.LoaderVersion}"
-                           FontSize="12" Foreground="#666666"
-                           Margin="0,14,0,4"/>
-                <ComboBox x:Name="LoaderVersionBox"
-                          Style="{StaticResource ModernComboBoxStyle}"
-                          IsEnabled="False"/>
-                <TextBlock Text="{DynamicResource ServerInstall.LoaderVersionHint}"
-                           FontSize="11" Foreground="#999999"
-                           Margin="0,4,0,0"
-                           TextWrapping="Wrap"/>
+                <StackPanel x:Name="LoaderVersionSection">
+                    <TextBlock Text="{DynamicResource ServerInstall.LoaderVersion}"
+                               FontSize="12" Foreground="#666666"
+                               Margin="0,14,0,4"/>
+                    <ComboBox x:Name="LoaderVersionBox"
+                              Style="{StaticResource ModernComboBoxStyle}"
+                              IsEnabled="False"/>
+                    <TextBlock Text="{DynamicResource ServerInstall.LoaderVersionHint}"
+                               FontSize="11" Foreground="#999999"
+                               Margin="0,4,0,0"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
 
                 <TextBlock x:Name="InstallStatusText"
                            Text=""

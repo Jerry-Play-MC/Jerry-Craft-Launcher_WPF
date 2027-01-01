@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -78,6 +78,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                             info.PropertiesPath = Path.Combine(dir, "server.properties");
                         }
 
+                        var kind = ServerKindDetector.Detect(dir);
+                        info.Kind = kind.Kind;
+                        info.KindDetail = kind.Detail ?? "";
+
                         try
                         {
                             info.Motd = ServerProperties.ReadProperty(
@@ -110,6 +114,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             {
                 if (a[i].Name != b[i].Name) return false;
                 if (a[i].Motd != b[i].Motd) return false;
+                if (a[i].Kind != b[i].Kind) return false;
+                if (!string.Equals(a[i].KindDetail, b[i].KindDetail, StringComparison.Ordinal)) return false;
             }
             return true;
         }

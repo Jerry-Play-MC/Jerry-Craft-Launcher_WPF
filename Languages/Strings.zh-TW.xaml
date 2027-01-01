@@ -38,6 +38,11 @@
     <s:String x:Key="Server.Start">啟動</s:String>
     <s:String x:Key="Server.Settings">設定</s:String>
     <s:String x:Key="Server.Delete">刪除</s:String>
+    <s:String x:Key="Server.Kind.Unknown">未知</s:String>
+    <s:String x:Key="Server.Kind.Vanilla">原版伺服器</s:String>
+    <s:String x:Key="Server.Kind.Plugin">外掛伺服器</s:String>
+    <s:String x:Key="Server.Kind.Mod">Mod 伺服器</s:String>
+    <s:String x:Key="Server.Kind.Mixed">混合伺服器（不相容）</s:String>
     <s:String x:Key="Server.CoreInstall">伺服器核心</s:String>
     <s:String x:Key="ServerCore.Title">伺服器核心</s:String>
     <s:String x:Key="ServerCore.Subtitle">Paper / Spigot 核心取得與放置</s:String>
@@ -49,10 +54,8 @@
     <s:String x:Key="ServerCore.DownloadMode">下載方式</s:String>
     <s:String x:Key="ServerCore.ModePlace">下載並放置到伺服器根目錄</s:String>
     <s:String x:Key="ServerCore.ModeDownloadOnly">僅下載，不放置</s:String>
-    <s:String x:Key="ServerCore.TargetDir">伺服器根目錄</s:String>
     <s:String x:Key="ServerCore.DownloadDir">僅下載儲存目錄</s:String>
     <s:String x:Key="ServerCore.Browse">瀏覽...</s:String>
-    <s:String x:Key="ServerCore.TargetHint">預設使用目前選取的伺服器實例目錄，可手動修改。放置時會儲存為 server.jar（與 server.properties 同層）。</s:String>
     <s:String x:Key="ServerCore.SpigotTargetHint">BuildTools 建置完成後，將產生的 spigot-&lt;version&gt;.jar 重新命名為 server.jar，放到這個伺服器根目錄。</s:String>
     <s:String x:Key="ServerCore.Progress">下載進度</s:String>
     <s:String x:Key="ServerCore.Verify">校驗結果</s:String>
@@ -70,7 +73,7 @@
     <s:String x:Key="ServerCore.Footer">下載完成後會自動校驗；若來源提供 SHA256/SHA1，校驗失敗時會提示重新下載。</s:String>
     <s:String x:Key="ServerCore.BuildAuto">最新穩定建置（自動）</s:String>
     <s:String x:Key="ServerCore.BuildAutoAny">最新建置（自動）</s:String>
-    <s:String x:Key="Server.EmptyHint">將伺服端放到 程式目錄\Server\自訂伺服器名稱\ 下（支援 server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar）</s:String>
+    <s:String x:Key="Server.EmptyHint">將伺服端放到 程式目錄\Server\自訂伺服器名稱\ 下（支援 server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar）。清單會標示原版伺服器、外掛伺服器或 Mod 伺服器；外掛伺服器與 Mod 伺服器不能混裝在同一目錄。</s:String>
 
     <s:String x:Key="Settings.Launcher">啟動器</s:String>
     <s:String x:Key="Settings.Java">Java</s:String>
@@ -117,9 +120,17 @@
     <s:String x:Key="ClientInstall.Cancel">取消</s:String>
     <s:String x:Key="ClientInstall.Install">安裝</s:String>
 
+    <s:String x:Key="ServerInstall.HubTitle">下載與安裝伺服器</s:String>
+    <s:String x:Key="ServerInstall.HubSubtitle">先選擇原版、外掛伺服器或 Mod 伺服器。外掛伺服器與 Mod 伺服器互斥，不能安裝在同一實例中。</s:String>
+    <s:String x:Key="ServerInstall.KindVanilla">原版伺服器</s:String>
+    <s:String x:Key="ServerInstall.KindVanillaHint">Vanilla</s:String>
+    <s:String x:Key="ServerInstall.KindPlugin">外掛伺服器</s:String>
+    <s:String x:Key="ServerInstall.KindPluginHint">Paper · Spigot</s:String>
+    <s:String x:Key="ServerInstall.KindMod">Mod 伺服器</s:String>
+    <s:String x:Key="ServerInstall.KindModHint">Forge · NeoForge · Fabric · Quilt</s:String>
     <s:String x:Key="ServerInstall.Title">安裝伺服端</s:String>
     <s:String x:Key="ServerInstall.ServerName">伺服器名稱</s:String>
-    <s:String x:Key="ServerInstall.ServerNameHint">會成為 Server 目錄下的資料夾名稱，建議用英文、數字、底線</s:String>
+    <s:String x:Key="ServerInstall.ServerNameHint">會成為 Server 目錄下的資料夾名稱，建議使用英文、數字、底線、短橫線和點</s:String>
     <s:String x:Key="ServerInstall.GameVersion">遊戲版本</s:String>
     <s:String x:Key="ServerInstall.Refresh">重新整理</s:String>
     <s:String x:Key="ServerInstall.Loader">載入器</s:String>
@@ -261,8 +272,10 @@
     <s:String x:Key="ServerInstall.InstallSuccess">伺服器【{0}】安裝完成。</s:String>
     <s:String x:Key="ServerInstall.InstallFailed">安裝失敗，請查看下方日誌中的錯誤資訊。</s:String>
     <s:String x:Key="ServerInstall.InstallError">安裝出錯：{0}</s:String>
+    <s:String x:Key="ServerInstall.TargetConflict">目標目錄已經是{0}（{1}）。不能把 {2} 安裝到這個實例；外掛伺服器與 Mod 伺服器互斥，請更換伺服器名稱或新增獨立目錄。</s:String>
 
     <s:String x:Key="Server.Running">伺服器【{0}】已在執行中。</s:String>
+    <s:String x:Key="Server.MixedCannotStart">伺服器【{0}】同時包含外掛伺服器與 Mod 伺服器特徵，無法啟動。請新增獨立實例，不要在同一目錄混裝外掛與 Mod 載入器。</s:String>
     <s:String x:Key="Server.DeleteConfirm">確定要刪除伺服器【{0}】嗎？\n\n此操作會刪除整個資料夾：\n{1}\n  您的存檔將會消失！\n\n刪除後無法恢復！</s:String>
     <s:String x:Key="Server.DeleteFailed">刪除失敗：{0}</s:String>
     <s:String x:Key="Server.StartFailed">啟動伺服器失敗：{0}</s:String>

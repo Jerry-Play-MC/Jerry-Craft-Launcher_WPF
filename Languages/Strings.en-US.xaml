@@ -38,6 +38,11 @@
     <s:String x:Key="Server.Start">Start</s:String>
     <s:String x:Key="Server.Settings">Settings</s:String>
     <s:String x:Key="Server.Delete">Delete</s:String>
+    <s:String x:Key="Server.Kind.Unknown">Unknown</s:String>
+    <s:String x:Key="Server.Kind.Vanilla">Vanilla</s:String>
+    <s:String x:Key="Server.Kind.Plugin">Plugin Server</s:String>
+    <s:String x:Key="Server.Kind.Mod">Modded Server</s:String>
+    <s:String x:Key="Server.Kind.Mixed">Mixed (Incompatible)</s:String>
     <s:String x:Key="Server.CoreInstall">Server Core</s:String>
     <s:String x:Key="ServerCore.Title">Server Core</s:String>
     <s:String x:Key="ServerCore.Subtitle">Paper / Spigot core download and placement</s:String>
@@ -49,10 +54,8 @@
     <s:String x:Key="ServerCore.DownloadMode">Download mode</s:String>
     <s:String x:Key="ServerCore.ModePlace">Download and place in server root</s:String>
     <s:String x:Key="ServerCore.ModeDownloadOnly">Download only (do not place)</s:String>
-    <s:String x:Key="ServerCore.TargetDir">Server root directory</s:String>
     <s:String x:Key="ServerCore.DownloadDir">Download-only save directory</s:String>
     <s:String x:Key="ServerCore.Browse">Browse...</s:String>
-    <s:String x:Key="ServerCore.TargetHint">Defaults to the selected server instance folder; you can change it. Placed as server.jar next to server.properties.</s:String>
     <s:String x:Key="ServerCore.SpigotTargetHint">After BuildTools finishes, rename spigot-&lt;version&gt;.jar to server.jar and place it in this server root.</s:String>
     <s:String x:Key="ServerCore.Progress">Download progress</s:String>
     <s:String x:Key="ServerCore.Verify">Verification</s:String>
@@ -70,7 +73,7 @@
     <s:String x:Key="ServerCore.Footer">Downloads are verified automatically; if the source provides SHA256/SHA1 and verification fails, you will be prompted to download again.</s:String>
     <s:String x:Key="ServerCore.BuildAuto">Latest stable build (auto)</s:String>
     <s:String x:Key="ServerCore.BuildAutoAny">Latest build (auto)</s:String>
-    <s:String x:Key="Server.EmptyHint">Place a server in  Program Dir\Server\YourServerName\  (supports server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar)</s:String>
+    <s:String x:Key="Server.EmptyHint">Place a server in  Program Dir\Server\YourServerName\  (supports server.jar / run.bat / fabric-server-launch.jar / quilt-server-launch.jar). The list labels each instance as Vanilla, Plugin Server, or Modded Server. Plugin and modded servers cannot share one folder.</s:String>
 
     <s:String x:Key="Settings.Launcher">Launcher</s:String>
     <s:String x:Key="Settings.Java">Java</s:String>
@@ -117,9 +120,17 @@
     <s:String x:Key="ClientInstall.Cancel">Cancel</s:String>
     <s:String x:Key="ClientInstall.Install">Install</s:String>
 
+    <s:String x:Key="ServerInstall.HubTitle">Download &amp; Install Server</s:String>
+    <s:String x:Key="ServerInstall.HubSubtitle">Choose Vanilla, Plugin Server, or Modded Server first. Plugin and modded servers are mutually exclusive and cannot be installed in the same instance.</s:String>
+    <s:String x:Key="ServerInstall.KindVanilla">Vanilla</s:String>
+    <s:String x:Key="ServerInstall.KindVanillaHint">Vanilla</s:String>
+    <s:String x:Key="ServerInstall.KindPlugin">Plugin Server</s:String>
+    <s:String x:Key="ServerInstall.KindPluginHint">Paper · Spigot</s:String>
+    <s:String x:Key="ServerInstall.KindMod">Modded Server</s:String>
+    <s:String x:Key="ServerInstall.KindModHint">Forge · NeoForge · Fabric · Quilt</s:String>
     <s:String x:Key="ServerInstall.Title">Install Server</s:String>
     <s:String x:Key="ServerInstall.ServerName">Server Name</s:String>
-    <s:String x:Key="ServerInstall.ServerNameHint">Folder name under the Server directory. Letters, digits and underscores are recommended.</s:String>
+    <s:String x:Key="ServerInstall.ServerNameHint">Folder name under the Server directory. Letters, digits, underscores, hyphens, and dots are recommended.</s:String>
     <s:String x:Key="ServerInstall.GameVersion">Game Version</s:String>
     <s:String x:Key="ServerInstall.Refresh">Refresh</s:String>
     <s:String x:Key="ServerInstall.Loader">Loader</s:String>
@@ -261,8 +272,10 @@
     <s:String x:Key="ServerInstall.InstallSuccess">Server "{0}" installed.</s:String>
     <s:String x:Key="ServerInstall.InstallFailed">Installation failed. See the log below for details.</s:String>
     <s:String x:Key="ServerInstall.InstallError">Install error: {0}</s:String>
+    <s:String x:Key="ServerInstall.TargetConflict">The target folder is already a {0} ({1}). {2} cannot be installed into this instance. Plugin and modded servers are mutually exclusive; choose another server name or a new folder.</s:String>
 
     <s:String x:Key="Server.Running">Server "{0}" is already running.</s:String>
+    <s:String x:Key="Server.MixedCannotStart">Server "{0}" contains both plugin-server and modded-server markers and cannot be started. Create a separate instance instead of mixing plugins and mod loaders in one folder.</s:String>
     <s:String x:Key="Server.DeleteConfirm">Delete server "{0}"?\n\nThis will delete the entire folder:\n{1}\n  Your saves will be lost!\n\nThis cannot be undone!</s:String>
     <s:String x:Key="Server.DeleteFailed">Delete failed: {0}</s:String>
     <s:String x:Key="Server.StartFailed">Failed to start server: {0}</s:String>

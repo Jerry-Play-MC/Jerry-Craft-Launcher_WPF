@@ -28,12 +28,6 @@
                         Padding="16,0"
                         Margin="0,0,8,0"
                         Click="InstallServer_Click"/>
-                <Button Content="{DynamicResource Server.CoreInstall}"
-                        Style="{StaticResource SecondaryButtonStyle}"
-                        Height="30"
-                        Padding="14,0"
-                        Margin="0,0,8,0"
-                        Click="CoreInstall_Click"/>
                 <Button Content="{DynamicResource Server.OpenFolder}"
                         Style="{StaticResource SecondaryButtonStyle}"
                         Height="30"
@@ -103,10 +97,30 @@
                         <StackPanel Grid.Column="1"
                                     VerticalAlignment="Center"
                                     Margin="12,0,12,0">
-                            <TextBlock Text="{Binding Name}"
-                                       FontSize="14" FontWeight="SemiBold"
-                                       Foreground="#333333"
-                                       TextTrimming="CharacterEllipsis"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding Name}"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#333333"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <Border x:Name="KindBadge"
+                                        Grid.Column="1"
+                                        Background="#E5E7EB"
+                                        CornerRadius="9"
+                                        Padding="7,2"
+                                        Margin="8,0,0,0"
+                                        VerticalAlignment="Center"
+                                        ToolTip="{Binding KindToolTip}">
+                                    <TextBlock x:Name="KindBadgeText"
+                                               Text="{Binding KindLabel}"
+                                               FontSize="10" FontWeight="SemiBold"
+                                               Foreground="#4B5563"/>
+                                </Border>
+                            </Grid>
                             <TextBlock Text="{Binding DisplayText}"
                                        FontSize="11"
                                        Foreground="#999999"
@@ -133,6 +147,24 @@
                                     Click="ServerDelete_Click"/>
                         </StackPanel>
                     </Grid>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding KindCode}" Value="Plugin">
+                            <Setter TargetName="KindBadge" Property="Background" Value="#E0F2FE"/>
+                            <Setter TargetName="KindBadgeText" Property="Foreground" Value="#0369A1"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding KindCode}" Value="Mod">
+                            <Setter TargetName="KindBadge" Property="Background" Value="#EDE9FE"/>
+                            <Setter TargetName="KindBadgeText" Property="Foreground" Value="#6D28D9"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding KindCode}" Value="Vanilla">
+                            <Setter TargetName="KindBadge" Property="Background" Value="#ECFDF5"/>
+                            <Setter TargetName="KindBadgeText" Property="Foreground" Value="#047857"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding KindCode}" Value="Mixed">
+                            <Setter TargetName="KindBadge" Property="Background" Value="#FEF2F2"/>
+                            <Setter TargetName="KindBadgeText" Property="Foreground" Value="#B91C1C"/>
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
@@ -148,18 +180,11 @@
                    MaxWidth="600"
                    Visibility="Collapsed"/>
 
-        <!-- 内嵌的安装服务端页（替代原来的 ServerInstallWindow 弹窗） -->
-        <local:ServerInstallView x:Name="ServerInstallPanel"
-                                 Grid.RowSpan="2"
-                                 Visibility="Collapsed"
-                                 BackRequested="ServerInstallPanel_BackRequested"
-                                 InstallFinished="ServerInstallPanel_InstallFinished"/>
-
-        <!-- 服务端核心侧滑面板（Paper 下载/校验/放置，Spigot BuildTools 指引） -->
-        <local:ServerCoreInstallView x:Name="ServerCorePanel"
-                                     Grid.RowSpan="2"
-                                     Visibility="Collapsed"
-                                     BackRequested="ServerCorePanel_BackRequested"
-                                     CorePlaced="ServerCorePanel_CorePlaced"/>
+        <!-- 统一的下载/安装入口：原版服 / 插件服 / Mod 服 -->
+        <local:ServerInstallHubView x:Name="ServerInstallPanel"
+                                    Grid.RowSpan="2"
+                                    Visibility="Collapsed"
+                                    BackRequested="ServerInstallPanel_BackRequested"
+                                    InstallFinished="ServerInstallPanel_InstallFinished"/>
     </Grid>
 </UserControl>

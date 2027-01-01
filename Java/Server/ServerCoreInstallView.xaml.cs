@@ -39,14 +39,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private bool _uiReady;
         private bool _suppress;
-        private bool _updatingPaths;
+        private bool _serverNameAuto = true;
+        private bool _updatingServerName;
         private bool _isPaper = true;
         private bool _isDownloading;
         private bool _isLoadingVersions;
         private bool _isLoadingBuilds;
         private bool _acceptProgress;
         private bool _canCancel;
-        private bool _targetPathAuto;
+        private bool _embedded;
         private int _versionsRequestId;
         private int _buildsRequestId;
         private CancellationTokenSource _downloadCts;
@@ -55,6 +56,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         public event EventHandler BackRequested;
         public event EventHandler CorePlaced;
+        public event EventHandler DownloadStateChanged;
+
+        public bool IsDownloading { get { return _isDownloading; } }
 
         public ServerCoreInstallView()
         {
@@ -66,6 +70,24 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             _suppress = false;
             _uiReady = true;
             Unloaded += ServerCoreInstallView_Unloaded;
+        }
+
+        /// <summary>作为统一安装入口的「插件服」页嵌入时，去掉自身遮罩、标题栏和固定宽度。</summary>
+        public void SetEmbeddedMode(bool embedded)
+        {
+            _embedded = embedded;
+            if (!embedded) return;
+
+            RootOverlay.Background = Brushes.Transparent;
+            Panel.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Panel.Width = double.NaN;
+            Panel.Margin = new Thickness(24, 0, 24, 0);
+            Panel.BorderThickness = new Thickness(0);
+            Panel.Background = Brushes.Transparent;
+            Panel.Effect = null;
+            HeaderBar.Visibility = Visibility.Collapsed;
+            ContentScroll.Padding = new Thickness(0, 14, 0, 16);
+            FooterPanel.Padding = new Thickness(0, 10, 0, 10);
         }
 
         private static string Loc(string zh, string en, string tw = null)
@@ -118,19 +140,10 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             finally { _suppress = false; }
 
             _isPaper = true;
-            ServerInfo current = selected;
-            if (current == null && servers != null && servers.Count > 0) current = servers[0];
-
-            _updatingPaths = true;
-            try
-            {
-                TargetDirBox.Text = current != null && !string.IsNullOrEmpty(current.FolderPath)
-                    ? current.FolderPath
-                    : Path.Combine(_baseServerDir, "paper-server");
-                DownloadDirBox.Text = GetDefaultDownloadDir();
-            }
-            finally { _updatingPaths = false; }
-            _targetPathAuto = current == null || string.IsNullOrEmpty(current.FolderPath);
+            // 安装总是创建或覆盖 Server\<服务器名>，不再使用当前选中的实例目录作为根目录。
+            _serverNameAuto = true;
+            DownloadDirBox.Text = GetDefaultDownloadDir();
+            UpdateDefaultServerName();
 
             BuildToolsUrlBox.Text = BuildToolsDownloadUrl;
 
@@ -151,6 +164,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void ClosePanel()
         {
+            if (_embedded) return;
             if (_isDownloading)
             {
                 SetStatus(Loc("正在下载，请先取消下载再关闭。", "Download in progress. Cancel it before closing.",
@@ -174,6 +188,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void RootOverlay_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
+            if (_embedded) return;
             if (ReferenceEquals(e.OriginalSource, RootOverlay)) ClosePanel();
         }
 
@@ -194,6 +209,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
         private void RefreshPanelWidth()
         {
+            if (_embedded) return;
             if (Panel == null) return;
             double width = ActualWidth > 0 ? ActualWidth : 900.0;
             double target = Math.Min(620.0, Math.Max(360.0, width * 0.68));
@@ -214,16 +230,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             if (!_uiReady || _suppress) return;
             if (_isDownloading || _isLoadingVersions) return;
             _isPaper = CoreTypeCombo.SelectedIndex == 0;
-            if (_targetPathAuto)
-            {
-                _updatingPaths = true;
-                try
-                {
-                    TargetDirBox.Text = Path.Combine(_baseServerDir,
-                        _isPaper ? "paper-server" : "spigot-server");
-                }
-                finally { _updatingPaths = false; }
-            }
             _suppress = true;
             try
             {
@@ -232,6 +238,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
             finally { _suppress = false; }
             _currentBuilds = new List<PaperBuildInfo>();
+            UpdateDefaultServerName();
             BuildInfoText.Text = "";
             SpigotStatusText.Text = "";
             ResetDownloadDisplay();
@@ -239,12 +246,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             UpdateVersionInfoText();
             UpdateSpigotGuide();
             UpdateControlStates();
+            UpdateTargetConflictWarning();
             _ = LoadVersionsAsync();
         }
 
         private void GameVersionCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!_uiReady || _suppress) return;
+            UpdateDefaultServerName();
             UpdateVersionInfoText();
             if (_isPaper) _ = LoadBuildsAsync();
             else
@@ -304,6 +313,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         GameVersionCombo.SelectedItem = latestStable ?? versions[0];
                     }
                     finally { _suppress = false; }
+                    UpdateDefaultServerName();
                     UpdateVersionInfoText();
                     SetStatus(F(Loc("已加载 {0} 个 Paper 版本。", "Loaded {0} Paper versions.",
                         "已載入 {0} 個 Paper 版本。"), versions.Count), StatusKind.Normal);
@@ -322,6 +332,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                         GameVersionCombo.SelectedIndex = versions.Count > 0 ? 0 : -1;
                     }
                     finally { _suppress = false; }
+                    UpdateDefaultServerName();
                     UpdateVersionInfoText();
                     UpdateSpigotGuide();
                     SetStatus(F(Loc("已加载 {0} 个 Minecraft 正式版。", "Loaded {0} Minecraft releases.",
@@ -489,27 +500,162 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             bool place = PlaceModeRadio.IsChecked != false;
             if (_isPaper)
             {
-                TargetDirPanel.Visibility = place ? Visibility.Visible : Visibility.Collapsed;
+                ServerNamePanel.Visibility = place ? Visibility.Visible : Visibility.Collapsed;
                 DownloadDirPanel.Visibility = place ? Visibility.Collapsed : Visibility.Visible;
             }
             else
             {
-                TargetDirPanel.Visibility = Visibility.Visible;
+                ServerNamePanel.Visibility = Visibility.Visible;
                 DownloadDirPanel.Visibility = Visibility.Collapsed;
             }
-            UpdateTargetDirHint();
+            UpdateInstallPathDisplay();
         }
 
-        private void UpdateTargetDirHint()
+        private void UpdateDefaultServerName()
         {
-            TargetDirHint.Text = _isPaper ? L("ServerCore.TargetHint") : L("ServerCore.SpigotTargetHint");
+            if (!_serverNameAuto || ServerNameBox == null) return;
+
+            string core = _isPaper ? "paper" : "spigot";
+            string version = "";
+            if (_isPaper)
+            {
+                var pv = GameVersionCombo.SelectedItem as PaperVersionInfo;
+                if (pv != null) version = pv.Id;
+            }
+            else
+            {
+                version = GameVersionCombo.SelectedItem as string ?? "";
+            }
+
+            string name = ServerNameHelper.BuildDefaultName(core, version);
+            name = ServerNameHelper.MakeUniqueServerName(_baseServerDir, name);
+            SetServerName(name);
+            UpdateInstallPathDisplay();
+        }
+
+        private void SetServerName(string name)
+        {
+            if (ServerNameBox == null) return;
+            _updatingServerName = true;
+            try { ServerNameBox.Text = name ?? ""; }
+            finally { _updatingServerName = false; }
+        }
+
+        private void ServerNameBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (!_uiReady || _updatingServerName) return;
+            _serverNameAuto = false;
+            UpdateInstallPathDisplay();
+        }
+
+        /// <summary>按启动器规范，服务端目录固定为 程序目录\Server\服务器名。</summary>
+        private string GetTargetServerDir()
+        {
+            if (ServerNameBox == null) return "";
+            string serverName = (ServerNameBox.Text ?? "").Trim();
+            if (string.IsNullOrEmpty(serverName)) return "";
+
+            foreach (char c in Path.GetInvalidFileNameChars())
+                if (serverName.IndexOf(c) >= 0) return "";
+
+            try
+            {
+                return Path.GetFullPath(Path.Combine(_baseServerDir, serverName));
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
+        private void UpdateInstallPathDisplay()
+        {
+            string target = GetTargetServerDir();
+            if (InstallPathText != null)
+            {
+                InstallPathText.Text = string.IsNullOrEmpty(target) ? "" :
+                    F(Loc("服务端目录：{0}", "Server folder: {0}", "伺服器目錄：{0}"), target);
+            }
+            if (!_isPaper) UpdateSpigotGuide();
+            UpdateTargetConflictWarning();
+        }
+
+        /// <summary>
+        /// 把当前目标目录的冲突直接显示在路径下方。Paper 开始下载前还会再次校验并阻断，
+        /// Spigot 只提供 BuildTools 指引，因此用同样的警告避免引导用户手动混装。
+        /// </summary>
+        private void UpdateTargetConflictWarning()
+        {
+            if (TargetConflictText == null || ServerNameBox == null) return;
+
+            string warning = "";
+            bool checksTarget = !_isPaper || PlaceModeRadio.IsChecked != false;
+            string target = GetTargetServerDir();
+            if (checksTarget && !string.IsNullOrEmpty(target))
+            {
+                try
+                {
+                    warning = GetPluginTargetConflictMessage(target);
+                }
+                catch
+                {
+                    warning = "";
+                }
+            }
+
+            TargetConflictText.Text = warning;
+            TargetConflictText.Visibility = string.IsNullOrEmpty(warning)
+                ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>返回目标目录作为插件服根目录时的冲突说明；无冲突返回空字符串。</summary>
+        private string GetPluginTargetConflictMessage(string fullPath)
+        {
+            if (string.IsNullOrEmpty(fullPath)) return "";
+
+            var detection = ServerKindDetector.Detect(fullPath);
+            if (detection.Kind == ServerKind.Mod)
+            {
+                string detail = string.IsNullOrEmpty(detection.Detail) ? "Mod" : detection.Detail;
+                return F(Loc(
+                    "该目录已经是 Mod 服（{0}）。插件服与 Mod 服不能共用同一个实例，请更改服务器名后重试。",
+                    "This folder is already a modded server ({0}). Plugin servers and modded servers cannot share an instance. Choose a different server name and try again.",
+                    "此目錄已經是 Mod 伺服器（{0}）。外掛伺服器與 Mod 伺服器不能共用同一個實例，請變更伺服器名稱後重試。"),
+                    detail);
+            }
+            if (detection.Kind == ServerKind.Mixed)
+            {
+                return Loc(
+                    "该目录同时包含插件服和 Mod 服特征，无法作为插件服使用。请更改服务器名后重试。",
+                    "This folder contains both plugin-server and modded-server markers, so it cannot be used as a plugin server. Choose a different server name and try again.",
+                    "此目錄同時包含外掛伺服器與 Mod 伺服器特徵，無法作為外掛伺服器使用。請變更伺服器名稱後重試。");
+            }
+            return "";
         }
 
         private void ModeRadio_Changed(object sender, RoutedEventArgs e)
         {
             if (!_uiReady) return;
+            ResetDownloadDisplay();
             UpdateCoreTypeVisibility();
             UpdateControlStates();
+            UpdateTargetConflictWarning();
+            if (PlaceModeRadio.IsChecked != false)
+            {
+                SetStatus(Loc(
+                    "放置模式：会按服务器名创建服务端目录，并把名称写入 server.properties。",
+                    "Place mode: creates the server folder from the name and writes it to server.properties.",
+                    "放置模式：會依伺服器名稱建立伺服器目錄，並將名稱寫入 server.properties。"),
+                    StatusKind.Normal);
+            }
+            else
+            {
+                SetStatus(Loc(
+                    "仅下载模式：不会创建服务端目录，也不会写入 server.properties。",
+                    "Download-only mode: no server folder is created and server.properties is not written.",
+                    "僅下載模式：不會建立伺服器目錄，也不會寫入 server.properties。"),
+                    StatusKind.Normal);
+            }
         }
 
         private void UpdateSpigotGuide()
@@ -517,16 +663,9 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             string version = GameVersionCombo.SelectedItem as string;
             SpigotCommandBox.Text = "java -jar BuildTools.jar --rev " +
                 (string.IsNullOrEmpty(version) ? "<version>" : version);
-            string target = (TargetDirBox.Text ?? "").Trim();
+            string target = GetTargetServerDir();
             SpigotTargetText.Text = string.IsNullOrEmpty(target) ? "" :
                 F(Loc("目标服务端根目录：\n{0}", "Target server root:\n{0}", "目標伺服器根目錄：\n{0}"), target);
-        }
-
-        private void TargetDirBox_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            if (_updatingPaths || !_uiReady) return;
-            _targetPathAuto = false;
-            if (!_isPaper) UpdateSpigotGuide();
         }
 
         private void UpdateControlStates()
@@ -545,8 +684,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             CloseButton.IsEnabled = !_isDownloading;
             PlaceModeRadio.IsEnabled = !_isDownloading && paper;
             DownloadOnlyRadio.IsEnabled = !_isDownloading && paper;
-            TargetDirBox.IsEnabled = !_isDownloading;
-            BrowseTargetButton.IsEnabled = !_isDownloading;
+            ServerNameBox.IsEnabled = !_isDownloading;
             DownloadDirBox.IsEnabled = !_isDownloading;
             BrowseDownloadButton.IsEnabled = !_isDownloading;
             CopyLinkButton.IsEnabled = !_isDownloading;
@@ -564,18 +702,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         }
 
         // ===================== 路径选择 =====================
-
-        private void BrowseTargetDir_Click(object sender, RoutedEventArgs e)
-        {
-            string selected = BrowseFolder(Loc("选择服务端根目录", "Select server root directory",
-                "選擇伺服器根目錄"), TargetDirBox.Text);
-            if (selected == null) return;
-            _updatingPaths = true;
-            try { TargetDirBox.Text = selected; }
-            finally { _updatingPaths = false; }
-            _targetPathAuto = false;
-            if (!_isPaper) UpdateSpigotGuide();
-        }
 
         private void BrowseDownloadDir_Click(object sender, RoutedEventArgs e)
         {
@@ -621,27 +747,64 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             }
 
             bool place = PlaceModeRadio.IsChecked != false;
-            string targetDir;
-            string finalPath;
+            string serverName = "";
+            string targetDir = "";
+            string finalPath = "";
             try
             {
-                targetDir = (place ? TargetDirBox.Text : DownloadDirBox.Text) ?? "";
-                targetDir = targetDir.Trim();
-                if (string.IsNullOrEmpty(targetDir))
+                if (place)
                 {
-                    SetStatus(Loc("请填写目标目录。", "Please enter a target directory.",
-                        "請填寫目標目錄。"), StatusKind.Error);
-                    return;
+                    serverName = (ServerNameBox.Text ?? "").Trim();
+                    if (serverName.Length == 0)
+                    {
+                        string message = L("ServerInstall.NameRequired");
+                        SetStatus(message, StatusKind.Error);
+                        EmbeddedDialogHost.ShowMessage(L("ServerCore.Title"), message);
+                        return;
+                    }
+                    foreach (char c in Path.GetInvalidFileNameChars())
+                    {
+                        if (serverName.IndexOf(c) >= 0)
+                        {
+                            string message = F(L("ServerInstall.NameInvalid"), c);
+                            SetStatus(message, StatusKind.Error);
+                            EmbeddedDialogHost.ShowMessage(L("ServerCore.Title"), message);
+                            return;
+                        }
+                    }
+                    targetDir = GetTargetServerDir();
+                    if (string.IsNullOrEmpty(targetDir))
+                    {
+                        string message = Loc("服务器名无效，请检查名称后重试。",
+                            "The server name is invalid. Check it and try again.",
+                            "伺服器名稱無效，請檢查名稱後重試。");
+                        SetStatus(message, StatusKind.Error);
+                        EmbeddedDialogHost.ShowMessage(L("ServerCore.Title"), message);
+                        return;
+                    }
                 }
-                targetDir = Path.GetFullPath(targetDir);
-                if (place && IsPluginsPath(targetDir))
+                else
                 {
-                    string message = Loc("不能把核心放到 plugins 文件夹，请选择服务端根目录（与 server.properties 同级）。",
-                        "Do not place the core in the plugins folder. Choose the server root next to server.properties.",
-                        "不能把核心放到 plugins 資料夾，請選擇伺服器根目錄（與 server.properties 同層）。");
-                    SetStatus(message, StatusKind.Error);
-                    EmbeddedDialogHost.ShowMessage(L("ServerCore.Title"), message);
-                    return;
+                    targetDir = (DownloadDirBox.Text ?? "").Trim();
+                    if (string.IsNullOrEmpty(targetDir))
+                    {
+                        SetStatus(Loc("请填写目标目录。", "Please enter a target directory.",
+                            "請填寫目標目錄。"), StatusKind.Error);
+                        return;
+                    }
+                    targetDir = Path.GetFullPath(targetDir);
+                }
+
+                if (place)
+                {
+                    string conflict = GetPluginTargetConflictMessage(targetDir);
+                    if (!string.IsNullOrEmpty(conflict))
+                    {
+                        SetStatus(conflict, StatusKind.Error);
+                        UpdateTargetConflictWarning();
+                        EmbeddedDialogHost.ShowMessage(L("ServerCore.Title"), conflict);
+                        return;
+                    }
                 }
                 Directory.CreateDirectory(targetDir);
                 finalPath = place ? Path.Combine(targetDir, "server.jar")
@@ -670,6 +833,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 "ServerCoreDownload", Guid.NewGuid().ToString("N"));
             string tempFile = Path.Combine(tempDir, SafeFileName(build.DownloadName));
             _isDownloading = true;
+            NotifyDownloadStateChanged();
             _acceptProgress = true;
             _canCancel = true;
             _downloadStartUtc = DateTime.UtcNow;
@@ -760,12 +924,37 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 {
                     SetStatus(Loc("正在放置到服务端根目录...", "Placing the core into the server root...",
                         "正在放置到伺服器根目錄..."), StatusKind.Normal);
-                    await Task.Run(() => File.Copy(tempFile, finalPath, true));
+                    string propertiesPath = Path.Combine(targetDir, "server.properties");
+                    string configuredName = serverName;
+                    try
+                    {
+                        await Task.Run(() =>
+                        {
+                            // 先确保配置文件里有默认名称，再把核心放到目录中。
+                            ServerProperties.EnsureServerName(propertiesPath, serverName);
+                            File.Copy(tempFile, finalPath, true);
+                        });
+                        configuredName = ServerProperties.ReadProperty(propertiesPath, "server-name");
+                        if (string.IsNullOrEmpty(configuredName)) configuredName = serverName;
+                    }
+                    catch (Exception placeEx)
+                    {
+                        App.AppLog.RecordCaught(placeEx, "ServerCoreInstallView.PlaceCore");
+                        string failure = F(Loc(
+                            "核心放置失败：{0}\n\n请检查目标目录权限后重试。",
+                            "Failed to place the server core: {0}\n\nCheck the target folder permissions and try again.",
+                            "伺服器核心放置失敗：{0}\n\n請檢查目標目錄權限後重試。"), placeEx.Message);
+                        SetStatus(failure, StatusKind.Error);
+                        VerifyText.Text = Loc("放置失败", "Placement failed", "放置失敗");
+                        VerifyText.Foreground = Hex("#B91C1C");
+                        EmbeddedDialogHost.ShowMessage(L("ServerCore.Title"), failure);
+                        return;
+                    }
                     string success = F(Loc(
-                        "核心已就绪，可启动服务端。\n\n已放置：{0}\n官方文件：{1}\n校验：{2}",
-                        "Server core is ready. You can start the server.\n\nPlaced: {0}\nOfficial file: {1}\nVerification: {2}",
-                        "伺服器核心已就緒，可啟動伺服器。\n\n已放置：{0}\n官方檔案：{1}\n校驗：{2}"),
-                        finalPath, build.DownloadName, verifySummary);
+                        "核心已就绪，可启动服务端。\n\n已放置：{0}\n官方文件：{1}\n校验：{2}\n服务器名称：{3}",
+                        "Server core is ready. You can start the server.\n\nPlaced: {0}\nOfficial file: {1}\nVerification: {2}\nServer name: {3}",
+                        "伺服器核心已就緒，可啟動伺服器。\n\n已放置：{0}\n官方檔案：{1}\n校驗：{2}\n伺服器名稱：{3}"),
+                        finalPath, build.DownloadName, verifySummary, configuredName);
                     SetStatus(Loc("核心已就绪，可启动服务端。", "Server core is ready. You can start the server.",
                         "伺服器核心已就緒，可啟動伺服器。"), StatusKind.Success);
                     App.AppLog.recordLog(App.AppLog.LogLevel.Info,
@@ -834,8 +1023,15 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                     _downloadCts = null;
                 }
                 _isDownloading = false;
+                NotifyDownloadStateChanged();
                 UpdateControlStates();
             }
+        }
+
+        private void NotifyDownloadStateChanged()
+        {
+            var handler = DownloadStateChanged;
+            if (handler != null) handler(this, EventArgs.Empty);
         }
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
@@ -906,17 +1102,6 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 StatusText.Foreground = Hex("#374151");
                 StatusBorder.Background = Hex("#EEF2FF");
             }
-        }
-
-        private static bool IsPluginsPath(string path)
-        {
-            if (string.IsNullOrEmpty(path)) return false;
-            string normalized = path.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
-            string[] parts = normalized.Split(new[] { Path.DirectorySeparatorChar },
-                StringSplitOptions.RemoveEmptyEntries);
-            for (int i = 0; i < parts.Length; i++)
-                if (string.Equals(parts[i], "plugins", StringComparison.OrdinalIgnoreCase)) return true;
-            return false;
         }
 
         private static string SafeFileName(string name)

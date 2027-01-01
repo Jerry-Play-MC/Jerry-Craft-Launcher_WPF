@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -73,6 +73,20 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             if (!found) lines.Add(key + "=" + escaped);
             File.WriteAllLines(path, lines.ToArray(), new UTF8Encoding(false));
+        }
+
+        /// <summary>
+        /// 安装新实例时把默认服务器名写入 server.properties 的 server-name。
+        /// 如果配置里已经有非空的 server-name，则保留用户原来的名称，不覆盖。
+        /// </summary>
+        public static bool EnsureServerName(string path, string serverName)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(serverName)) return false;
+            if (serverName.Trim().Length == 0) return false;
+            if (!string.IsNullOrEmpty(ReadProperty(path, "server-name"))) return false;
+
+            WriteProperty(path, "server-name", serverName.Trim());
+            return true;
         }
 
         // ============================================================

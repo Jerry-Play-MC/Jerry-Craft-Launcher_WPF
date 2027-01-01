@@ -179,12 +179,17 @@
       <DependentUpon>SelectLoginTypeWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Java\Server\ServerInfo.cs" />
+    <Compile Include="Java\Server\ServerKindDetector.cs" />
+    <Compile Include="Java\Server\ServerNameHelper.cs" />
     <Compile Include="Java\Server\ServerListStore.cs" />
     <Compile Include="Java\Server\ServerInstallWindow.xaml.cs">
       <DependentUpon>ServerInstallWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Java\Server\ServerInstallView.xaml.cs">
       <DependentUpon>ServerInstallView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Server\ServerInstallHubView.xaml.cs">
+      <DependentUpon>ServerInstallHubView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Java\Server\ServerCoreInstallService.cs" />
     <Compile Include="Java\Server\ServerCoreInstallView.xaml.cs">
@@ -403,6 +408,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Java\Server\ServerInstallView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Java\Server\ServerInstallHubView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

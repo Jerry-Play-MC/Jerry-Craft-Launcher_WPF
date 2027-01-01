@@ -52,7 +52,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- 面板标题栏 -->
-                <Border Grid.Row="0" Background="White" BorderBrush="#E5E7EB" BorderThickness="0,0,0,1"
+                <Border x:Name="HeaderBar" Grid.Row="0" Background="White" BorderBrush="#E5E7EB" BorderThickness="0,0,0,1"
                         Padding="20,14,18,12">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -77,7 +77,7 @@
                 </Border>
 
                 <!-- 表单区 -->
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                <ScrollViewer x:Name="ContentScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled" Padding="20,14,20,16">
                     <StackPanel>
                         <TextBlock Text="{DynamicResource ServerCore.CoreType}"
@@ -118,24 +118,20 @@
                                          Foreground="#374151" Margin="0,6,0,0" Checked="ModeRadio_Changed"/>
                         </StackPanel>
 
-                        <StackPanel x:Name="TargetDirPanel">
-                            <TextBlock Text="{DynamicResource ServerCore.TargetDir}"
+                        <StackPanel x:Name="ServerNamePanel">
+                            <TextBlock Text="{DynamicResource ServerInstall.ServerName}"
                                        Style="{StaticResource ServerCoreFieldLabelStyle}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="TargetDirBox" Height="32" Style="{StaticResource InputTextBoxStyle}"
-                                         TextChanged="TargetDirBox_TextChanged"/>
-                                <Button x:Name="BrowseTargetButton" Grid.Column="1" Width="74"
-                                        Content="{DynamicResource ServerCore.Browse}"
-                                        Style="{StaticResource ServerCoreSmallButtonStyle}"
-                                        Margin="8,0,0,0" Click="BrowseTargetDir_Click"/>
-                            </Grid>
-                            <TextBlock x:Name="TargetDirHint" Text="{DynamicResource ServerCore.TargetHint}"
+                            <TextBox x:Name="ServerNameBox" Height="32" Style="{StaticResource InputTextBoxStyle}"
+                                     TextChanged="ServerNameBox_TextChanged"/>
+                            <TextBlock Text="{DynamicResource ServerInstall.ServerNameHint}"
                                        FontSize="10.5" Foreground="#9CA3AF" Margin="0,4,0,0"
                                        TextWrapping="Wrap"/>
+                            <TextBlock x:Name="InstallPathText" Text="" FontSize="10.5"
+                                       Foreground="#6B7280" Margin="0,5,0,0"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock x:Name="TargetConflictText" Text="" FontSize="10.5"
+                                       Foreground="#B91C1C" Margin="0,5,0,0"
+                                       TextWrapping="Wrap" Visibility="Collapsed"/>
                         </StackPanel>
 
                         <StackPanel x:Name="DownloadDirPanel" Visibility="Collapsed">
