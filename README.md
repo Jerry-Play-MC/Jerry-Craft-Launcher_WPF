@@ -131,11 +131,12 @@ src\test\java\
 | `downloadMappings` | `true` | 当前原版版本的映射表缺失时，自动从 Mojang 官方清单下载 `client_mappings` |
 | `mappingManifestUrl` | `https://piston-meta.mojang.com/mc/game/version_manifest_v2.json` | 自动下载使用的版本清单；可改为 http/https 调试地址 |
 | `offlineSocialFix` | `auto` | 仅 MC 1.16.4/1.16.5：离线会话的多人/Realms/聊天权限修复；`auto` 自动识别离线令牌，`force` 对这两个版本强制启用，`off` 关闭。也可用 `-Dskinagent.offlineSocialFix=...` |
+| `offlineLanAuthFix` | `true` | 仅 MC 1.12.2 的明确离线客户端会话：跳过 `joinServer` 网络请求并让 `hasJoinedServer` 立即返回未验证结果以走原版 LAN 回退；不影响在线会话和专用服务器。可用 `-Dskinagent.offlineLanAuthFix=false` 关闭 |
 | `skinagent.debug=true` | 关 | 打开调试日志 |
 
 ### 2. Authlib 注入（`AuthlibTransformer` + `AuthlibHooks`）
 
-注入点全部在**未混淆的 authlib** 中。皮肤纹理钩子按“方法名 + 描述符”匹配，从不按 MC 版本号分支；唯一的按游戏版本额外启用项是 1.16.4/1.16.5 的离线社交权限修复，见下文。
+注入点全部在**未混淆的 authlib** 中。皮肤纹理钩子按“方法名 + 描述符”匹配，从不按 MC 版本号分支；按版本白名单额外启用的离线兼容项为 1.16.4/1.16.5 的离线社交权限修复和 1.12.2 的离线 LAN 验证快速回退，见下文。
 
 **旧世代**（`Map getTextures(GameProfile, boolean)`，实测于 authlib 1.5.25 / 2.1.28 / 3.11.49 / 4.0.43）：
 
@@ -185,6 +186,15 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 - `force`：仅对 1.16.4/1.16.5 强制启用，用于离线启动器使用随机假 token、无法被 `auto` 识别的情况。`off` 关闭修复。可用 `-Dskinagent.offlineSocialFix=force|off` 或旧 `key=value` 调试形式设置。
 - 版本白名单只有原版版本号 `1.16.4` 和 `1.16.5`（Forge 等同原版基础的实例也会识别）。1.16.1–1.16.3 没有这项社交权限查询，1.17 的 authlib 2.3.31 已按正确方式处理认证失败；这些版本及 1.21.11、26.x 都不会安装该钩子。
 - 这只解决离线/局域网客户端的界面与聊天限制，**不会让离线账号通过正版在线服务器的验证**，也不会关闭在线账号自身的权限检查（使用 `force` 时由用户明确对这两个旧版本启用）。
+
+**1.12.2 离线 LAN 登录验证快速回退**：
+
+Minecraft 1.12.2 打开“对局域网开放”时仍会调用 Mojang 会话服务：客机调用 `YggdrasilMinecraftSessionService.joinServer`，主机调用 `hasJoinedServer`。authlib 1.5.25 每个 HTTP 请求都设了 15 秒连接超时和 15 秒读取超时；离线账号在网络不可达时会先长时间等待，之后才走原版“验证失败但允许加入局域网”的回退。
+
+- 默认开启 `offlineLanAuthFix`，仅在**原版版本恰好为 1.12.2**、**作为客户端启动（带 `--username`）**且 `--accessToken`/`--session` 缺失、为空或为 `0` 时生效；使用正常在线令牌的会话和没有 `--username` 的专用服务器启动都不会安装。
+- 生效时转换 `joinServer(GameProfile, String, String)` 为入口立即返回（客机不再向 Mojang 发 POST），转换 `hasJoinedServer(GameProfile, String, InetAddress)` 为入口立即返回 `null`（主机不伪造已验证档案，只让 1.12.2 原版按正常逻辑记录“未验证但允许加入局域网”并快速继续）。
+- 这只消除离线客户端在**自己的本地 LAN 主机**上的等待；正版在线账号的验证路径完全不变，远程正版在线服务器仍由服务器自行验证，因此不会让离线账号进入正版在线服务器。专用服务器也不受此修复影响。
+- 可用 `-Dskinagent.offlineLanAuthFix=false` 或旧 `key=value` 形式 `offlineLanAuthFix=false` 关闭；不需要修改位置参数。
 
 **载荷格式**（有意保持最小、确定）：
 
@@ -250,7 +260,7 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 
 ## 测试与验证结果
 
-### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：29/29；另用 JDK 21 的 `--release 8` 构建路径也跑通 29/29）
+### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：31/31；另用 JDK 21 的 `--release 8` 构建路径也跑通 31/31）
 
 | 测试 | 覆盖 |
 |---|---|
@@ -273,6 +283,8 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 | Authlib packed 钩子 | 合成 Property 不改 GameProfile、SIGNED、在线保留、下一次 lookup 获得新 hash |
 | 1.16 离线社交修复策略 | 仅 1.16.4/1.16.5 生效；`auto` 识别 `0`/缺失 token，在线 token 不触发；`force`/`off` 与配置解析；其他版本不触发 |
 | 1.16 离线社交 authlib 钩子 | 默认不安装；启用时三个权限 getter 返回 true；`isBlockedPlayer` 等无关方法保持原样 |
+| 1.12.2 离线 LAN 验证钩子 | 启用时只在入口短路 `joinServer` 与 `hasJoinedServer`：客户端不发网络请求、主机返回未验证的 `null`；关闭时原方法仍执行；正好挂钩两个方法 |
+| 1.12.2 离线 LAN 验证策略 | 默认开启；只对 `1.12.2`、带 `--username` 且明显离线的客户端生效；在线令牌、其他版本、专用服务器启动都不启用；`offlineLanAuthFix=false` 可关闭 |
 | TCP 传输 | 拉取、缺失拒绝、非法请求拒绝、伪造服务器 hash 不匹配客户端拒绝 |
 | UDP 发现+TCP 拉取端到端 | 两个 SyncService 同机多播：presence → 摘要 → 拉取 skin/cape → 持久化；被动监听者从不收到 digest |
 | 位置参数 Agent 配置 | 第 1 必传缓存、第 2 皮肤、第 3 披风；空槽、分号/竖线分隔、引号路径；缺首参/空首参/超 3 段报错；旧 key=value 仍兼容 |
@@ -284,12 +296,13 @@ if (AuthlibHooks.shouldAllowTextureUrl(url)) return true;
 
 ### 真实 authlib 产物冒烟（手动运行，不属于日常自动测试）
 
-测试程序在 `src/test/java/.../RealAuthlibTransformCheck.java`、`RealAuthlibRuntimeCheck.java`、`RealLegacyTextureSignatureCheck.java` 与 `RealOfflineSocialFixCheck.java`。
+测试程序在 `src/test/java/.../RealAuthlibTransformCheck.java`、`RealAuthlibRuntimeCheck.java`、`RealLegacyTextureSignatureCheck.java`、`RealOfflineSocialFixCheck.java` 与 `RealOfflineLanAuthFixCheck.java`。
 
 - **转换冒烟**：把本机/临时获取的正版 authlib 1.5.25、2.1.28、3.11.49、4.0.43、6.0.54、9.0.75、10.0.77 的类文件喂给
   `AuthlibTransformer`，ASM 重新解析通过，每个 JAR 都命中预期钩子（旧世代 3 个方法，6–9 为 3 个，10 为 3 个：包含移动后的白名单方法）。
 - **1.16.5 离线多人修复冒烟（真实 authlib 2.1.28）**：在隔离加载器中加载真实 `YggdrasilSocialInteractionsService`；默认转换时 `serversAllowed/realmsAllowed/chatAllowed` 保持 `false`，启用修复后三者均为 `true`，且转换器记录 1 个类、3 个方法。
 - **真实 `-javaagent` 离线修复联动（JDK 8）**：以 `--version 1.16.5 --accessToken 0 --userType legacy` 启动，挂载最终 `skin-agent.jar` 并加载真实 authlib 2.1.28；日志显示 `mode=auto` 激活、`YggdrasilSocialInteractionsService` 安装了 3 个方法钩子，实际调用三个 getter 均返回 `true`。
+- **真实 1.12.2 离线 LAN 验证快速回退冒烟（JDK 8，authlib 1.5.25）**：对真实 `YggdrasilMinecraftSessionService` 运行 `RealOfflineLanAuthFixCheck`；启用后转换器相对默认路径正好新增 `joinServer`/`hasJoinedServer` 两个入口钩子，实际调用 `joinServer` 未发网络请求即返回，`hasJoinedServer` 立即返回 `null`（未伪造已验证档案）。默认转换时不新增这两个钩子。
 - **真实旧世代签名修复冒烟（JDK 21）**：`RealLegacyTextureSignatureCheck` 分别对 authlib 3.11.49、3.18.38、4.0.43、5.0.47（对应 Minecraft 1.19.2 / 1.19.4 / 1.20.1 / 1.20.2）的真实类运行；本地未签名的 `textures` 属性均能通过安全 getter，外部未签名属性仍抛 `InsecurePublicKeyException`，确认不是全局关闭签名校验。
 - **真实 1.16.5 完整 `getTextures` 冒烟（JDK 8，authlib 2.1.28）**：加载真实 authlib 2.1.28 与依赖、注册本地皮肤并调用 `getTextures(profile, true)`；入口钩子完成本地属性注入、放宽该次 `requireSecure`，安全查询返回本地皮肤 URL（1 条纹理），未签名外部纹理仍被拒绝。新代码另用真实 authlib 4.0.43 重跑同一完整路径，确认 1.20.1 修复不回退。
 - **运行期反射冒烟（JDK 21）**：真实 authlib 9.0.75 与 10.0.77 的 `GameProfile` 记录、`properties()`、`Property`、`PropertyMap`

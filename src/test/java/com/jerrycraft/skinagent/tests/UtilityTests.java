@@ -2,6 +2,7 @@ package com.jerrycraft.skinagent.tests;
 
 import com.jerrycraft.skinagent.agent.AgentConfig;
 import com.jerrycraft.skinagent.agent.AgentContext;
+import com.jerrycraft.skinagent.agent.OfflineLanAuthFix;
 import com.jerrycraft.skinagent.agent.OfflineSocialFix;
 import com.jerrycraft.skinagent.agent.SkinAgent;
 import com.jerrycraft.skinagent.hook.AuthlibHooks;
@@ -326,6 +327,45 @@ final class UtilityTests {
                 "force mode still never targets unaffected game versions");
         check(!OfflineSocialFix.shouldApply("off", "1.16.5", placeholder), "off mode disables the fix");
         check(!OfflineSocialFix.shouldApply("auto", "1.16.3", placeholder), "1.16.3 is never targeted");
+    }
+
+    static void legacyOfflineLanAuthPolicyAndConfig() {
+        Path cachePath = Paths.get(System.getProperty("java.io.tmpdir"), "skin agent test", ".JCLSkinAgent");
+        check(AgentConfig.defaults().offlineLanAuthFix(),
+                "offline LAN authentication fallback is enabled by default");
+        check(!AgentConfig.fromAgentArgs("cacheDir=" + cachePath + ";offlineLanAuthFix=false")
+                        .offlineLanAuthFix(),
+                "offlineLanAuthFix=false disables the LAN fast-fallback");
+
+        List<String> offlineClient = Arrays.asList(
+                "--username", "TestBot_12345", "--accessToken", "0",
+                "--userType", "legacy", "--version", "1.12.2");
+        List<String> noTokenClient = Arrays.asList(
+                "--username", "TestBot_12345", "--version", "1.12.2");
+        List<String> onlineClient = Arrays.asList(
+                "--username", "TestBot_12345",
+                "--accessToken", "eyJhbGciOiJIUzI1NiJ9.payload.signature",
+                "--userType", "msa", "--version", "1.12.2");
+        List<String> dedicatedServer = Arrays.asList(
+                "--accessToken", "0", "--gameDir", ".", "nogui");
+
+        check(OfflineLanAuthFix.isAffectedVersion("1.12.2"), "1.12.2 is targeted");
+        check(!OfflineLanAuthFix.isAffectedVersion("1.16.5"), "1.16.5 is not targeted");
+        check(!OfflineLanAuthFix.isAffectedVersion(null), "unknown version is not targeted");
+        check(OfflineLanAuthFix.shouldApply(true, "1.12.2", offlineClient),
+                "clearly offline 1.12.2 client gets the LAN fast-fallback");
+        check(OfflineLanAuthFix.shouldApply(true, "1.12.2", noTokenClient),
+                "missing token offline 1.12.2 client gets the LAN fast-fallback");
+        check(!OfflineLanAuthFix.shouldApply(true, "1.12.2", onlineClient),
+                "online-token 1.12.2 client keeps the original verification path");
+        check(!OfflineLanAuthFix.shouldApply(false, "1.12.2", offlineClient),
+                "explicitly disabled LAN fast-fallback stays off");
+        check(!OfflineLanAuthFix.shouldApply(true, "1.16.5", offlineClient),
+                "other game versions are never targeted");
+        check(!OfflineLanAuthFix.shouldApply(true, "1.12.2", dedicatedServer),
+                "dedicated-server launch without --username is never targeted");
+        check(!OfflineLanAuthFix.shouldApply(true, null, offlineClient),
+                "unknown vanilla version is never targeted");
     }
 
     static void bootstrapBindsSkinAndCapeToLaunchUsername() throws Exception {

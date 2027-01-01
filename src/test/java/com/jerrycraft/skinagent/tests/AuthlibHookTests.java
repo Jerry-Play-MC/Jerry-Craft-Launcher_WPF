@@ -203,6 +203,48 @@ final class AuthlibHookTests {
         check(enabled.hookedMethods() == 3, "exactly three privilege getters are hooked");
     }
 
+    static void offlineLanAuthFastFallbackOnlyWhenEnabled() throws Throwable {
+        AuthlibTransformer disabled = new AuthlibTransformer();
+        TransformingClassLoader disabledLoader = new TransformingClassLoader(disabled);
+        Class<?> originalClass = disabledLoader
+                .loadClass("com.mojang.authlib.yggdrasil.YggdrasilMinecraftSessionService");
+        Object original = originalClass.getConstructor().newInstance();
+        Class<?> originalProfileClass = disabledLoader.loadClass("com.mojang.authlib.GameProfile");
+        Object profile = originalProfileClass.getConstructor(String.class).newInstance("TestBot_12345");
+        Method originalJoin = originalClass.getMethod(
+                "joinServer", originalProfileClass, String.class, String.class);
+        Method originalHasJoined = originalClass.getMethod(
+                "hasJoinedServer", originalProfileClass, String.class, java.net.InetAddress.class);
+        originalJoin.invoke(original, profile, "0", "server-id");
+        equal(Boolean.TRUE, originalClass.getMethod("joinServerReached").invoke(original),
+                "without the fix the original client joinServer still runs");
+        Object verified = originalHasJoined.invoke(original, profile, "server-id", null);
+        check(verified == profile, "without the fix the original host verification still returns its profile");
+        equal(Boolean.TRUE, originalClass.getMethod("hasJoinedServerReached").invoke(original),
+                "without the fix the original host hasJoinedServer still runs");
+        check(disabled.hookedMethods() == 0, "default transformer installs no offline LAN auth hooks");
+
+        AuthlibTransformer enabled = new AuthlibTransformer(false, true);
+        TransformingClassLoader enabledLoader = new TransformingClassLoader(enabled);
+        Class<?> fixedClass = enabledLoader
+                .loadClass("com.mojang.authlib.yggdrasil.YggdrasilMinecraftSessionService");
+        Object fixed = fixedClass.getConstructor().newInstance();
+        Class<?> fixedProfileClass = enabledLoader.loadClass("com.mojang.authlib.GameProfile");
+        Object fixedProfile = fixedProfileClass.getConstructor(String.class).newInstance("TestBot_12345");
+        Method fixedJoin = fixedClass.getMethod(
+                "joinServer", fixedProfileClass, String.class, String.class);
+        Method fixedHasJoined = fixedClass.getMethod(
+                "hasJoinedServer", fixedProfileClass, String.class, java.net.InetAddress.class);
+        fixedJoin.invoke(fixed, fixedProfile, "0", "server-id");
+        equal(Boolean.FALSE, fixedClass.getMethod("joinServerReached").invoke(fixed),
+                "offline client joinServer returns before its HTTP request");
+        Object unverified = fixedHasJoined.invoke(fixed, fixedProfile, "server-id", null);
+        equal(null, unverified, "offline host returns an unverified result, never a forged profile");
+        equal(Boolean.FALSE, fixedClass.getMethod("hasJoinedServerReached").invoke(fixed),
+                "offline host hasJoinedServer returns before its HTTP request");
+        equal(2, enabled.hookedMethods(), "exactly joinServer and hasJoinedServer are hooked");
+    }
+
     static void inlineLegacyTextureSignatureBypass() throws Throwable {
         try (Fixture fixture = new Fixture()) {
             byte[] skin = TestSupport.classicSkin(0x2277aa);

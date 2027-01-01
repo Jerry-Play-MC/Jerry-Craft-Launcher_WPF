@@ -75,6 +75,8 @@ public final class SkinAgent {
         GameVersion version = VersionProbe.probe(arguments, classpath);
         boolean offlineSocialFix = OfflineSocialFix.shouldApply(
                 config.offlineSocialFix(), version.vanillaVersion(), arguments);
+        boolean offlineLanAuthFix = OfflineLanAuthFix.shouldApply(
+                config.offlineLanAuthFix(), version.vanillaVersion(), arguments);
 
         // The first positional argument (.JCLSkinAgent path) is required by
         // AgentConfig.fromAgentArgs; it is hidden and its transient data is
@@ -100,6 +102,16 @@ public final class SkinAgent {
                             + "(mode=%s): online session or disabled",
                     version.vanillaVersion(), config.offlineSocialFix());
         }
+        if (offlineLanAuthFix) {
+            AgentLog.info("legacy offline LAN authentication fast-fallback active for Minecraft %s: "
+                            + "client joinServer skipped; host hasJoinedServer returns unverified so "
+                            + "vanilla LAN fallback can proceed",
+                    version.vanillaVersion());
+        } else if (OfflineLanAuthFix.isAffectedVersion(version.vanillaVersion())) {
+            AgentLog.info("legacy offline LAN authentication fast-fallback not active for Minecraft %s "
+                            + "(online session, disabled, or non-client launch)",
+                    version.vanillaVersion());
+        }
 
         MappingResolver mappings = loadMappings(version, config);
         AgentLog.info("mapping mode: " + mappings.describe());
@@ -117,7 +129,7 @@ public final class SkinAgent {
             final AgentContext installedContext = context;
 
             if (instrumentation != null) {
-                AuthlibTransformer transformer = new AuthlibTransformer(offlineSocialFix);
+                AuthlibTransformer transformer = new AuthlibTransformer(offlineSocialFix, offlineLanAuthFix);
                 instrumentation.addTransformer(transformer);
             } else {
                 AgentLog.warn("no Instrumentation supplied; authlib transformer was not installed");

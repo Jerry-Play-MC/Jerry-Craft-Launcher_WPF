@@ -21,7 +21,7 @@ public final class AgentConfig {
     private static final String[] KEY_VALUE_KEYS = {
             "cacheDir", "sync", "group", "discoveryPort", "httpPort", "tcpPort",
             "presenceIntervalMs", "digestIntervalMs", "peerTimeoutMs", "skinFile", "capeFile",
-            "downloadMappings", "mappingManifestUrl", "offlineSocialFix"
+            "downloadMappings", "mappingManifestUrl", "offlineSocialFix", "offlineLanAuthFix"
     };
 
     // The positional first argument is the required .JCLSkinAgent cache dir
@@ -36,6 +36,7 @@ public final class AgentConfig {
     private boolean downloadMappings = true;
     private String mappingManifestUrl = MojangMappingDownloader.DEFAULT_VERSION_MANIFEST_URL;
     private String offlineSocialFix = OfflineSocialFix.MODE_AUTO;
+    private boolean offlineLanAuthFix = true;
     private String multicastGroup = "239.255.77.77";
     private int discoveryPort = 47831;
     private int httpPort = 0;
@@ -134,6 +135,9 @@ public final class AgentConfig {
                 break;
             case "offlineSocialFix":
                 config.offlineSocialFix = OfflineSocialFix.normalizeMode(value);
+                break;
+            case "offlineLanAuthFix":
+                config.offlineLanAuthFix = Boolean.parseBoolean(value);
                 break;
             case "group":
                 config.multicastGroup = value;
@@ -238,6 +242,15 @@ public final class AgentConfig {
     /** Offline 1.16.4/1.16.5 social-interactions workaround mode: auto, force or off. */
     public String offlineSocialFix() {
         return offlineSocialFix;
+    }
+
+    /**
+     * Whether to skip the blocking Mojang session-service calls for a clearly
+     * offline 1.12.2 LAN client launch.  Enabled by default; online sessions
+     * and dedicated server launches are never affected.
+     */
+    public boolean offlineLanAuthFix() {
+        return offlineLanAuthFix;
     }
 
     public AgentConfig multicastGroup(String value) {

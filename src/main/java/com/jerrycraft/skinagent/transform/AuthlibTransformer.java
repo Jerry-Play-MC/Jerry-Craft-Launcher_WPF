@@ -31,12 +31,24 @@ import java.util.concurrent.atomic.AtomicInteger;
  *       {@code YggdrasilSocialInteractionsService} return true (the normal
  *       offline fallback behaviour); see
  *       {@link com.jerrycraft.skinagent.agent.OfflineSocialFix}</li>
+ *   <li>when explicitly enabled for a clearly offline 1.12.2 client session,
+ *       client {@code joinServer} returns immediately and server-side
+ *       {@code hasJoinedServer} returns null so Minecraft takes its normal
+ *       offline LAN fallback without waiting for Mojang timeouts; see
+ *       {@link com.jerrycraft.skinagent.agent.OfflineLanAuthFix}</li>
  * </ul>
  */
 public final class AuthlibTransformer implements ClassFileTransformer {
     private static final String HOOK_OWNER = "com/jerrycraft/skinagent/hook/AuthlibHooks";
     private static final String SOCIAL_SERVICE_OWNER =
             "com/mojang/authlib/yggdrasil/YggdrasilSocialInteractionsService";
+    private static final String SESSION_SERVICE_OWNER =
+            "com/mojang/authlib/yggdrasil/YggdrasilMinecraftSessionService";
+    private static final String JOIN_SERVER_DESC =
+            "(Lcom/mojang/authlib/GameProfile;Ljava/lang/String;Ljava/lang/String;)V";
+    private static final String HAS_JOINED_SERVER_DESC =
+            "(Lcom/mojang/authlib/GameProfile;Ljava/lang/String;Ljava/net/InetAddress;)"
+                    + "Lcom/mojang/authlib/GameProfile;";
     private static final String LOOKUP_DESC =
             "(Lcom/mojang/authlib/GameProfile;Z)Ljava/util/Map;";
     private static final String PACKED_DESC =
@@ -50,9 +62,10 @@ public final class AuthlibTransformer implements ClassFileTransformer {
     private final AtomicInteger hookedClasses = new AtomicInteger();
     private final AtomicInteger hookedMethods = new AtomicInteger();
     private final boolean offlineSocialFix;
+    private final boolean offlineLanAuthFix;
 
     public AuthlibTransformer() {
-        this(false);
+        this(false, false);
     }
 
     /**
@@ -62,7 +75,22 @@ public final class AuthlibTransformer implements ClassFileTransformer {
      *                         result; online sessions must not enable this.
      */
     public AuthlibTransformer(boolean offlineSocialFix) {
+        this(offlineSocialFix, false);
+    }
+
+    /**
+     * @param offlineSocialFix when true, an offline 1.16.4/1.16.5 social
+     *                         service reports multiplayer, Realms and chat as
+     *                         allowed instead of its buggy online-check
+     *                         result; online sessions must not enable this
+     * @param offlineLanAuthFix when true, a clearly offline 1.12.2 client
+     *                          skips joinServer's network call and its LAN
+     *                          host reports hasJoinedServer as unverified, so
+     *                          vanilla's normal offline LAN fallback is used
+     */
+    public AuthlibTransformer(boolean offlineSocialFix, boolean offlineLanAuthFix) {
         this.offlineSocialFix = offlineSocialFix;
+        this.offlineLanAuthFix = offlineLanAuthFix;
     }
 
     @Override
@@ -76,7 +104,8 @@ public final class AuthlibTransformer implements ClassFileTransformer {
             ClassReader reader = new ClassReader(classfileBuffer);
             ClassWriter writer = new SafeClassWriter(reader,
                     ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS, loader);
-            HookClassVisitor visitor = new HookClassVisitor(writer, className, offlineSocialFix);
+            HookClassVisitor visitor = new HookClassVisitor(
+                    writer, className, offlineSocialFix, offlineLanAuthFix);
             reader.accept(visitor, 0);
             if (visitor.changed == 0) {
                 return null;
@@ -112,12 +141,15 @@ public final class AuthlibTransformer implements ClassFileTransformer {
     private static final class HookClassVisitor extends ClassVisitor {
         private final String className;
         private final boolean offlineSocialFix;
+        private final boolean offlineLanAuthFix;
         private int changed;
 
-        private HookClassVisitor(ClassVisitor delegate, String className, boolean offlineSocialFix) {
+        private HookClassVisitor(ClassVisitor delegate, String className, boolean offlineSocialFix,
+                                 boolean offlineLanAuthFix) {
             super(Opcodes.ASM9, delegate);
             this.className = className;
             this.offlineSocialFix = offlineSocialFix;
+            this.offlineLanAuthFix = offlineLanAuthFix;
         }
 
         @Override
@@ -138,6 +170,20 @@ public final class AuthlibTransformer implements ClassFileTransformer {
             if (offlineSocialPrivilege) {
                 changed++;
                 return new AllowOfflineSocialMethodVisitor(base);
+            }
+            boolean offlineJoinServer = offlineLanAuthFix
+                    && SESSION_SERVICE_OWNER.equals(className)
+                    && instance
+                    && "joinServer".equals(name)
+                    && JOIN_SERVER_DESC.equals(descriptor);
+            boolean offlineHasJoinedServer = offlineLanAuthFix
+                    && SESSION_SERVICE_OWNER.equals(className)
+                    && instance
+                    && "hasJoinedServer".equals(name)
+                    && HAS_JOINED_SERVER_DESC.equals(descriptor);
+            if (offlineJoinServer || offlineHasJoinedServer) {
+                changed++;
+                return new OfflineLanAuthMethodVisitor(base, offlineHasJoinedServer);
             }
             boolean oldLookup = instance && "getTextures".equals(name) && LOOKUP_DESC.equals(descriptor);
             boolean packedLookup = instance && "getPackedTextures".equals(name) && PACKED_DESC.equals(descriptor);
@@ -178,6 +224,34 @@ public final class AuthlibTransformer implements ClassFileTransformer {
             super.visitCode();
             super.visitInsn(Opcodes.ICONST_1);
             super.visitInsn(Opcodes.IRETURN);
+        }
+    }
+
+    /**
+     * authlib 1.5.25's client joinServer call is a blocking HTTP POST, and the
+     * integrated server's hasJoinedServer call is a blocking HTTP GET.  For an
+     * explicitly offline 1.12.2 client, skip the former and make the latter
+     * return null (not a forged verified profile).  Minecraft 1.12.2 then
+     * follows its original "Failed to verify username but will let them in
+     * anyway" LAN fallback immediately.
+     */
+    private static final class OfflineLanAuthMethodVisitor extends MethodVisitor {
+        private final boolean returnUnverified;
+
+        private OfflineLanAuthMethodVisitor(MethodVisitor delegate, boolean returnUnverified) {
+            super(Opcodes.ASM9, delegate);
+            this.returnUnverified = returnUnverified;
+        }
+
+        @Override
+        public void visitCode() {
+            super.visitCode();
+            if (returnUnverified) {
+                super.visitInsn(Opcodes.ACONST_NULL);
+                super.visitInsn(Opcodes.ARETURN);
+            } else {
+                super.visitInsn(Opcodes.RETURN);
+            }
         }
     }
 

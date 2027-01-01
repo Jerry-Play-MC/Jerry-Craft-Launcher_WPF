@@ -30,10 +30,12 @@ public final class AllTests {
         run("Remote agent loopback textures are replaced locally", AuthlibHookTests::remoteAgentLoopbackTexturesAreReplacedLocally);
         run("Authlib packed textures hooks + SIGNED + refresh", AuthlibHookTests::packedAuthlibInjectionSignedAndRefresh);
         run("Offline 1.16.x social-interactions authlib hook", AuthlibHookTests::offlineSocialInteractionsFixOnlyWhenEnabled);
+        run("1.12.2 offline LAN authentication authlib hooks", AuthlibHookTests::offlineLanAuthFastFallbackOnlyWhenEnabled);
         run("TCP asset transfer + hash verification", SyncTests::tcpServerAndFetcherVerifyContentHash);
         run("UDP presence/digest + TCP pull end-to-end", SyncTests::multicastPresenceDigestAndPullEndToEnd);
         run("Positional arguments: cache, skin, cape", UtilityTests::positionalAgentArguments);
         run("Legacy 1.16.4/1.16.5 offline social policy and config", UtilityTests::legacyOfflineSocialFixPolicyAndConfig);
+        run("Legacy 1.12.2 offline LAN auth policy and config", UtilityTests::legacyOfflineLanAuthPolicyAndConfig);
         run("Bootstrap binds positional skin and cape using --username", UtilityTests::bootstrapBindsSkinAndCapeToLaunchUsername);
         run("Shared catalog refreshes from another instance", CatalogHttpTests::sharedCatalogSeesAnotherInstancesLaterWrites);
         run("First positional argument selects a temporary hidden cache", UtilityTests::bootstrapUsesFirstPositionalCacheDirectory);
