@@ -1,4 +1,4 @@
-# Java版皮肤注入agent（原型 0.1.0）
+# Java版皮肤注入agent（原型 0.2.0）
 
 这是一个按“单 JAR、`-javaagent`、authlib 注入、独立 UDP/TCP 同步”纲领写出的**逻辑原型**。
 目标是把主要边界和调用链跑通、让可独立验证的部分真正通过测试；**不是可直接分发的成品**。
@@ -16,6 +16,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
 ```
 
 构建产物：`dist\skin-agent.jar`（约 220 KB，已内嵌 ASM 9.9 的 `org.objectweb.asm` 类，不依赖游戏里的 ASM / Gson / Guava）。
+
+仓库根目录的 `latest.json` 是启动器自动更新清单，字段为 `version`、`notes`、`url`、`sha256`、`size`。启动器从 `JESkinAgent` 分支的清单读取版本，下载 `dist\skin-agent.jar` 并校验大小和 SHA-256。**重新构建 JAR 后必须同步更新 `latest.json` 的 `sha256` 和 `size`，并与 JAR 一起提交。**
 
 **启动器 JVM 参数：第 1 个位置参数是必传的 `.JCLSkinAgent` 缓存目录，第 2 个可选皮肤 PNG，第 3 个可选披风 PNG。** Agent JAR 路径之后的语法：
 
