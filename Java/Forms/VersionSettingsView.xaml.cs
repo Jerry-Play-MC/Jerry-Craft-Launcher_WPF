@@ -18,7 +18,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 {
     /// <summary>
     /// 版本设置内嵌页：按分类浏览该版本的游戏数据目录
-    /// （光影 / 资源包 / 模组 / 存档 / 日志 / 崩溃报告 / 备份）。
+    /// （光影 / 资源包 / 模组 / 存档 / 日志 / 崩溃报告 / 备份 / 截图）。
     /// 目前只做"看得见"：列出所有条目、打开文件夹、双击用系统默认方式打开。
     /// </summary>
     public partial class VersionSettingsView : UserControl
@@ -32,6 +32,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             public string Dir { get; set; }
             public string Display { get; set; }
             public bool IsServers { get; set; }
+            public bool IsScreenshots { get; set; }
             public string Badge { get; set; }
             public Brush AccentBrush { get; set; }
             private int _count;
@@ -83,6 +84,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
         {
             InitializeComponent();
 
+            ScreenshotGallery.ConfigureEmbedded();
+            ScreenshotGallery.ScreenshotsLoaded += OnScreenshotsLoaded;
             AttachContextMenus();
             UpdateStaticTexts();
             BuildCategories();
@@ -157,6 +160,14 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 Badge = "N",
                 AccentBrush = HexBrush("#6366F1"),
             });
+            _categories.Add(new Category
+            {
+                Dir = "screenshots",
+                Display = L("VersionSettings.Screenshots"),
+                IsScreenshots = true,
+                Badge = "P",
+                AccentBrush = HexBrush("#0891B2"),
+            });
 
             _suppress = true;
             try
@@ -204,6 +215,7 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
 
             var category = CategoryList.SelectedItem as Category;
             bool serverMode = category != null && category.IsServers;
+            bool screenshotMode = category != null && category.IsScreenshots;
             UpdateCleanupButtonState(category, 0);
 
             EntryHeader.Visibility = serverMode ? Visibility.Collapsed : Visibility.Visible;
@@ -217,6 +229,33 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
             OpenTelemetryButton.Visibility = !serverMode && category != null &&
                 string.Equals(category.Dir, "logs", StringComparison.OrdinalIgnoreCase)
                 ? Visibility.Visible : Visibility.Collapsed;
+
+            if (screenshotMode)
+            {
+                string shotDir = Path.Combine(GetVersionGameDir(), "screenshots");
+                PathText.Text = shotDir;
+                PathText.ToolTip = shotDir;
+                EntryHeader.Visibility = Visibility.Collapsed;
+                EntryList.Visibility = Visibility.Collapsed;
+                ServerListBox.Visibility = Visibility.Collapsed;
+                AddServerButton.Visibility = Visibility.Collapsed;
+                EmptyText.Visibility = Visibility.Collapsed;
+                ServerEmptyText.Visibility = Visibility.Collapsed;
+                OpenTelemetryButton.Visibility = Visibility.Collapsed;
+                if (SearchArea != null) SearchArea.Visibility = Visibility.Collapsed;
+                if (FooterBar != null) FooterBar.Visibility = Visibility.Collapsed;
+                if (CategorySubtitle != null)
+                    CategorySubtitle.Text = Loc("正在读取截图...", "Loading screenshots...", "正在讀取截圖...");
+                ScreenshotGallery.Visibility = Visibility.Visible;
+                ScreenshotGallery.ShowForFolder(shotDir);
+                UpdateCategoryCounts();
+                return;
+            }
+
+            if (SearchArea != null) SearchArea.Visibility = Visibility.Visible;
+            if (FooterBar != null) FooterBar.Visibility = Visibility.Visible;
+            ScreenshotGallery.ClosePreview();
+            ScreenshotGallery.Visibility = Visibility.Collapsed;
 
             if (serverMode)
             {
@@ -606,6 +645,8 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 try
                 {
                     if (category.IsServers) category.Count = _servers != null ? _servers.Count : 0;
+                    else if (category.IsScreenshots)
+                        category.Count = CountScreenshotImages(Path.Combine(GetVersionGameDir(), category.Dir));
                     else
                     {
                         string dir = Path.Combine(GetVersionGameDir(), category.Dir);
@@ -618,6 +659,36 @@ namespace Jerry_Craft_Launcher.NET_Framework_4._5_WPF
                 }
                 catch { category.Count = 0; }
             }
+        }
+
+        private static int CountScreenshotImages(string dir)
+        {
+            try
+            {
+                if (!Directory.Exists(dir)) return 0;
+                int count = 0;
+                foreach (string file in Directory.GetFiles(dir))
+                {
+                    string ext = Path.GetExtension(file).ToLowerInvariant();
+                    if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" ||
+                        ext == ".bmp" || ext == ".gif" || ext == ".tif" || ext == ".tiff")
+                        count++;
+                }
+                return count;
+            }
+            catch { return 0; }
+        }
+
+        private void OnScreenshotsLoaded(int count)
+        {
+            var category = CategoryList.SelectedItem as Category;
+            if (category == null || !category.IsScreenshots) return;
+            if (CategorySubtitle != null)
+                CategorySubtitle.Text = F(
+                    Loc("共 {0} 张截图 · 双击预览 · 滚轮缩放",
+                        "{0} screenshot(s) · double-click to preview · scroll to zoom",
+                        "共 {0} 張截圖 · 雙擊預覽 · 滾輪縮放"), count);
+            category.Count = count;
         }
 
         private static string F(string format, params object[] args)

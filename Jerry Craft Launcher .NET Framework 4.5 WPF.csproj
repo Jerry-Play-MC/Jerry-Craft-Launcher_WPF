@@ -315,6 +315,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Java\Forms\ScreenshotGalleryView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Java\Forms\SaveNbtEditorView.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -342,6 +346,9 @@
     </Compile>
     <Compile Include="Java\Forms\VersionManagerView.xaml.cs">
       <DependentUpon>VersionManagerView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Java\Forms\ScreenshotGalleryView.xaml.cs">
+      <DependentUpon>ScreenshotGalleryView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Java\Forms\SaveNbtEditorView.xaml.cs">
       <DependentUpon>SaveNbtEditorView.xaml</DependentUpon>

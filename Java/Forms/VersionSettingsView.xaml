@@ -178,7 +178,7 @@
                                 Height="30" Padding="10,0" FontSize="11" Margin="0,0,8,0"
                                 VerticalAlignment="Center" Visibility="Collapsed"
                                 Click="OpenTelemetryButton_Click"/>
-                        <Grid Grid.Column="2" VerticalAlignment="Center">
+                        <Grid x:Name="SearchArea" Grid.Column="2" VerticalAlignment="Center">
                             <Border Background="#F7F8FC" CornerRadius="8" BorderBrush="#E8EBF2" BorderThickness="1" Height="32">
                                 <Grid>
                                     <TextBox x:Name="SearchBox" BorderThickness="0" Background="Transparent"
@@ -346,7 +346,7 @@
                                Visibility="Collapsed"/>
 
                     <!-- 底部状态 & 操作 -->
-                    <Grid Grid.Row="3" Margin="2,9,2,0">
+                    <Grid x:Name="FooterBar" Grid.Row="3" Margin="2,9,2,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
@@ -360,6 +360,11 @@
                                 Height="28" Padding="14,0" FontSize="11"
                                 Visibility="Collapsed" Click="AddServer_Click"/>
                     </Grid>
+
+                    <!-- 截图浏览（版本设置左侧“截图”分类） -->
+                    <local:ScreenshotGalleryView x:Name="ScreenshotGallery"
+                                                 Grid.Row="1" Grid.RowSpan="3"
+                                                 Visibility="Collapsed"/>
                 </Grid>
             </Border>
         </Grid>

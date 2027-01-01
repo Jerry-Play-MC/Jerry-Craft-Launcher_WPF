@@ -527,6 +527,7 @@
     <s:String x:Key="VersionSettings.OpenFailed">打开文件夹失败：{0}</s:String>
 
     <s:String x:Key="VersionSettings.Servers">服务器</s:String>
+    <s:String x:Key="VersionSettings.Screenshots">截图</s:String>
     <s:String x:Key="VersionSettings.Add">添加</s:String>
     <s:String x:Key="VersionSettings.AddServer">添加服务器</s:String>
     <s:String x:Key="VersionSettings.ServerName">服务器名称</s:String>

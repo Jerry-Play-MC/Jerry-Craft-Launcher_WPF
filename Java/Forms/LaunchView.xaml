@@ -658,6 +658,7 @@
                                            Visibility="Collapsed"
                                            BackRequested="VersionSettingsPanel_BackRequested"/>
             </Grid>
+
         </Grid>
     </Grid>
 </UserControl>

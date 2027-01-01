@@ -496,6 +496,7 @@
     <s:String x:Key="VersionSettings.OpenFailed">Failed to open folder: {0}</s:String>
 
     <s:String x:Key="VersionSettings.Servers">Servers</s:String>
+    <s:String x:Key="VersionSettings.Screenshots">Screenshots</s:String>
     <s:String x:Key="VersionSettings.Add">Add</s:String>
     <s:String x:Key="VersionSettings.AddServer">Add server</s:String>
     <s:String x:Key="VersionSettings.ServerName">Server name</s:String>

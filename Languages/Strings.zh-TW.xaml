@@ -493,6 +493,7 @@
     <s:String x:Key="VersionSettings.OpenFailed">開啟資料夾失敗：{0}</s:String>
 
     <s:String x:Key="VersionSettings.Servers">伺服器</s:String>
+    <s:String x:Key="VersionSettings.Screenshots">截圖</s:String>
     <s:String x:Key="VersionSettings.Add">新增</s:String>
     <s:String x:Key="VersionSettings.AddServer">新增伺服器</s:String>
     <s:String x:Key="VersionSettings.ServerName">伺服器名稱</s:String>
