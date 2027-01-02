@@ -36,6 +36,11 @@ public final class AllTests {
         run("Offline 1.16.x social-interactions authlib hook", AuthlibHookTests::offlineSocialInteractionsFixOnlyWhenEnabled);
         run("1.12.2 offline LAN authentication authlib hooks", AuthlibHookTests::offlineLanAuthFastFallbackOnlyWhenEnabled);
         run("TCP asset transfer + hash verification", SyncTests::tcpServerAndFetcherVerifyContentHash);
+        run("Terracotta TCP DIGEST returns catalog hashes", TerracottaTests::digestOverTcpReturnsCatalogHashes);
+        run("Terracotta UDP digest + fragmented asset round-trip", TerracottaTests::digestAndLargeAssetOverUdp);
+        run("Terracotta guest upload through host UDP relay", TerracottaTests::uploadsFragmentedAssetThroughExistingUdpPath);
+        run("Terracotta host selects only whitelisted UDP ports", TerracottaTests::selectsOnlyWhitelistedHostPorts);
+        run("EasyTier peers/whitelist/port-forward JSON parsing", TerracottaTests::parsesEasyTierPeerWhitelistAndForwardJson);
         run("UDP presence/digest + TCP pull end-to-end", SyncTests::multicastPresenceDigestAndPullEndToEnd);
         run("Positional arguments: cache, skin, cape", UtilityTests::positionalAgentArguments);
         run("Legacy 1.16.4/1.16.5 offline social policy and config", UtilityTests::legacyOfflineSocialFixPolicyAndConfig);

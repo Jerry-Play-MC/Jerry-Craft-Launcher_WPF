@@ -4,16 +4,20 @@ import com.jerrycraft.skinagent.skin.AssetKind;
 import com.jerrycraft.skinagent.skin.HashUtil;
 import com.jerrycraft.skinagent.skin.SkinCatalog;
 import com.jerrycraft.skinagent.util.AgentLog;
+import com.jerrycraft.skinagent.util.MiniJson;
 
 import java.io.BufferedReader;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -28,6 +32,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  * GET skin &lt;64 hex sha256&gt;\n
  * OK &lt;length&gt;\n&lt;length bytes&gt;
  * ERR not-found\n
+ * PING\n
+ * PONG\n
+ * DIGEST\n
+ * OK &lt;length&gt;\n&lt;UTF-8 JSON digest&gt;
  * </pre>
  */
 public final class AssetTcpServer implements Closeable {
@@ -41,7 +49,10 @@ public final class AssetTcpServer implements Closeable {
         this.catalog = catalog;
         this.serverSocket = new ServerSocket();
         this.serverSocket.setReuseAddress(true);
-        this.serverSocket.bind(new InetSocketAddress(requestedPort), 32);
+        // EasyTier's no-tun port forward targets the peer's IPv4 virtual
+        // address.  Bind an explicit IPv4 wildcard so Windows does not leave
+        // us with an IPv6-only ("::") listener that the forward cannot use.
+        this.serverSocket.bind(new InetSocketAddress(InetAddress.getByName("0.0.0.0"), requestedPort), 32);
         this.workers = Executors.newCachedThreadPool(new ThreadFactory() {
             private final AtomicInteger counter = new AtomicInteger();
 
@@ -108,6 +119,19 @@ public final class AssetTcpServer implements Closeable {
             String trimmed = line.trim();
             if ("PING".equals(trimmed)) {
                 writeText(output, "PONG\n");
+                return;
+            }
+            if ("DIGEST".equals(trimmed)) {
+                Map<String, Object> message = new LinkedHashMap<String, Object>();
+                message.put("agent", "jerrycraft-skin-agent");
+                message.put("v", Integer.valueOf(1));
+                message.put("type", "digest");
+                message.put("skins", catalog.digest(AssetKind.SKIN));
+                message.put("capes", catalog.digest(AssetKind.CAPE));
+                byte[] payload = MiniJson.stringify(message).getBytes(StandardCharsets.UTF_8);
+                output.write(("OK " + payload.length + "\n").getBytes(StandardCharsets.US_ASCII));
+                output.write(payload);
+                output.flush();
                 return;
             }
             String[] parts = trimmed.split(" ", 3);

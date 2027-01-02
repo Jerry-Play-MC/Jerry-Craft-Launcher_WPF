@@ -1,7 +1,7 @@
 {
-  "version": "1.0.1",
-  "notes": "1.0.1：正版/在线会话强制禁用本地皮肤与披风（忽略文件参数、不导入、不启动本地 HTTP/LAN 同步、不注入 authlib 纹理 hook），仅明确离线 legacy 会话启用；保留本地文件与缓存隔离、主 JAR -version 版本查询。",
+  "version": "1.0.2",
+  "notes": "1.0.2：修复陶瓦（Terracotta）联机跨机器皮肤同步。主机 Agent 复用陶瓦已放行的 Minecraft UDP 端口，访客复用陶瓦现有的 UDP 转发；不修改白名单或转发配置。访客会自动拉取主机皮肤并上传自己的皮肤与披风，主机保存后供房间内其他玩家使用。",
   "url": "https://raw.githubusercontent.com/Jerry-Play-MC/Jerry-Craft-Launcher_WPF/JESkinAgent/dist/skin-agent.jar",
-  "sha256": "34fb870f1ce1997ae1d6805af7759f38171394d2cf6cdb8c9ac7458311338471",
-  "size": 254730
+  "sha256": "9a0d224fa36cb03221833640d5cfc753e88f6b33c63a6de82da8f5264fda2241",
+  "size": 296893
 }

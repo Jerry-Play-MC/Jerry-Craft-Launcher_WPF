@@ -1,4 +1,4 @@
-# Java版皮肤注入agent（1.0.1）
+# Java版皮肤注入agent（1.0.2）
 
 这是一个按“单 JAR、`-javaagent`、authlib 注入、独立 UDP/TCP 同步”纲领写出的**逻辑原型**。
 目标是把主要边界和调用链跑通、让可独立验证的部分真正通过测试；**不是可直接分发的成品**。
@@ -25,7 +25,7 @@ Agent JAR 也可以作为普通主 JAR 启动查询内部版本（不启动 HTTP
 java -jar .\dist\skin-agent.jar -version
 ```
 
-标准输出只包含当前内部版本号，例如 `1.0.1`，便于启动器检查更新；`--version` 等价。其他参数会在 stderr 输出用法并返回退出码 2。版本号唯一来源是 `AgentVersion.VERSION`；构建脚本从该文件读取版本写入清单的 `Implementation-Version`，并把 `Main-Class` 写为 `AgentMain`。
+标准输出只包含当前内部版本号，例如 `1.0.2`，便于启动器检查更新；`--version` 等价。其他参数会在 stderr 输出用法并返回退出码 2。版本号唯一来源是 `AgentVersion.VERSION`；构建脚本从该文件读取版本写入清单的 `Implementation-Version`，并把 `Main-Class` 写为 `AgentMain`。
 
 **启动器 JVM 参数：第 1 个位置参数是必传的 `.JCLSkinAgent` 缓存目录，第 2 个可选皮肤 PNG，第 3 个可选披风 PNG。** Agent JAR 路径之后的语法：
 
@@ -269,6 +269,16 @@ Minecraft 1.12.2 打开“对局域网开放”时仍会调用 Mojang 会话服�
 
 未安装 Agent 的同加载器客户端：不监听多播、不进入 `PeerRegistry`，因此不会收到摘要单播或 TCP 拉取；MC 网络层字节不受影响。
 
+#### 陶瓦（Terracotta）房间的跨机器皮肤
+
+Terracotta 0.4.2 使用 EasyTier 的 `--no-tun` 模式，数据面只放行启动时写好的少量端口，普通多播发现与随机 UDP/TCP 端口无法穿过。Agent 1.0.2 在普通 LAN 同步之外增加只读的 `TerracottaSyncService`，不会添加/删除 EasyTier 转发，也不会修改白名单或重启陶瓦：
+
+- **主机**：陶瓦主机的 UDP 白名单已包含 Minecraft 游戏端口；Minecraft 的 LAN 服务端只占用该端口的 TCP，所以主机 Agent 在该 UDP 端口上运行只读的 `AssetUdpServer`，提供摘要与 PNG 资产。
+- **访客**：陶瓦访客的 TCP/UDP 白名单为 `0`（拒绝入站），但陶瓦已经为 Minecraft 创建了“本地 UDP 端口 → 主机游戏端口”的现有转发。访客 Agent 不监听新端口，只读取 EasyTier 的现有转发列表，把 `127.0.0.1:<本地端口>` 当作主机皮肤入口，每 2 秒查询摘要。
+- **资产交换**：访客拉取自己缺失的主机皮肤/披风，同时把自己的 `--username` 对应皮肤和披风分块上传到主机。上传使用内容寻址的 UDP 协议（640 字节分片、SHA-256 校验、PNG 校验、按用户名和 hash 绑定），主机写入自己的 `SkinCatalog` 后可继续服务房间内其他玩家。访客不会用主机的旧副本覆盖自己本地的同名资产。
+- 仍是受信的局域网/房间原型：没有认证或加密；所有本地纹理与同步功能依旧只在明确的离线 legacy 会话中启用，`sync=false` 可完全关闭。
+- 与普通 LAN 同步相同，原版只在创建玩家皮肤数据时查询纹理；如果资产晚于首次查询才到达，可能需要重新进入世界或重启客户端。
+
 ### 5. 映射解析层
 
 `ProguardMapping` 只做 ProGuard 格式解析：类行 `可读 -> 混淆:`，成员行 `成员 -> 混淆成员`（可带访问修饰符、参数列表、行尾注释）。
@@ -278,7 +288,7 @@ Minecraft 1.12.2 打开“对局域网开放”时仍会调用 Mojang 会话服�
 
 ## 测试与验证结果
 
-### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：36/36；另用 JDK 21 的 `--release 8` 构建路径也跑通 36/36）
+### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：41/41；另用 JDK 21 的 `--release 8` 构建路径也跑通 41/41）
 
 | 测试 | 覆盖 |
 |---|---|
@@ -309,6 +319,9 @@ Minecraft 1.12.2 打开“对局域网开放”时仍会调用 Mojang 会话服�
 | 1.12.2 离线 LAN 验证策略 | 默认开启；只对 `1.12.2`、带 `--username` 且明显离线的客户端生效；在线令牌、其他版本、专用服务器启动都不启用；`offlineLanAuthFix=false` 可关闭 |
 | TCP 传输 | 拉取、缺失拒绝、非法请求拒绝、伪造服务器 hash 不匹配客户端拒绝 |
 | UDP 发现+TCP 拉取端到端 | 两个 SyncService 同机多播：presence → 摘要 → 拉取 skin/cape → 持久化；被动监听者从不收到 digest |
+| Terracotta UDP 资产 | DIGEST 返回目录摘要、大 PNG 跨分片重组校验、缺失资产返回错误；主机 UDP 服务端可接收访客分块上传并写入目录，声明 hash 或数据不匹配时拒绝 |
+| Terracotta 主机端口选择 | 主机只从 UDP 白名单选择端口并优先 Minecraft 端口；访客白名单 `0` 永不当作主机；显式调试端口未放行时不使用 |
+| EasyTier 只读拓扑 | peers/whitelist/port-forward JSON 解析；无效 IPv4 和未知协议拒绝；服务只调用 list/show，不添加或删除转发 |
 | 位置参数 Agent 配置 | 第 1 必传缓存、第 2 皮肤、第 3 披风；空槽、分号/竖线分隔、引号路径；缺首参/空首参/超 3 段报错；旧 key=value 仍兼容 |
 | 位置参数启动 bootstrap | 缓存第一、皮肤第二、披风第三按 `--username` 绑定；仅传缓存时跳过本地资产导入 |
 | 共享缓存跨实例刷新 | 两个 `SkinCatalog` 同目录，先启动者能读到后启动者后来写入的用户名映射，双方条目不丢 |

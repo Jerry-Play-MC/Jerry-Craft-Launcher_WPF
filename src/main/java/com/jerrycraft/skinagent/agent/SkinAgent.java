@@ -12,6 +12,7 @@ import com.jerrycraft.skinagent.skin.PngSkinInspector;
 import com.jerrycraft.skinagent.skin.SkinCatalog;
 import com.jerrycraft.skinagent.skin.SkinModel;
 import com.jerrycraft.skinagent.sync.SyncService;
+import com.jerrycraft.skinagent.sync.TerracottaSyncService;
 import com.jerrycraft.skinagent.transform.AuthlibTransformer;
 import com.jerrycraft.skinagent.util.AgentLog;
 import com.jerrycraft.skinagent.version.GameVersion;
@@ -126,6 +127,7 @@ public final class SkinAgent {
         bindConfiguredSkinFiles(config, catalog, arguments, localSkinEnabled);
         LocalSkinHttpServer http = null;
         SyncService sync = null;
+        TerracottaSyncService terracottaSync = null;
         AgentContext context = null;
         boolean hookInstalled = false;
         try {
@@ -184,12 +186,35 @@ public final class SkinAgent {
                         sync = null;
                     }
                 }
+                // Terracotta uses EasyTier with --no-tun, which cannot carry
+                // multicast or random LAN ports.  The host binds the already
+                // admitted Minecraft UDP port; guests reuse Terracotta's
+                // existing UDP forward and never change the whitelist.
+                try {
+                    terracottaSync = new TerracottaSyncService(config, catalog,
+                            VersionProbe.parseOptions(arguments).get("--username"));
+                    terracottaSync.start();
+                } catch (Throwable error) {
+                    AgentLog.warn("Terracotta skin relay could not start; other sync methods continue", error);
+                    if (terracottaSync != null) {
+                        terracottaSync.close();
+                        terracottaSync = null;
+                    }
+                }
             }
 
             final SyncService installedSync = sync;
+            final TerracottaSyncService installedTerracottaSync = terracottaSync;
             Runtime.getRuntime().addShutdownHook(new Thread(new Runnable() {
                 @Override
                 public void run() {
+                    try {
+                        if (installedTerracottaSync != null) {
+                            installedTerracottaSync.close();
+                        }
+                    } catch (Throwable ignored) {
+                        // JVM is exiting.
+                    }
                     try {
                         if (installedSync != null) {
                             installedSync.close();
@@ -210,12 +235,20 @@ public final class SkinAgent {
                 }
             }, "skin-agent-shutdown"));
 
-            AgentLog.info("ready: local skin/cape=%s, textures at %s, cache %s, sync=%s",
+            AgentLog.info("ready: local skin/cape=%s, textures at %s, cache %s, sync=%s, terracotta=%s",
                     localSkinEnabled ? "on" : "off",
                     http != null ? http.baseUrl() : "off",
-                    catalog.root(), sync != null ? "on" : "off");
+                    catalog.root(), sync != null ? "on" : "off",
+                    terracottaSync != null ? "on" : "off");
             return context;
         } catch (Throwable error) {
+            if (terracottaSync != null) {
+                try {
+                    terracottaSync.close();
+                } catch (Throwable ignored) {
+                    // Already failing.
+                }
+            }
             if (sync != null) {
                 try {
                     sync.close();
