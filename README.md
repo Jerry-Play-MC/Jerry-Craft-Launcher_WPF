@@ -1,4 +1,4 @@
-# Java版皮肤注入agent（1.0.0）
+# Java版皮肤注入agent（1.0.1）
 
 这是一个按“单 JAR、`-javaagent`、authlib 注入、独立 UDP/TCP 同步”纲领写出的**逻辑原型**。
 目标是把主要边界和调用链跑通、让可独立验证的部分真正通过测试；**不是可直接分发的成品**。
@@ -25,7 +25,7 @@ Agent JAR 也可以作为普通主 JAR 启动查询内部版本（不启动 HTTP
 java -jar .\dist\skin-agent.jar -version
 ```
 
-标准输出只包含当前内部版本号，例如 `1.0.0`，便于启动器检查更新；`--version` 等价。其他参数会在 stderr 输出用法并返回退出码 2。版本号唯一来源是 `AgentVersion.VERSION`；构建脚本从该文件读取版本写入清单的 `Implementation-Version`，并把 `Main-Class` 写为 `AgentMain`。
+标准输出只包含当前内部版本号，例如 `1.0.1`，便于启动器检查更新；`--version` 等价。其他参数会在 stderr 输出用法并返回退出码 2。版本号唯一来源是 `AgentVersion.VERSION`；构建脚本从该文件读取版本写入清单的 `Implementation-Version`，并把 `Main-Class` 写为 `AgentMain`。
 
 **启动器 JVM 参数：第 1 个位置参数是必传的 `.JCLSkinAgent` 缓存目录，第 2 个可选皮肤 PNG，第 3 个可选披风 PNG。** Agent JAR 路径之后的语法：
 
@@ -33,8 +33,8 @@ java -jar .\dist\skin-agent.jar -version
 "-javaagent:<项目目录>\dist\skin-agent.jar=<.JCLSkinAgent绝对路径>[|<皮肤PNG绝对路径>[|<披风PNG绝对路径>]]"
 ```
 
-- **第 1 个参数必传**：`=<.JCLSkinAgent绝对路径>`；不再自动推导或回退默认缓存。该目录是隐藏临时缓存，正常退出时会清理其中的皮肤、披风、catalog 等临时内容，但**保留 `mappings` 映射表目录**。只传这一个参数（不传皮肤/披风）时不导入本地资产，但仍启动同步/注入：正版玩家保留自己的皮肤并可看到离线玩家同步来的皮肤，离线玩家保持默认皮肤也可看到别人。
-- **第 2 个参数（可选）**：皮肤 PNG 路径；**第 3 个参数（可选）**：披风 PNG 路径，都可留空。例如只传披风：`=<.JCLSkinAgent>||<披风PNG>`。分隔符用 `|` 或 `;` 均可。传了皮肤/披风时从 `--username` 自动取用户名并导入内容寻址目录（覆盖该用户名之前的对应映射）。
+- **第 1 个参数必传**：`=<.JCLSkinAgent绝对路径>`；不再自动推导或回退默认缓存。该目录是隐藏临时缓存，正常退出时会清理其中的皮肤、披风、catalog 等临时内容，但**保留 `mappings` 映射表目录**。只传这一个参数（不传皮肤/披风）时不导入本地资产。只有明确离线 legacy 会话才启动本地 HTTP、LAN 同步和纹理注入；正版/在线或无法确认的会话完全禁用所有本地纹理功能，保留官方皮肤。
+- **第 2 个参数（可选）**：皮肤 PNG 路径；**第 3 个参数（可选）**：披风 PNG 路径，都可留空。例如只传披风：`=<.JCLSkinAgent>||<披风PNG>`。分隔符用 `|` 或 `;` 均可。只有明确离线 legacy 会话才会从 `--username` 自动取用户名并导入内容寻址目录（覆盖该用户名之前的对应映射）；正版会话即使传入文件参数也会忽略。
 - 本工作区自带示例皮肤（`skins\steve-classic.png` 经典 Steve；`alex-slim.png` 为 Slim）。例如只传皮肤时：
 
 ```text
@@ -68,7 +68,7 @@ java -cp .\dist\skin-agent.jar com.jerrycraft.skinagent.tools.SkinTool list `
 
 旧的调试模式也可以用 `-Dskinagent.cacheDir=D:\skin-cache` 指定缓存目录（这种模式退出时不删除）；**位置参数始终优先**：如果同时又传了位置参数，缓存路径、皮肤和披风均以位置参数为准，且缓存仍按临时目录处理（退出清理临时数据、保留 `mappings`）。
 
-没有启动器集成；`fabric.systemLibraries` 的部署细节只记录在设计中，本原型未实现启动器/安装器部分。
+本仓库本身不包含 C# 启动器源码；Jerry Craft Launcher 的离线皮肤工作副本会强制注入该 Agent，并按 `latest.json` 检查/下载 JAR。`fabric.systemLibraries` 的部署细节只记录在设计中。
 
 ## 目录结构
 
@@ -97,7 +97,7 @@ src\test\java\
 
 ## 已实现的逻辑流
 
-### 1. premain：版本探测 → 映射自动下载/加载（跨启动持久化）→ HTTP → 变换器 → 同步
+### 1. premain：版本探测 → 正版门禁 → 映射自动下载/加载（跨启动持久化）→ 仅离线启动 HTTP/变换器/同步
 
 入口：`SkinAgent.premain`。任何初始化异常只告警，不阻止游戏启动。
 
@@ -105,7 +105,7 @@ src\test\java\
   如果缺少 `--version`，按 classpath 中 `versions/<id>/...` 的路径反推版本目录。
   测试里还可以用 `-Dskinagent.version=...` 覆盖。版本目录用于识别版本与日志位置，**不再从版本目录读取 `client.txt`**。
 - **原版版本号解析**（`VanillaVersion`）：版本 JSON 优先使用 `inheritsFrom`、`minecraftVersion`、`clientVersion`、`net.minecraft:client/server` 库版本和 `id`；合并后的 Forge JSON 没有 `inheritsFrom` 时，从实例 ID 提取原版版本，例如 `1.21.11-61.2.6` → `1.21.11`。Fabric/Quilt 的 `fabric-loader-0.16.14-1.21.11` 也能剥离加载器段得到 `1.21.11`；预发布/快照后缀会保留。无法可靠确定原版版本时不猜版本，直接跳过映射。
-- **位置参数缓存/皮肤/披风绑定**：`-javaagent:...skin-agent.jar=<.JCLSkinAgent目录>[|<皮肤PNG>[|<披风PNG>]]`。**第 1 个缓存目录必传**（`cacheDir` 不再从版本目录自动推导；缺失第一个参数会让 Agent 启动失败并告警，游戏继续但 Agent 不生效）；第 2 个皮肤、第 3 个披风可选且可为空槽。用 `;` 或 `|` 分隔，例如只传缓存 `=<.JCLSkinAgent>`、只传披风 `=<.JCLSkinAgent>||<披风PNG>`。传了皮肤/披风时从 `--username` 取游戏用户名并导入内容寻址目录。
+- **位置参数缓存/皮肤/披风绑定**：`-javaagent:...skin-agent.jar=<.JCLSkinAgent目录>[|<皮肤PNG>[|<披风PNG>]]`。**第 1 个缓存目录必传**（`cacheDir` 不再从版本目录自动推导；缺失第一个参数会让 Agent 启动失败并告警，游戏继续但 Agent 不生效）；第 2 个皮肤、第 3 个披风可选且可为空槽。用 `;` 或 `|` 分隔，例如只传缓存 `=<.JCLSkinAgent>`、只传披风 `=<.JCLSkinAgent>||<披风PNG>`。只有明确离线 legacy 会话才会从 `--username` 取游戏用户名并导入内容寻址目录；正版会话的文件参数会被明确忽略。
   Windows 上 HotSpot 可能把 agent options 解码错甚至截断（非 ASCII 路径、多位置参数合计较长时都实测出现）；Agent 始终优先从 `RuntimeMXBean.getInputArguments()` 中自己的 `-javaagent` 原始完整参数串恢复后再解析
   （实测 JDK 8 / 21 下含中文与空格的皮肤/缓存路径均可用）。
 - **去混淆判断**（`DeobfuscationPolicy`）：唯一的阈值是 `26.1+`；去混淆版本直接使用可读名，**不加载任何映射**。
@@ -117,14 +117,20 @@ src\test\java\
   - 26.1+：identity 模式，直接使用可读类名，不加载映射表（即使存在 `mappings\26.2.txt` 这样的文件也跳过）。
   - 混淆版本：`ProguardMapping` 解析出可读↔混淆的类、字段、方法双向索引；随后立即用 `RefreshPlanner` 推断刷新注入目标类（`PlayerInfo`、`Player` 可读名候选 → 运行时混淆名），并把 `可读名 -> 混淆名` 写入日志 `MC refresh injection targets inferred: ...`。
   - 映射表在自动下载关闭、下载失败（网络/清单/版本不存在/校验失败）、解析失败或没有任何类条目时：`AUTH_LIB_ONLY`，只保留 authlib 皮肤注入；启动日志会打印期望路径、下载失败原因或关闭状态并告警。如果只存在未带版本号的 `client.txt`，启动日志还会明确提示它被忽略，绝不会改用它。
-- **HTTP**（`LocalSkinHttpServer`）：只绑定 `127.0.0.1` 的随机端口。自写极简 HTTP/1.1（只接受 GET/HEAD），线程全部是守护线程。
+- **HTTP**（`LocalSkinHttpServer`）：只绑定 `127.0.0.1` 的随机端口，且仅明确离线会话启动。自写极简 HTTP/1.1（只接受 GET/HEAD），线程全部是守护线程。
   - `http://127.0.0.1:<port>/skin/<sha256>.png`
   - `http://127.0.0.1:<port>/cape/<sha256>.png`
   - `Cache-Control: ... immutable`、ETag=hash；内容变化 → 新 hash → 新 URL。
-- 启动 LAN 同步（见第 4 节）；LabyMod 只做基础 authlib 注入，不启动同步。
+- 仅明确离线会话启动 LAN 同步（见第 4 节）；LabyMod 只做基础 authlib 注入，不启动同步。正版/在线或无法确认的会话不启动同步。
 - **隐藏临时缓存（第一参数）**：`cacheDir` 由启动器作为第一个位置参数传入（通常为 `<versionDir>\.JCLSkinAgent`）。在 premain 阶段创建并设置 Windows `dos:hidden`。JVM 正常退出时，shutdown hook 删除皮肤/披风 blob、`catalog.properties` 和其他临时内容；**`mappings` 目录不删除**。若缓存中从未存在 `mappings` 目录，则整个 `.JCLSkinAgent` 仍会被递归删除。`%USERPROFILE%\.jerrycraft-skin-agent` 不再使用。版本目录识别支持 `--gameDir` 直接指向 `...\.minecraft\versions\<id>`、`--gameDir` 指向 `.minecraft` 后拼接 `versions\<id>`，以及 classpath 的 `versions/<id>/...`。
 - **跨进程共享缓存刷新（仅同一版本目录）**：如果同一版本目录同时开多个实例（它们共用一个 `.JCLSkinAgent`），`SkinCatalog` 会在查询/生成摘要/写入前检查 `catalog.properties` 的修改时间和大小，若另一个实例后写了新用户名映射则按条目合并读入；不同版本目录的实验实例不复用缓存，完全走网络同步。
 - **IPv4 多播网卡选择**：自动选用出站路由对应的 IPv4 网卡（失败时枚举可用 IPv4 多播网卡），显式绑定 `0.0.0.0:<discoveryPort>` 并 `joinGroup(group, networkInterface)`。修复 `-Djava.net.preferIPv6Addresses=system`（旧版 Jerry Craft Launcher 会传）在 JDK 21 下 `MulticastSocket.joinGroup(InetAddress)` 抛 `Network interface not configured for IPv4` 导致房主端同步根本没启动的问题。
+
+**正版账号硬门禁（`LocalSkinPolicy`，fail-closed）**：
+
+- 只有 `--userType` 缺省、为空或为 `legacy`，并且 `--accessToken` / `--session` 缺省、为空或等于 `0` 时，才判定为“明确离线 legacy 会话”。`msa`、`mojang`、任何未知 userType，或任何真实的非占位会话令牌，都会被判定为在线/无法确认。
+- 在线/无法确认的会话：不绑定皮肤/披风参数、不导入任何本地文件、不启动本地 HTTP、不启动 LAN 同步；`AuthlibTransformer` 不安装任何纹理 hook（旧/新世代 lookup、getPackedTextures、unpackTextures、域名白名单、签名放宽都不安装）；`AuthlibHooks` 在运行时还会再次检查 `AgentContext.localSkinEnabled()`，所有入口保持原版行为。
+- 正版资料的官方 textures 属性原样保留，Agent 不写入、不替换、不伪造 `GameProfile` 属性。启动器侧本来就对 Microsoft 角色不传文件，但 Agent 不依赖这一点：即使手动传入文件参数，或共享缓存中已有离线会话留下的本地资产，正版会话也不会渲染。
 
 默认配置（`AgentConfig`）：
 
@@ -147,6 +153,8 @@ src\test\java\
 ### 2. Authlib 注入（`AuthlibTransformer` + `AuthlibHooks`）
 
 注入点全部在**未混淆的 authlib** 中。皮肤纹理钩子按“方法名 + 描述符”匹配，从不按 MC 版本号分支；按版本白名单额外启用的离线兼容项为 1.16.4/1.16.5 的离线社交权限修复和 1.12.2 的离线 LAN 验证快速回退，见下文。
+
+**正版门禁优先于下列所有纹理逻辑**：正版/在线或无法确认的会话既不安装这些纹理 hook，运行时上下文也会拒绝注入与本地 URL 放行；官方外部纹理始终走 authlib 原逻辑。
 
 **旧世代**（`Map getTextures(GameProfile, boolean)`，实测于 authlib 1.5.25 / 2.1.28 / 3.11.49 / 4.0.43）：
 
@@ -219,7 +227,7 @@ Minecraft 1.12.2 打开“对局域网开放”时仍会调用 Mojang 会话服�
 
 - 文件：`<cacheDir>/skins/<sha256>.png`、`<cacheDir>/capes/<sha256>.png`；
 - 用户名映射：`<cacheDir>/catalog.properties` 中 `skin.<name>=<hash>`、`cape.<name>=<hash>`；
-- 启动器传入的皮肤/披风 PNG 在每次启动时按 `--username` 导入；缺省则跳过本地导入（等待 LAN 同步填充目录）；导入或远端落盘前验证 PNG，皮肤还要求 64x64 或 64x32；
+- 启动器传入的皮肤/披风 PNG 仅在明确离线 legacy 会话中按 `--username` 导入；正版参数被忽略，缺省则跳过本地导入（等待 LAN 同步填充目录）；导入或远端落盘前验证 PNG，皮肤还要求 64x64 或 64x32；
 - 所有写入为临时文件 + 原子移动；同步拉取会重新计算 SHA-256 并与声明值比对，不匹配绝不落盘、不改目录。
 
 **缓存生命周期**：第一个位置参数给定的 `.JCLSkinAgent` 目录由 Agent 创建并设置 Windows 隐藏属性。正常退出（shutdown hook）时，`TemporaryCacheCleaner` 删除皮肤/披风 blob、`catalog.properties` 和其他临时文件，只保留 `<cacheDir>\mappings` 及其中的版本化映射表；映射表跨启动复用。若没有 `mappings` 目录，整个 `.JCLSkinAgent` 仍被删除。没有第一个位置参数时 `AgentConfig.fromAgentArgs` 直接抛错，premain 只记录告警且 Agent 不生效（游戏仍可启动）。只有显式 `-Dskinagent.cacheDir=...`（或旧 `cacheDir=...` 参数）是全部保留的调试用持久覆盖，退出不删除任何内容。Agent 日志单独保存在 `<versionDir>\logs\skin-agent-<pid>.log`（无法探测版本目录时为 `<cacheDir>\logs\...`）。旧的 `%USERPROFILE%\.jerrycraft-skin-agent` 不再使用，可手动删除。
@@ -270,7 +278,7 @@ Minecraft 1.12.2 打开“对局域网开放”时仍会调用 Mojang 会话服�
 
 ## 测试与验证结果
 
-### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：32/32；另用 JDK 21 的 `--release 8` 构建路径也跑通 32/32）
+### 自动测试（`scripts\test.ps1`，JDK 8，全部通过：36/36；另用 JDK 21 的 `--release 8` 构建路径也跑通 36/36）
 
 | 测试 | 覆盖 |
 |---|---|
@@ -283,6 +291,9 @@ Minecraft 1.12.2 打开“对局域网开放”时仍会调用 Mojang 会话服�
 | 临时缓存清理持久化 | 退出清理只删除 catalog、皮肤/披风 blob 和临时文件；`mappings` 与已下载版本化映射保留并仍可被定位；无 `mappings` 的临时缓存仍整体删除 |
 | VersionProbe | `--version`、classpath `versions/<id>`、`--assetIndex`、`--gameDir` |
 | Agent 主 JAR 版本查询 | `java -jar` 对应的 `AgentMain` 在 `-version` / `--version` 下只输出内部版本和换行，退出码为 0；版本号格式与当前 `AgentVersion` 一致 |
+| 正版会话策略 | 仅 `legacy`/未声明 userType 且令牌为缺失/空/`0` 时允许本地皮肤；`msa`、`mojang`、未知 userType、真实 `--accessToken` 或 `--session` 一律拒绝 |
+| 正版 bootstrap 隔离 | 正版启动带皮肤/披风文件参数、且共享缓存已有本地资产时：不导入新文件、不替换缓存、不启动本地 HTTP、不暴露本地 URL |
+| 正版 authlib 硬门禁 | 即使正版上下文保留了缓存资产、HTTP 和纹理 hook，旧/新 authlib 查询也不注入、不返回本地 URL、不改 `GameProfile`；官方纹理保持；正版 transformer 不挂钩任何纹理方法 |
 | 去混淆边界 | 26.0 vs 26.1/26.1.1/26.2、loader 后缀、LabyMod id、快照未知 |
 | 原版版本号解析 | Forge `1.21.11-61.2.6` → `1.21.11`；Fabric `inheritsFrom`/loader 段、预发布与快照后缀；未知 id 不猜版本、路径样式的文件名被拒绝 |
 | PNG 模型 | 64x64 Classic/Slim、64x32 恒 Classic、单列 alpha、调色板 PNG、尺寸/垃圾输入拒绝 |

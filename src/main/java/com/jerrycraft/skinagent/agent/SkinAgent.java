@@ -77,6 +77,7 @@ public final class SkinAgent {
                 config.offlineSocialFix(), version.vanillaVersion(), arguments);
         boolean offlineLanAuthFix = OfflineLanAuthFix.shouldApply(
                 config.offlineLanAuthFix(), version.vanillaVersion(), arguments);
+        boolean localSkinEnabled = LocalSkinPolicy.isLocalSkinAllowed(arguments);
 
         // The first positional argument (.JCLSkinAgent path) is required by
         // AgentConfig.fromAgentArgs; it is hidden and its transient data is
@@ -87,6 +88,9 @@ public final class SkinAgent {
         Path logFile = openLogFile(instrumentation, version, config.cacheDir());
         AgentLog.info("version probe: " + version.describe());
         AgentLog.info("agent version: " + AgentVersion.VERSION);
+        AgentLog.info("local skin/cape rendering: %s", localSkinEnabled
+                ? "enabled (clearly offline legacy session)"
+                : "disabled (online/premium or unclassified session; file arguments and LAN sync ignored)");
         AgentLog.info("cache directory: %s%s", config.cacheDir(),
                 temporaryCache
                         ? " (hidden temporary cache; skins/catalog deleted on exit, mappings preserved)"
@@ -119,18 +123,21 @@ public final class SkinAgent {
         logInferredInjectionTargets(mappings);
 
         SkinCatalog catalog = new SkinCatalog(config.cacheDir());
-        bindConfiguredSkinFiles(config, catalog, arguments);
+        bindConfiguredSkinFiles(config, catalog, arguments, localSkinEnabled);
         LocalSkinHttpServer http = null;
         SyncService sync = null;
         AgentContext context = null;
         boolean hookInstalled = false;
         try {
-            http = LocalSkinHttpServer.start(catalog, config.httpPort());
-            context = new AgentContext(config, version, mappings, catalog, http);
+            if (localSkinEnabled) {
+                http = LocalSkinHttpServer.start(catalog, config.httpPort());
+            }
+            context = new AgentContext(config, version, mappings, catalog, http, localSkinEnabled);
             final AgentContext installedContext = context;
 
             if (instrumentation != null) {
-                AuthlibTransformer transformer = new AuthlibTransformer(offlineSocialFix, offlineLanAuthFix);
+                AuthlibTransformer transformer = new AuthlibTransformer(
+                        offlineSocialFix, offlineLanAuthFix, localSkinEnabled);
                 instrumentation.addTransformer(transformer);
             } else {
                 AgentLog.warn("no Instrumentation supplied; authlib transformer was not installed");
@@ -160,7 +167,9 @@ public final class SkinAgent {
                 }
             });
 
-            if (!config.syncEnabled()) {
+            if (!localSkinEnabled) {
+                AgentLog.info("LAN sync disabled: local skin/cape features are disabled for this session");
+            } else if (!config.syncEnabled()) {
                 AgentLog.info("LAN sync disabled by configuration");
             } else if (version.labyMod()) {
                 AgentLog.info("LabyMod detected: LAN sync is disabled; only basic authlib injection is active");
@@ -201,8 +210,10 @@ public final class SkinAgent {
                 }
             }, "skin-agent-shutdown"));
 
-            AgentLog.info("ready: textures at %s, cache %s, sync=%s",
-                    http.baseUrl(), catalog.root(), sync != null ? "on" : "off");
+            AgentLog.info("ready: local skin/cape=%s, textures at %s, cache %s, sync=%s",
+                    localSkinEnabled ? "on" : "off",
+                    http != null ? http.baseUrl() : "off",
+                    catalog.root(), sync != null ? "on" : "off");
             return context;
         } catch (Throwable error) {
             if (sync != null) {
@@ -348,9 +359,16 @@ public final class SkinAgent {
      * Skin/cape PNGs are optional and are imported into the content-addressed
      * catalog under the game's {@code --username}; no --user argument needed.
      */
-    private static void bindConfiguredSkinFiles(AgentConfig config, SkinCatalog catalog, List<String> arguments) {
+    private static void bindConfiguredSkinFiles(AgentConfig config, SkinCatalog catalog,
+                                                List<String> arguments, boolean localSkinEnabled) {
         Path skinFile = config.skinFile();
         Path capeFile = config.capeFile();
+        if (!localSkinEnabled) {
+            if (skinFile != null || capeFile != null) {
+                AgentLog.info("skin/cape file arguments ignored: online/premium or unclassified session");
+            }
+            return;
+        }
         if (skinFile == null && capeFile == null) {
             AgentLog.info("no skin or cape file argument supplied; local asset import is skipped "
                     + "(synced/LAN skins can still be injected and rendered)");

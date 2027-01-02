@@ -21,6 +21,7 @@ public final class AllTests {
         run("Mapping download progress is throttled to about once per second", MappingDownloadTests::downloadProgressIsLoggedAboutOncePerSecond);
         run("VersionProbe args/classpath/version directory", UtilityTests::versionProbeFromArgumentsAndClasspath);
         run("Agent main JAR -version CLI", UtilityTests::agentVersionCli);
+        run("Local skin policy allows only offline legacy sessions", UtilityTests::localSkinPolicyAllowsOnlyOfflineLegacySessions);
         run("26.1 deobfuscation boundary", UtilityTests::deobfuscationBoundary);
         run("Versioned mapping file uses vanilla Minecraft version", UtilityTests::versionedMappingFileNameUsesVanillaGameVersion);
         run("PNG-only skin model detection", UtilityTests::pngModelAndAlphaInspection);
@@ -30,6 +31,8 @@ public final class AllTests {
         run("Authlib 2.1.28-style inline texture signature bypass", AuthlibHookTests::inlineLegacyTextureSignatureBypass);
         run("Remote agent loopback textures are replaced locally", AuthlibHookTests::remoteAgentLoopbackTexturesAreReplacedLocally);
         run("Authlib packed textures hooks + SIGNED + refresh", AuthlibHookTests::packedAuthlibInjectionSignedAndRefresh);
+        run("Premium context never injects cached local textures", AuthlibHookTests::premiumContextNeverInjectsCachedLocalTextures);
+        run("Premium transformer installs no texture hooks", AuthlibHookTests::premiumTransformerInstallsNoTextureHooks);
         run("Offline 1.16.x social-interactions authlib hook", AuthlibHookTests::offlineSocialInteractionsFixOnlyWhenEnabled);
         run("1.12.2 offline LAN authentication authlib hooks", AuthlibHookTests::offlineLanAuthFastFallbackOnlyWhenEnabled);
         run("TCP asset transfer + hash verification", SyncTests::tcpServerAndFetcherVerifyContentHash);
@@ -41,6 +44,7 @@ public final class AllTests {
         run("Shared catalog refreshes from another instance", CatalogHttpTests::sharedCatalogSeesAnotherInstancesLaterWrites);
         run("First positional argument selects a temporary hidden cache", UtilityTests::bootstrapUsesFirstPositionalCacheDirectory);
         run("Cache-only first argument starts without local asset import", UtilityTests::bootstrapCacheOnlyStartsWithoutLocalAssetImport);
+        run("Premium bootstrap ignores skin/cape files and cached assets", UtilityTests::bootstrapIgnoresSkinFilesForPremiumSession);
         run("Versioned mapping in cache subfolder infers refresh injection targets", UtilityTests::mappingInCacheSubfolderInfersRefreshInjectionTargets);
         run("Missing or wrong-version mapping degrades even if unversioned file exists", UtilityTests::wrongOrUnversionedCacheMappingDegrades);
         run("Deobfuscated versions skip the cache mapping table", UtilityTests::deobfuscatedVersionSkipsCacheMappingTable);

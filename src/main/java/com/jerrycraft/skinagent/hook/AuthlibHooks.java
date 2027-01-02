@@ -80,7 +80,7 @@ public final class AuthlibHooks {
         }
         try {
             AgentContext context = AgentContext.current();
-            if (context == null) {
+            if (context == null || !context.localSkinEnabled()) {
                 return null;
             }
             String username = profileName(profile);
@@ -129,7 +129,7 @@ public final class AuthlibHooks {
      */
     public static boolean shouldAllowTextureUrl(String url) {
         AgentContext context = AgentContext.current();
-        return context != null && context.isOwnAssetUrl(url);
+        return context != null && context.localSkinEnabled() && context.isOwnAssetUrl(url);
     }
 
     /**
@@ -150,7 +150,7 @@ public final class AuthlibHooks {
         }
         try {
             AgentContext context = AgentContext.current();
-            if (context == null) {
+            if (context == null || !context.localSkinEnabled()) {
                 return null;
             }
             Object name = tryInvokeAny(property, "getName", "name");
@@ -215,7 +215,7 @@ public final class AuthlibHooks {
         }
         try {
             AgentContext context = AgentContext.current();
-            if (context == null) {
+            if (context == null || !context.localSkinEnabled()) {
                 return false;
             }
             Object properties = invokeAny(profile, "getProperties", "properties");
@@ -235,7 +235,7 @@ public final class AuthlibHooks {
     /** Re-applies injection to profiles whose authlib lookup was already observed. */
     public static void reapplyTrackedProfiles() {
         AgentContext context = AgentContext.current();
-        if (context == null) {
+        if (context == null || !context.localSkinEnabled()) {
             return;
         }
         List<Object> snapshot;
@@ -259,14 +259,14 @@ public final class AuthlibHooks {
 
     private static void ensureInjected(Object profile) throws Exception {
         AgentContext context = AgentContext.current();
-        if (context == null) {
+        if (context == null || !context.localSkinEnabled()) {
             return;
         }
         ensureInjected(profile, context);
     }
 
     private static void ensureInjected(Object profile, AgentContext context) throws Exception {
-        if (profile == null) {
+        if (profile == null || context == null || !context.localSkinEnabled()) {
             return;
         }
         String username = profileName(profile);
@@ -306,6 +306,9 @@ public final class AuthlibHooks {
     }
 
     private static String[] localHashes(AgentContext context, String username) {
+        if (context == null || !context.localSkinEnabled()) {
+            return new String[]{null, null};
+        }
         String skinHash = context.catalog().hashFor(AssetKind.SKIN, username);
         String capeHash = context.catalog().hashFor(AssetKind.CAPE, username);
         if (skinHash != null && !context.catalog().hasBlob(AssetKind.SKIN, skinHash)) {
@@ -435,7 +438,7 @@ public final class AuthlibHooks {
             return null;
         }
         AgentContext context = AgentContext.current();
-        if (context == null) {
+        if (context == null || !context.localSkinEnabled()) {
             return result;
         }
         Object skin = tryInvokeAny(result, "skin", "getSkin");

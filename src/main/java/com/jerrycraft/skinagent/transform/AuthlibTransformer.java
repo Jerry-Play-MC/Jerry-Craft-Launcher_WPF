@@ -63,6 +63,7 @@ public final class AuthlibTransformer implements ClassFileTransformer {
     private final AtomicInteger hookedMethods = new AtomicInteger();
     private final boolean offlineSocialFix;
     private final boolean offlineLanAuthFix;
+    private final boolean localSkinEnabled;
 
     public AuthlibTransformer() {
         this(false, false);
@@ -89,8 +90,19 @@ public final class AuthlibTransformer implements ClassFileTransformer {
      *                          vanilla's normal offline LAN fallback is used
      */
     public AuthlibTransformer(boolean offlineSocialFix, boolean offlineLanAuthFix) {
+        this(offlineSocialFix, offlineLanAuthFix, true);
+    }
+
+    /**
+     * @param localSkinEnabled when false, no texture lookup, unpack, domain
+     *                         or signature-relaxation hooks are installed;
+     *                         premium/online sessions must pass false
+     */
+    public AuthlibTransformer(boolean offlineSocialFix, boolean offlineLanAuthFix,
+                              boolean localSkinEnabled) {
         this.offlineSocialFix = offlineSocialFix;
         this.offlineLanAuthFix = offlineLanAuthFix;
+        this.localSkinEnabled = localSkinEnabled;
     }
 
     @Override
@@ -105,7 +117,7 @@ public final class AuthlibTransformer implements ClassFileTransformer {
             ClassWriter writer = new SafeClassWriter(reader,
                     ClassWriter.COMPUTE_FRAMES | ClassWriter.COMPUTE_MAXS, loader);
             HookClassVisitor visitor = new HookClassVisitor(
-                    writer, className, offlineSocialFix, offlineLanAuthFix);
+                    writer, className, offlineSocialFix, offlineLanAuthFix, localSkinEnabled);
             reader.accept(visitor, 0);
             if (visitor.changed == 0) {
                 return null;
@@ -142,14 +154,16 @@ public final class AuthlibTransformer implements ClassFileTransformer {
         private final String className;
         private final boolean offlineSocialFix;
         private final boolean offlineLanAuthFix;
+        private final boolean localSkinEnabled;
         private int changed;
 
         private HookClassVisitor(ClassVisitor delegate, String className, boolean offlineSocialFix,
-                                 boolean offlineLanAuthFix) {
+                                 boolean offlineLanAuthFix, boolean localSkinEnabled) {
             super(Opcodes.ASM9, delegate);
             this.className = className;
             this.offlineSocialFix = offlineSocialFix;
             this.offlineLanAuthFix = offlineLanAuthFix;
+            this.localSkinEnabled = localSkinEnabled;
         }
 
         @Override
@@ -185,21 +199,25 @@ public final class AuthlibTransformer implements ClassFileTransformer {
                 changed++;
                 return new OfflineLanAuthMethodVisitor(base, offlineHasJoinedServer);
             }
-            boolean oldLookup = instance && "getTextures".equals(name) && LOOKUP_DESC.equals(descriptor);
-            boolean packedLookup = instance && "getPackedTextures".equals(name) && PACKED_DESC.equals(descriptor);
-            boolean unpack = instance && "unpackTextures".equals(name) && UNPACK_DESC.equals(descriptor);
+            boolean oldLookup = localSkinEnabled && instance
+                    && "getTextures".equals(name) && LOOKUP_DESC.equals(descriptor);
+            boolean packedLookup = localSkinEnabled && instance
+                    && "getPackedTextures".equals(name) && PACKED_DESC.equals(descriptor);
+            boolean unpack = localSkinEnabled && instance
+                    && "unpackTextures".equals(name) && UNPACK_DESC.equals(descriptor);
             // The check moved between authlib generations: 1.5.x has
             // isWhitelistedDomain in YggdrasilMinecraftSessionService, 3.x–9.x
             // use TextureUrlChecker or the session service, and 10.x delegates
             // to MinecraftServicesDiscoveryService.isAllowedTextureDomain.
             // Hook every authlib method with this name and (String)Z shape.
-            boolean domainCheck = DOMAIN_CHECK_DESC.equals(descriptor)
+            boolean domainCheck = localSkinEnabled && DOMAIN_CHECK_DESC.equals(descriptor)
                     && ("isAllowedTextureDomain".equals(name) || "isWhitelistedDomain".equals(name));
             // authlib 3.5.41 through 5.x require a signed ProfileProperty for
             // getTextures(profile, true).  Allow only the unsigned property
             // generated in this process for our loopback textures; all other
             // properties keep the normal signature validation.
-            boolean secureProperty = instance && "getSecurePropertyValue".equals(name)
+            boolean secureProperty = localSkinEnabled && instance
+                    && "getSecurePropertyValue".equals(name)
                     && SECURE_PROPERTY_DESC.equals(descriptor);
             if (!oldLookup && !packedLookup && !unpack && !domainCheck && !secureProperty) {
                 return base;

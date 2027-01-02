@@ -4,6 +4,7 @@ import com.jerrycraft.skinagent.agent.AgentConfig;
 import com.jerrycraft.skinagent.agent.AgentContext;
 import com.jerrycraft.skinagent.agent.AgentMain;
 import com.jerrycraft.skinagent.agent.AgentVersion;
+import com.jerrycraft.skinagent.agent.LocalSkinPolicy;
 import com.jerrycraft.skinagent.agent.OfflineLanAuthFix;
 import com.jerrycraft.skinagent.agent.OfflineSocialFix;
 import com.jerrycraft.skinagent.agent.SkinAgent;
@@ -16,6 +17,7 @@ import com.jerrycraft.skinagent.refresh.RefreshPlanner;
 import com.jerrycraft.skinagent.skin.AssetKind;
 import com.jerrycraft.skinagent.skin.HashUtil;
 import com.jerrycraft.skinagent.skin.PngSkinInspector;
+import com.jerrycraft.skinagent.skin.SkinCatalog;
 import com.jerrycraft.skinagent.skin.SkinModel;
 import com.jerrycraft.skinagent.util.MiniJson;
 import com.jerrycraft.skinagent.version.DeobfuscationPolicy;
@@ -399,6 +401,39 @@ final class UtilityTests {
         return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
     }
 
+    static void localSkinPolicyAllowsOnlyOfflineLegacySessions() {
+        check(LocalSkinPolicy.isLocalSkinAllowed(Arrays.asList(
+                        "--username", "Steve", "--accessToken", "0", "--userType", "legacy")),
+                "placeholder token + legacy user type is clearly offline");
+        check(LocalSkinPolicy.isLocalSkinAllowed(Arrays.asList(
+                        "--username", "Steve", "--accessToken", "0")),
+                "placeholder token without user type keeps offline compatibility");
+        check(LocalSkinPolicy.isLocalSkinAllowed(Arrays.asList("--username", "Steve")),
+                "missing token without user type keeps the existing legacy offline behavior");
+
+        check(!LocalSkinPolicy.isLocalSkinAllowed(Arrays.asList(
+                        "--username", "Steve", "--accessToken", "msa-live-token", "--userType", "msa")),
+                "Microsoft account token always disables local skins");
+        check(!LocalSkinPolicy.isLocalSkinAllowed(Arrays.asList(
+                        "--username", "Steve", "--accessToken", "real-token", "--userType", "legacy")),
+                "real session token disables local skins even with legacy user type");
+        check(!LocalSkinPolicy.isLocalSkinAllowed(Arrays.asList(
+                        "--username", "Steve", "--accessToken", "0", "--userType", "msa")),
+                "msa user type disables local skins even if the token looks like a placeholder");
+        check(!LocalSkinPolicy.isLocalSkinAllowed(Arrays.asList(
+                        "--username", "Steve", "--accessToken", "0", "--userType", "MSA")),
+                "user type comparison is case-insensitive");
+        check(!LocalSkinPolicy.isLocalSkinAllowed(Arrays.asList(
+                        "--username", "Steve", "--accessToken", "0", "--userType", "mojang")),
+                "Mojang premium user type disables local skins");
+        check(!LocalSkinPolicy.isLocalSkinAllowed(Arrays.asList(
+                        "--username", "Steve", "--accessToken", "0", "--userType", "future-online-type")),
+                "unknown user types fail closed");
+        check(!LocalSkinPolicy.isLocalSkinAllowed(Arrays.asList(
+                        "--username", "Steve", "--session", "real-session-token", "--userType", "legacy")),
+                "non-placeholder --session token disables local skins");
+    }
+
     static void bootstrapBindsSkinAndCapeToLaunchUsername() throws Exception {
         Path dir = Files.createTempDirectory("skin-agent-bind-test-");
         Path skinFile = dir.resolve("my skin.png");
@@ -413,7 +448,7 @@ final class UtilityTests {
         String oldSync = System.getProperty("skinagent.sync");
         String oldVersion = System.getProperty("skinagent.version");
         System.setProperty("sun.java.command",
-                "net.minecraft.client.main.Main --username Steve --version 26.2");
+                "net.minecraft.client.main.Main --username Steve --version 26.2 --accessToken 0 --userType legacy");
         System.clearProperty("skinagent.cacheDir");
         System.setProperty("skinagent.sync", "false");
         System.setProperty("skinagent.version", "26.2");
@@ -459,7 +494,8 @@ final class UtilityTests {
         String oldSync = System.getProperty("skinagent.sync");
         String oldVersion = System.getProperty("skinagent.version");
         System.setProperty("sun.java.command",
-                "net.minecraft.client.main.Main --username Steve --version 26.2 --gameDir \"" + gameRoot + "\"");
+                "net.minecraft.client.main.Main --username Steve --version 26.2 --gameDir \"" + gameRoot
+                        + "\" --accessToken 0 --userType legacy");
         System.clearProperty("skinagent.cacheDir");
         System.setProperty("skinagent.sync", "false");
         System.clearProperty("skinagent.version");
@@ -501,7 +537,8 @@ final class UtilityTests {
         String oldSync = System.getProperty("skinagent.sync");
         String oldVersion = System.getProperty("skinagent.version");
         System.setProperty("sun.java.command",
-                "net.minecraft.client.main.Main --username Alice --version 26.2 --gameDir \"" + gameRoot + "\"");
+                "net.minecraft.client.main.Main --username Alice --version 26.2 --gameDir \"" + gameRoot
+                        + "\" --accessToken 0 --userType legacy");
         System.clearProperty("skinagent.cacheDir");
         System.setProperty("skinagent.sync", "false");
         System.clearProperty("skinagent.version");
@@ -533,6 +570,65 @@ final class UtilityTests {
         }
     }
 
+    static void bootstrapIgnoresSkinFilesForPremiumSession() throws Exception {
+        Path dir = Files.createTempDirectory("skin-agent-premium-bootstrap-test-");
+        Path skinFile = dir.resolve("premium skin.png");
+        Path capeFile = dir.resolve("premium cape.png");
+        Path cacheDir = dir.resolve("cache");
+        Files.write(skinFile, TestSupport.classicSkin(0x778899));
+        Files.write(capeFile, TestSupport.slimSkin(0x445566));
+
+        // A shared cache can still contain assets from an earlier offline
+        // launch; a premium launch must neither import the new files nor use
+        // those cached assets.
+        SkinCatalog cached = new SkinCatalog(cacheDir);
+        String cachedSkinHash = cached.importAsset(AssetKind.SKIN, "Steve",
+                TestSupport.classicSkin(0x112233));
+        String cachedCapeHash = cached.importAsset(AssetKind.CAPE, "Steve",
+                TestSupport.slimSkin(0x123123));
+        byte[] newSkin = Files.readAllBytes(skinFile);
+
+        String oldCommand = System.getProperty("sun.java.command");
+        String oldCache = System.getProperty("skinagent.cacheDir");
+        String oldSync = System.getProperty("skinagent.sync");
+        String oldVersion = System.getProperty("skinagent.version");
+        System.setProperty("sun.java.command",
+                "net.minecraft.client.main.Main --username Steve --version 26.2 "
+                        + "--accessToken premium-live-token --userType msa");
+        System.clearProperty("skinagent.cacheDir");
+        System.setProperty("skinagent.sync", "true");
+        System.setProperty("skinagent.version", "26.2");
+        AgentContext context = null;
+        try {
+            context = SkinAgent.bootstrap(cacheDir + "|" + skinFile + "|" + capeFile, null);
+            check(!context.localSkinEnabled(), "premium session marks local skin rendering disabled");
+            equal(skinFile.toAbsolutePath().normalize(), context.config().skinFile(),
+                    "the skin file argument really was supplied");
+            equal(capeFile.toAbsolutePath().normalize(), context.config().capeFile(),
+                    "the cape file argument really was supplied");
+            equal(cachedSkinHash, context.catalog().hashFor(AssetKind.SKIN, "Steve"),
+                    "premium session does not replace the cached skin with the supplied file");
+            equal(cachedCapeHash, context.catalog().hashFor(AssetKind.CAPE, "Steve"),
+                    "premium session does not replace the cached cape with the supplied file");
+            check(!HashUtil.sha256Hex(newSkin).equals(cachedSkinHash),
+                    "the supplied skin differs from the cached asset");
+            equal(null, context.http(), "premium session does not start a local texture HTTP server");
+            equal(null, context.assetUrl(AssetKind.SKIN, cachedSkinHash),
+                    "premium session does not expose cached local textures by URL");
+        } finally {
+            if (context != null) {
+                AgentContext.uninstall(context);
+                context.close();
+                AuthlibHooks.clearTrackedProfiles();
+            }
+            restoreSystemProperty("sun.java.command", oldCommand);
+            restoreSystemProperty("skinagent.cacheDir", oldCache);
+            restoreSystemProperty("skinagent.sync", oldSync);
+            restoreSystemProperty("skinagent.version", oldVersion);
+            TestSupport.deleteRecursively(dir);
+        }
+    }
+
     static void mappingInCacheSubfolderInfersRefreshInjectionTargets() throws Exception {
         Path gameRoot = Files.createTempDirectory("skin-agent-mapping-cache-test-");
         Path versionDir = gameRoot.resolve("versions").resolve("1.21.11");
@@ -559,7 +655,8 @@ final class UtilityTests {
         String oldSync = System.getProperty("skinagent.sync");
         String oldVersion = System.getProperty("skinagent.version");
         System.setProperty("sun.java.command",
-                "net.minecraft.client.main.Main --username Steve --version 1.21.11 --gameDir \"" + gameRoot + "\"");
+                "net.minecraft.client.main.Main --username Steve --version 1.21.11 --gameDir \"" + gameRoot
+                        + "\" --accessToken 0 --userType legacy");
         System.clearProperty("skinagent.cacheDir");
         System.setProperty("skinagent.sync", "false");
         System.clearProperty("skinagent.version");
@@ -615,7 +712,8 @@ final class UtilityTests {
         String oldVersion = System.getProperty("skinagent.version");
         String oldDownload = System.getProperty("skinagent.downloadMappings");
         System.setProperty("sun.java.command",
-                "net.minecraft.client.main.Main --username Steve --version 1.21.11 --gameDir \"" + gameRoot + "\"");
+                "net.minecraft.client.main.Main --username Steve --version 1.21.11 --gameDir \"" + gameRoot
+                        + "\" --accessToken 0 --userType legacy");
         System.clearProperty("skinagent.cacheDir");
         System.setProperty("skinagent.sync", "false");
         // This case exercises the graceful no-mapping fallback without touching the network.
@@ -657,7 +755,8 @@ final class UtilityTests {
         String oldSync = System.getProperty("skinagent.sync");
         String oldVersion = System.getProperty("skinagent.version");
         System.setProperty("sun.java.command",
-                "net.minecraft.client.main.Main --username Steve --version 26.2 --gameDir \"" + gameRoot + "\"");
+                "net.minecraft.client.main.Main --username Steve --version 26.2 --gameDir \"" + gameRoot
+                        + "\" --accessToken 0 --userType legacy");
         System.clearProperty("skinagent.cacheDir");
         System.setProperty("skinagent.sync", "false");
         System.clearProperty("skinagent.version");

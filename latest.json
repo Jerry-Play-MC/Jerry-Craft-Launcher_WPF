@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
-  "notes": "1.0.0：主 JAR -version 版本查询，供启动器按版本检查更新；Java Agent 离线皮肤：1.16.5/1.12.2 局域网联机兼容、1.16.5 与 1.18-1.20.2 纹理签名修复、1.12.2 离线首次连接快速回退。",
+  "version": "1.0.1",
+  "notes": "1.0.1：正版/在线会话强制禁用本地皮肤与披风（忽略文件参数、不导入、不启动本地 HTTP/LAN 同步、不注入 authlib 纹理 hook），仅明确离线 legacy 会话启用；保留本地文件与缓存隔离、主 JAR -version 版本查询。",
   "url": "https://raw.githubusercontent.com/Jerry-Play-MC/Jerry-Craft-Launcher_WPF/JESkinAgent/dist/skin-agent.jar",
-  "sha256": "9ff8c151e0aca9df11cf9d9988e258853fe4ed60608eac610492341456034d1f",
-  "size": 253333
+  "sha256": "34fb870f1ce1997ae1d6805af7759f38171394d2cf6cdb8c9ac7458311338471",
+  "size": 254730
 }

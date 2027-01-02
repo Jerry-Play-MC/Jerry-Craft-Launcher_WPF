@@ -324,6 +324,73 @@ final class AuthlibHookTests {
         }
     }
 
+    static void premiumContextNeverInjectsCachedLocalTextures() throws Throwable {
+        try (Fixture fixture = new Fixture(false)) {
+            byte[] skin = TestSupport.classicSkin(0x336699);
+            byte[] cape = TestSupport.slimSkin(0x123123);
+            String skinHash = fixture.catalog.importAsset(AssetKind.SKIN, "Steve", skin);
+            String capeHash = fixture.catalog.importAsset(AssetKind.CAPE, "Steve", cape);
+            String localSkinUrl = fixture.context.assetUrl(AssetKind.SKIN, skinHash);
+            check(localSkinUrl != null,
+                    "fixture keeps cached local assets and HTTP to prove the context gate is authoritative");
+            check(!fixture.context.localSkinEnabled(), "fixture represents a premium session");
+
+            AuthlibTransformer transformer = new AuthlibTransformer();
+            TransformingClassLoader loader = new TransformingClassLoader(transformer);
+            Class<?> oldServiceClass = loader.loadClass("com.mojang.authlib.yggdrasil.FakeOldSessionService");
+            Object oldService = oldServiceClass.getConstructor().newInstance();
+            Class<?> profileClass = loader.loadClass("com.mojang.authlib.GameProfile");
+            Method oldGetTextures = oldServiceClass.getMethod("getTextures", profileClass, boolean.class);
+
+            Object oldSteve = newProfile(loader, "Steve");
+            Map<String, String> oldTextures = textureUrls(
+                    oldGetTextures.invoke(oldService, oldSteve, Boolean.FALSE));
+            check(oldTextures.isEmpty(), "premium old authlib lookup never returns cached local skin or cape");
+            equal(0, texturePropertyCount(oldSteve),
+                    "premium old authlib profile receives no textures property");
+
+            Object official = newProfile(loader, "Steve");
+            String officialUrl = "https://textures.minecraft.net/texture/premium-official-skin";
+            putTexturesProperty(loader, official, officialUrl);
+            Map<String, String> officialTextures = textureUrls(
+                    oldGetTextures.invoke(oldService, official, Boolean.FALSE));
+            equal(officialUrl, officialTextures.get("SKIN"), "premium official skin is untouched");
+            equal(1, texturePropertyCount(official), "premium official profile property is not duplicated");
+            equal(officialUrl, firstTexturesUrl(official), "premium official property value is unchanged");
+
+            Class<?> modernServiceClass = loader.loadClass("com.mojang.authlib.minecraft.FakeModernSessionService");
+            Object modernService = modernServiceClass.getConstructor().newInstance();
+            Method modernGetTextures = modernServiceClass.getMethod("getTextures", profileClass);
+            Object modernSteve = newProfile(loader, "Steve");
+            Object modernResult = modernGetTextures.invoke(modernService, modernSteve);
+            equal(null, resultUrl(modernResult, "skin"), "premium packed lookup returns no local skin");
+            equal(null, resultUrl(modernResult, "cape"), "premium packed lookup returns no local cape");
+            equal(0, texturePropertyCount(modernSteve),
+                    "premium packed lookup does not inject a textures property into the profile");
+
+            check(!AuthlibHooks.shouldAllowTextureUrl(localSkinUrl),
+                    "premium context refuses to whitelist its cached loopback texture URL");
+            Class<?> checker = loader.loadClass("com.mojang.authlib.yggdrasil.TextureUrlChecker");
+            Method allowed = checker.getMethod("isAllowedTextureDomain", String.class);
+            equal(Boolean.FALSE, allowed.invoke(null, localSkinUrl),
+                    "premium texture domain checker is not relaxed for local assets");
+            equal(Boolean.TRUE, allowed.invoke(null, "https://textures.minecraft.net/texture/abc"),
+                    "official Mojang texture domains remain allowed");
+            check(transformer.hookedClasses() >= 2,
+                    "test exercises installed hook bytecode with the disabled context");
+        }
+    }
+
+    static void premiumTransformerInstallsNoTextureHooks() throws Throwable {
+        AuthlibTransformer premium = new AuthlibTransformer(false, false, false);
+        TransformingClassLoader loader = new TransformingClassLoader(premium);
+        loader.loadClass("com.mojang.authlib.minecraft.FakeModernSessionService");
+        loader.loadClass("com.mojang.authlib.yggdrasil.FakeOldSessionService");
+        loader.loadClass("com.mojang.authlib.yggdrasil.TextureUrlChecker");
+        equal(0, premium.hookedMethods(), "premium transformer installs no authlib texture hooks");
+        equal(0, premium.hookedClasses(), "premium transformer leaves authlib texture classes untouched");
+    }
+
     // ------------------------------------------------------------- helpers
 
     private static Object newProfile(ClassLoader loader, String name) throws Exception {
@@ -409,12 +476,16 @@ final class AuthlibHookTests {
         private final AgentContext context;
 
         private Fixture() throws Exception {
+            this(true);
+        }
+
+        private Fixture(boolean localSkinEnabled) throws Exception {
             dir = Files.createTempDirectory("skin-agent-hook-test-");
             catalog = new SkinCatalog(dir);
             http = LocalSkinHttpServer.start(catalog, 0);
             GameVersion testVersion = new GameVersion("test", "test", null, null, true, false);
             context = new AgentContext(AgentConfig.defaults().cacheDir(dir).syncEnabled(false),
-                    testVersion, MappingResolver.deobfuscated(), catalog, http);
+                    testVersion, MappingResolver.deobfuscated(), catalog, http, localSkinEnabled);
             AuthlibHooks.clearTrackedProfiles();
             AgentContext.install(context);
         }
